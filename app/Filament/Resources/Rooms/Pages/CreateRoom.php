@@ -2,6 +2,7 @@
 
 namespace App\Filament\Resources\Rooms\Pages;
 
+use App\Enums\RoomKind;
 use App\Filament\Resources\Rooms\RoomResource;
 use App\Filament\Resources\Rooms\Schemas\RoomForm;
 use App\Models\Room;
@@ -35,12 +36,24 @@ class CreateRoom extends CreateRecord
             $order = (int) Room::query()->max('sort_order');
 
             return $names->map(fn (string $name) => Room::create([
-                'name' => $name, 'is_active' => $data['is_active'] ?? true, 'sort_order' => ++$order,
+                'name' => $name, 'kind' => self::kindFor($name), 'is_active' => $data['is_active'] ?? true, 'sort_order' => ++$order,
             ]));
         });
         $this->createdNames = $names->all();
 
         return $rooms->first();
+    }
+
+    /** Tipo según el nombre (Barra, Terraza…); se cambia al editarla. */
+    public static function kindFor(string $name): RoomKind
+    {
+        $name = mb_strtolower($name);
+
+        return match (true) {
+            str_contains($name, 'barra') => RoomKind::Bar,
+            str_contains($name, 'terraza') => RoomKind::Terrace,
+            default => RoomKind::Interior,
+        };
     }
 
     protected function getCreatedNotificationTitle(): ?string

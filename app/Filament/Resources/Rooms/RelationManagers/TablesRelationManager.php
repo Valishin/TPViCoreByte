@@ -5,6 +5,7 @@ namespace App\Filament\Resources\Rooms\RelationManagers;
 use App\Enums\TableShape;
 use App\Enums\TableStatus;
 use App\Models\Table as DiningTable;
+use App\Support\FloorGeometry;
 use Closure;
 use Filament\Actions\CreateAction;
 use Filament\Actions\DeleteAction;
@@ -35,8 +36,13 @@ class TablesRelationManager extends RelationManager
     public function form(Schema $schema): Schema
     {
         return $schema->columns(2)->components([
+            // Único en todo el local («t1» y «T1 » cuentan como el mismo).
             TextInput::make('name')->label('Nombre o número')->required()->maxLength(50)
-                ->unique(ignoreRecord: true, modifyRuleUsing: fn ($rule) => $rule->where('room_id', $this->getOwnerRecord()->id)),
+                ->rule(fn (?DiningTable $record): Closure => function (string $attribute, $value, Closure $fail) use ($record) {
+                    if (FloorGeometry::nameTaken((string) $value, $record?->id)) {
+                        $fail('Ya hay otra mesa con ese número en el local.');
+                    }
+                }),
             TextInput::make('seats')->label('Plazas')->numeric()->integer()->minValue(1)->default(4)->required(),
             ToggleButtons::make('shape')->label('Forma')->options(TableShape::class)->default(TableShape::Square)->inline()->required(),
             Toggle::make('is_active')->label('Activa')->default(true)->inline(false)

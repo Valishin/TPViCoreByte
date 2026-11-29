@@ -2,6 +2,7 @@
 
 namespace App\Filament\Resources\Rooms\Tables;
 
+use App\Models\Room;
 use Filament\Actions\DeleteAction;
 use Filament\Actions\EditAction;
 use Filament\Tables\Columns\IconColumn;
@@ -17,13 +18,17 @@ class RoomsTable
             ->reorderable('sort_order')
             ->columns([
                 TextColumn::make('name')->label('Sala')->searchable(),
+                TextColumn::make('kind')->label('Tipo'),
                 TextColumn::make('tables_count')->label('Mesas')->counts('tables')->alignEnd(),
                 TextColumn::make('tables_sum_seats')->label('Plazas')->sum('tables', 'seats')->alignEnd(),
                 IconColumn::make('is_active')->label('Activa')->boolean(),
             ])
             ->recordActions([
                 EditAction::make(),
-                DeleteAction::make()->modalDescription('Se borrarán también sus mesas. No se puede si alguna tiene pedidos.'),
+                // Solo salas sin mesas (tampoco retiradas: guardan historial).
+                DeleteAction::make()
+                    ->disabled(fn (Room $record) => ! $record->canBeDeleted())
+                    ->tooltip(fn (Room $record) => $record->canBeDeleted() ? null : 'Tiene mesas: solo se borran salas vacías. Desactívala si no la usas.'),
             ]);
     }
 }

@@ -5,6 +5,10 @@ namespace App\Support;
 use App\Models\Table;
 
 /**
+ * REJILLA ANTIGUA (solo para migraciones: 2026_11_14 y el down() de
+ * 2026_11_29_000001). El plano actual está en unidades del lienzo:
+ * App\Support\FloorGeometry.
+ *
  * Posición de las mesas en el plano de la caja (cuadrícula: una mesa de
  * tamaño w×h ocupa 2w×2h celdas desde pos_x/pos_y). Las mesas creadas en
  * /admin no tenían posición (0,0): se dibujaban unas encima de otras y

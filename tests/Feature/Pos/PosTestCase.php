@@ -12,6 +12,7 @@ use App\Models\Product;
 use App\Models\Table;
 use App\Models\User;
 use App\Services\Cash\CashSessionService;
+use App\Support\FloorGeometry;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
@@ -85,7 +86,8 @@ abstract class PosTestCase extends TestCase
 
     protected function openTable(?Table $table = null, int $guests = 2): array
     {
-        $table ??= Table::factory()->create(['name' => '5']);
+        // Números únicos en el local: la primera es la «5», las siguientes el próximo libre.
+        $table ??= Table::factory()->create(['name' => FloorGeometry::nameTaken('5') ? FloorGeometry::nextName() : '5']);
 
         return $this->asWaiter()->postJson("/api/tables/{$table->id}/open", ['guests' => $guests])->assertCreated()->json('data');
     }

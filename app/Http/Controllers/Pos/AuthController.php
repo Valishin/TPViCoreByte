@@ -83,6 +83,7 @@ class AuthController extends Controller
                 'discount_limit_bp' => $settings->discount_limit_bp,
                 'print_ticket_on_checkout' => $settings->print_ticket_on_checkout,
                 'show_onscreen_keyboard_pos' => $settings->show_onscreen_keyboard_pos,
+                'show_floor_background_pos' => (bool) $settings->show_floor_background_pos,
                 'invoice_require_address' => $settings->invoice_require_address,
                 // Avisos de tiempo (/admin → Ajustes del local → Avisos de tiempo).
                 'time_alerts' => [

@@ -34,16 +34,17 @@ class OpenOrdersVisibilityTest extends PosTestCase
 
     public function test_tables_created_without_position_get_a_free_spot(): void
     {
-        // Como en /admin: sin posición (0,0).
+        // Como en el formulario de /admin: sin posición → primer hueco libre del lienzo.
         $tables = collect(['1', '2', '3', '4', '5'])->map(fn ($n) => Table::create(['room_id' => $this->room->id, 'name' => $n]));
 
         $spots = $tables->map(fn (Table $t) => "{$t->pos_x},{$t->pos_y}");
         $this->assertSame(5, $spots->unique()->count(), 'Ninguna mesa encima de otra.');
-        $this->assertSame(['0,0', '3,0', '6,0', '9,0', '0,3'], $spots->all());
+        $this->assertSame(['25,25', '150,25', '275,25', '400,25', '525,25'], $spots->all());
     }
 
     public function test_existing_overlapping_tables_are_untangled(): void
     {
+        // Rejilla antigua (la usa la migración 2026_11_14 y el down() del diseñador).
         foreach (['1', '2', '3'] as $n) {   // ya guardadas en (0,0), sin pasar por el modelo
             DB::table('tables')->insert(['room_id' => $this->room->id, 'name' => $n, 'pos_x' => 0, 'pos_y' => 0, 'created_at' => now(), 'updated_at' => now()]);
         }

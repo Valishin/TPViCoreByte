@@ -13,7 +13,9 @@ class EditRoom extends EditRecord
     protected function getHeaderActions(): array
     {
         return [
-            DeleteAction::make(),
+            DeleteAction::make()
+                ->disabled(fn () => ! $this->getRecord()->canBeDeleted())
+                ->tooltip(fn () => $this->getRecord()->canBeDeleted() ? null : 'Tiene mesas: solo se borran salas vacías.'),
         ];
     }
 }

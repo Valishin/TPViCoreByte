@@ -158,6 +158,8 @@ class LocalSettings extends Page
                         Toggle::make('lock_pos_after_send')->label('Bloquear la caja tras enviar una comanda')->inline(false),
                         Toggle::make('show_onscreen_keyboard_pos')->label('Mostrar teclado en pantalla en caja')->inline(false)
                             ->helperText('Desactivado, en caja solo se escribe con el teclado físico. En los móviles se usa siempre el del teléfono.'),
+                        Toggle::make('show_floor_background_pos')->label('Mostrar el plano de fondo de las salas en caja')->inline(false)
+                            ->helperText('La imagen de fondo de cada sala (Sala → Salas). En el diseñador sale siempre, como guía.'),
                         Section::make('Importes máximos')->columnSpanFull()->columns(4)
                             ->description('Por encima de estos importes el TPV pide confirmación con el importe en grande (evita un cero de más).')
                             ->schema([

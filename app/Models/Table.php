@@ -5,7 +5,7 @@ namespace App\Models;
 use App\Enums\OrderStatus;
 use App\Enums\TableShape;
 use App\Enums\TableStatus;
-use App\Support\FloorLayout;
+use App\Support\FloorGeometry;
 use Illuminate\Database\Eloquent\Attributes\Unguarded;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
@@ -35,15 +35,24 @@ class Table extends Model
 
     protected static function booted(): void
     {
-        // Mesa nueva sin sitio en el plano (p. ej. creada en /admin): al primer hueco libre de su sala.
+        // Mesa nueva sin sitio en el plano (p. ej. creada en el formulario de /admin):
+        // tamaño según forma y plazas, y al primer hueco libre del lienzo de su sala.
         static::creating(function (Table $table): void {
-            $table->pos_x ??= 0;
-            $table->pos_y ??= 0;
-            if ($table->room_id && FloorLayout::collides($table)) {
-                [$table->pos_x, $table->pos_y] = FloorLayout::freeSlot($table->room_id, (int) ($table->width ?: 1), (int) ($table->height ?: 1));
+            $shape = $table->shape instanceof TableShape ? $table->shape : (TableShape::tryFrom((string) $table->shape) ?? TableShape::Square);
+            if (! $table->width || ! $table->height) {
+                [$table->width, $table->height] = FloorGeometry::sizeFor($shape, (int) ($table->seats ?: 4));
+            }
+            if ($table->room_id && ($table->pos_x === null || $table->pos_y === null)) {
+                [$table->pos_x, $table->pos_y] = FloorGeometry::freeSpot(Room::findOrFail($table->room_id), (int) $table->width, (int) $table->height);
             }
         });
         static::saving(function (Table $table) {
+            // Número único en todo el local («t1» y «T1 » son el mismo); las retiradas no cuentan.
+            $table->name = FloorGeometry::cleanName((string) $table->name);
+            if ($table->retired_at === null && ($table->isDirty('name') || $table->isDirty('retired_at'))
+                && FloorGeometry::nameTaken($table->name, $table->id)) {
+                throw ValidationException::withMessages(['name' => "Ya hay otra mesa con el número «{$table->name}»."]);
+            }
             if ($table->exists && $table->isDirty('is_active') && ! $table->is_active && $table->isInUse()) {
                 throw ValidationException::withMessages([
                     'is_active' => str_replace(':name', $table->name, self::OPEN_ORDER_MESSAGE),
@@ -58,6 +67,9 @@ class Table extends Model
             'status' => TableStatus::class,
             'shape' => TableShape::class,
             'is_active' => 'boolean',
+            'rotation' => 'integer',
+            'retired_at' => 'datetime',
+            'legacy_grid' => 'array',
         ];
     }
 
@@ -80,6 +92,12 @@ class Table extends Model
     public function groupLink(): HasOne
     {
         return $this->hasOne(OrderTable::class)->whereNull('left_at')->where('is_main', false);
+    }
+
+    /** ¿Tiene historial (pedidos o tickets)? Entonces no se borra: se retira. */
+    public function hasHistory(): bool
+    {
+        return $this->orders()->exists() || OrderTable::query()->where('table_id', $this->id)->exists();
     }
 
     /** ¿Tiene algún pedido abierto, propio o de un grupo al que está unida? */
