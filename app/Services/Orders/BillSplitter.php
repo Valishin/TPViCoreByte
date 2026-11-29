@@ -2,6 +2,7 @@
 
 namespace App\Services\Orders;
 
+use App\Enums\DiscountType;
 use App\Models\Order;
 use App\Models\OrderLine;
 use App\Models\User;
@@ -41,6 +42,11 @@ class BillSplitter
 
             $new = $order->replicate(['subtotal', 'total', 'discount_amount', 'discount_type', 'discount_value', 'discount_reason', 'discounted_by', 'send_count']);
             $new->fill(['opened_by' => $by->id, 'opened_at' => now(), 'notes' => "Separado del pedido #{$order->id}"]);
+            // Descuento del pedido en porcentaje: cada parte lo lleva sobre lo suyo. Si
+            // es un importe fijo se queda entero en el resto (repartirlo sería arbitrario).
+            if ($order->discount_type === DiscountType::Percentage && $order->discount_value) {
+                $new->fill($order->only(['discount_type', 'discount_value', 'discount_reason', 'discounted_by']));
+            }
             $new->save();
 
             foreach ($quantities as $lineId => $units) {
