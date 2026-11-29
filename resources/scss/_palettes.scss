@@ -1,0 +1,68 @@
+// Paletas de los temas (las usan la SPA y el diseñador de salas de /admin).
+
+@mixin dark {
+    color-scheme: dark;
+    --c-bg: #0d111b;
+    --c-surface: #171e2b;
+    --c-surface-2: #1f2838;
+    --c-surface-3: #2a3548;
+    --c-border: #3b475d;
+    --c-text: #f1f5f9;
+    --c-text-muted: #a6b2c4;
+    --c-primary: #5b91ff;
+    --c-primary-hover: #7ea8ff;
+    --c-on-primary: #0d111b;
+    --c-secondary: #35d6d0;
+    --c-accent: #a18aff;
+    --c-on-strong: #0d111b;
+    --c-danger: #ff4d4f;
+    --c-success: #2ee06e;
+    --c-warning: #ffd23f;
+    --c-info: #35d6d0;
+    --c-pending: #ffd23f;
+    --c-pending-bg: rgba(255, 210, 63, 0.14);
+    --c-table-free: #1f9d55;
+    --c-table-occupied: #e8590c;
+    --c-table-bill: #a18aff;
+    --c-table-out: #4b5563;
+    // Mesas unidas: borde y etiqueta de cada grupo (además de la etiqueta «3+4»).
+    --c-group-0: #facc15;
+    --c-group-1: #22d3ee;
+    --c-group-2: #f472b6;
+    --c-group-3: #a3e635;
+    --c-group-4: #e5e7eb;
+    --c-group-5: #60a5fa;
+}
+
+@mixin light {
+    color-scheme: light;
+    --c-bg: #f8fafc;
+    --c-surface: #ffffff;
+    --c-surface-2: #f1f5f9;
+    --c-surface-3: #e2e8f0;
+    --c-border: #b8c4d4;
+    --c-text: #0f172a;
+    --c-text-muted: #475569;
+    --c-primary: #2563eb;
+    --c-primary-hover: #1d4ed8;
+    --c-on-primary: #ffffff;
+    --c-secondary: #0d9488;
+    --c-accent: #7c3aed;
+    --c-on-strong: #ffffff;
+    --c-danger: #b91c1c;
+    --c-success: #15803d;
+    --c-warning: #8a5a00;
+    --c-info: #0f766e;   // el secundario un punto más oscuro: legible como texto sobre blanco
+    --c-pending: #8a5a00;
+    --c-pending-bg: #fff3c4;
+    --c-table-free: #15803d;
+    --c-table-occupied: #c2410c;
+    --c-table-bill: #7c3aed;
+    --c-table-out: #6b7280;
+    --c-group-0: #a16207;
+    --c-group-1: #0e7490;
+    --c-group-2: #be185d;
+    --c-group-3: #4d7c0f;
+    --c-group-4: #111827;
+    --c-group-5: #1d4ed8;
+}

@@ -165,6 +165,39 @@ class FloorPlanService
         });
     }
 
+    /**
+     * Todas las salas para el diseñador (pestañas): lienzo, fondo, elementos,
+     * versión y mesas con lo que limita lo que se puede hacer con ellas.
+     *
+     * @return list<array<string, mixed>>
+     */
+    public function editorRooms(): array
+    {
+        $open = Table::query()->whereNull('retired_at')->get()->filter(fn (Table $t) => $t->isInUse())->pluck('id')->flip();
+        $history = Table::query()->whereNull('retired_at')
+            ->where(fn ($q) => $q->whereHas('orders')->orWhereIn('id', DB::table('order_tables')->select('table_id')))
+            ->pluck('id')->flip();
+
+        return Room::query()->orderBy('sort_order')->orderBy('id')->with('tables')->get()
+            ->map(fn (Room $room) => [
+                'id' => $room->id,
+                'name' => $room->name,
+                'kind' => $room->kind->value,
+                'is_active' => $room->is_active,
+                'canvas' => ['w' => $room->canvas_width, 'h' => $room->canvas_height],
+                'background' => $room->background_path ? ['url' => $room->backgroundUrl(), 'opacity' => $room->background_opacity] : null,
+                'fixtures' => array_values($room->fixtures ?? []),
+                'version' => $room->layout_version,
+                'tables' => $room->tables->map(fn (Table $t) => [
+                    'id' => $t->id, 'name' => $t->name, 'seats' => $t->seats, 'shape' => $t->shape->value,
+                    'x' => $t->pos_x, 'y' => $t->pos_y, 'w' => $t->width, 'h' => $t->height, 'rotation' => $t->rotation,
+                    'is_active' => $t->is_active,
+                    'in_use' => isset($open[$t->id]),
+                    'has_history' => isset($history[$t->id]),
+                ])->values()->all(),
+            ])->all();
+    }
+
     private function update(Table $table, array $attrs): void
     {
         if (! $attrs['is_active'] && $table->is_active && $table->isInUse()) {

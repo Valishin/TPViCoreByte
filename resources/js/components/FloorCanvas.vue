@@ -4,7 +4,7 @@
         disponible. Lo usan la caja, el móvil («Plano») y el diseñador: lo que se
         diseña y lo que se ve coinciden.
     -->
-    <div ref="host" :class="['c-floor-canvas', { 'c-floor-canvas--scroll': scrollable }]">
+    <div ref="host" :class="['c-floor-canvas', { 'c-floor-canvas--scroll': scrollable, 'c-floor-canvas--edit': editable }]">
         <div
             ref="stage"
             class="c-floor-canvas__stage"
@@ -97,7 +97,7 @@ const scale = computed(() => {
     const h = props.fitWidthOnly || size.value.h < 120 ? Infinity : size.value.h;
     return fitScale(extent.value, size.value.w, h) * props.zoom;
 });
-const scrollable = computed(() => props.zoom > 1 || props.fitWidthOnly);
+const scrollable = computed(() => props.zoom > 1 || props.fitWidthOnly || props.editable);
 
 let observer;
 function measure() {

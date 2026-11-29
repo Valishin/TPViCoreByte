@@ -4,6 +4,7 @@ namespace App\Filament\Resources\Rooms;
 
 use App\Filament\Concerns\HasSentenceCaseLabels;
 use App\Filament\Resources\Rooms\Pages\CreateRoom;
+use App\Filament\Resources\Rooms\Pages\DesignRoom;
 use App\Filament\Resources\Rooms\Pages\EditRoom;
 use App\Filament\Resources\Rooms\Pages\ListRooms;
 use App\Filament\Resources\Rooms\RelationManagers\RetiredTablesRelationManager;
@@ -60,6 +61,7 @@ class RoomResource extends Resource
             'index' => ListRooms::route('/'),
             'create' => CreateRoom::route('/create'),
             'edit' => EditRoom::route('/{record}/edit'),
+            'design' => DesignRoom::route('/{record}/disenar'),
         ];
     }
 }

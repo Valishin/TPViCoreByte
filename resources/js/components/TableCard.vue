@@ -13,7 +13,7 @@
                 [`c-table-card--${mark}`]: mark,
             },
         ]"
-        :style="[style, group ? { '--group-color': groupColor(group) } : null]"
+        :style="[style, group ? { '--group-color': groupColor(group) } : null, plan ? fit : null]"
         :aria-label="ariaLabel"
         :aria-pressed="mark === 'selected' ? 'true' : mark === 'selectable' ? 'false' : undefined"
         :aria-disabled="mark === 'disabled' || mark === 'current' ? 'true' : undefined"
@@ -80,6 +80,11 @@ const statusLabel = computed(() => labels[props.table.status] ?? props.table.sta
 const minutes = computed(() => minutesSince(props.table.order?.opened_at, props.now));
 const accounts = computed(() => props.table.orders?.length ?? (props.table.order ? 1 : 0));
 const group = computed(() => props.table.group);
+// Plano: la letra se ajusta a lo largo del texto para que nunca se corte («Taburete 1», «1.234,50 €»).
+const fit = computed(() => ({
+    '--name-chars': Math.max(2, String(props.table.name ?? '').length),
+    '--total-chars': Math.max(6, money(props.table.total ?? props.table.order?.total ?? 0).length),
+}));
 // La etiqueta accesible lo cuenta todo, aunque la mesa sea pequeña y no lo enseñe.
 const ariaLabel = computed(() => {
     const parts = [`Mesa ${props.table.name}`, statusLabel.value];

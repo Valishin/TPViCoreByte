@@ -4,11 +4,12 @@ namespace App\Filament\Resources\Rooms\RelationManagers;
 
 use App\Enums\TableShape;
 use App\Enums\TableStatus;
+use App\Filament\Resources\Rooms\RoomResource;
 use App\Models\Table as DiningTable;
 use App\Services\Floor\FloorPlanService;
 use App\Support\FloorGeometry;
 use Closure;
-use Filament\Actions\CreateAction;
+use Filament\Actions\Action;
 use Filament\Actions\DeleteAction;
 use Filament\Actions\EditAction;
 use Filament\Forms\Components\TextInput;
@@ -74,8 +75,11 @@ class TablesRelationManager extends RelationManager
                     }),
                 IconColumn::make('is_active')->label('Activa')->boolean(),
             ])
+            // Las mesas nuevas se crean en el diseñador; aquí, cambios rápidos.
+            ->description('Cambios rápidos (número, plazas, activa). Para añadir mesas o colocarlas: «Diseñar sala».')
             ->headerActions([
-                CreateAction::make(),
+                Action::make('design')->label('Diseñar sala')->icon('heroicon-o-squares-2x2')
+                    ->url(fn () => RoomResource::getUrl('design', ['record' => $this->getOwnerRecord()])),
             ])
             ->recordActions([
                 EditAction::make(),

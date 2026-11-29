@@ -2,7 +2,9 @@
 
 namespace App\Filament\Resources\Rooms\Tables;
 
+use App\Filament\Resources\Rooms\RoomResource;
 use App\Models\Room;
+use Filament\Actions\Action;
 use Filament\Actions\DeleteAction;
 use Filament\Actions\EditAction;
 use Filament\Tables\Columns\IconColumn;
@@ -24,6 +26,8 @@ class RoomsTable
                 IconColumn::make('is_active')->label('Activa')->boolean(),
             ])
             ->recordActions([
+                Action::make('design')->label('Diseñar')->icon('heroicon-o-squares-2x2')
+                    ->url(fn (Room $record) => RoomResource::getUrl('design', ['record' => $record])),
                 EditAction::make(),
                 // Solo salas sin mesas (tampoco retiradas: guardan historial).
                 DeleteAction::make()

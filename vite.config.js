@@ -42,7 +42,7 @@ export default defineConfig(({ mode }) => {
     return {
         plugins: [
             laravel({
-                input: ['resources/scss/app.scss', 'resources/js/app.js'],
+                input: ['resources/scss/app.scss', 'resources/js/app.js', 'resources/js/admin/floor-designer.js'],
                 refresh: true,
             }),
             lanIpEndpoint,
