@@ -11,6 +11,13 @@ export function money(cents) {
     return `${sign}${units},${decimals} €`;
 }
 
+/** Descuento tal como se aplicó: "10 %" (puntos básicos) o "2,00 €" (céntimos). */
+export function discountLabel(type, value) {
+    if (!value) return '';
+    if (type === 'porcentaje') return `${String(value / 100).replace('.', ',')} %`;
+    return money(value);
+}
+
 /** "+1,00 €" para incrementos de precio (vacío si es 0). */
 export function delta(cents) {
     if (!cents) return '';

@@ -32,6 +32,17 @@
             </template>
         </div>
 
+        <!-- Descuentos aplicados: se ven antes de ir a cobrar -->
+        <div v-if="o && (o.lines_discount || o.discount_amount)" class="v-order__subtotals">
+            <div class="v-order__subtotal"><span>Suma</span><span>{{ money(o.lines_gross) }}</span></div>
+            <div v-if="o.lines_discount" class="v-order__subtotal v-order__subtotal--discount">
+                <span>Descuentos e invitaciones</span><span>−{{ money(o.lines_discount) }}</span>
+            </div>
+            <div v-if="o.discount_amount" class="v-order__subtotal v-order__subtotal--discount">
+                <span>Descuento al pedido {{ discountLabel(o.discount_type, o.discount_value) }}<template v-if="o.discount_reason"> · {{ o.discount_reason }}</template></span>
+                <span>−{{ money(o.discount_amount) }}</span>
+            </div>
+        </div>
         <div class="v-order__totals">
             <span>Total</span>
             <span>{{ money(order.order?.total ?? 0) }}</span>
@@ -56,12 +67,14 @@
 import OrderLine from './OrderLine.vue';
 import TpvButton from './TpvButton.vue';
 import { useOrderStore } from '@/stores/order';
-import { money, ordinal, time } from '@/utils/format';
+import { computed } from 'vue';
+import { discountLabel, money, ordinal, time } from '@/utils/format';
 
 defineProps({ sending: { type: Boolean, default: false } });
 defineEmits(['select-line', 'send', 'failed-job']);
 
 const order = useOrderStore();
+const o = computed(() => order.order);
 
 function badgeClass(job) {
     return { impreso: 'c-badge--ok', fallido: 'c-badge--error', pendiente: 'c-badge--pending' }[job.status];

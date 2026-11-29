@@ -45,6 +45,40 @@
     &__total {
         font-weight: $font-weight-bold;
         white-space: nowrap;
+        text-align: right;
+    }
+
+    // Descuento / invitación de la línea: visible sin ir a cobrar.
+    &__discount {
+        display: block;
+        width: fit-content;
+        margin-top: 2px;
+        padding: 0 $space-2;
+        border-radius: $radius-sm;
+        background: $color-success;
+        color: $color-on-strong;
+        font-size: $font-size-sm;
+        font-weight: $font-weight-bold;
+    }
+
+    // Precio antes del descuento, tachado.
+    &__gross {
+        display: block;
+        font-size: $font-size-sm;
+        font-weight: $font-weight-normal;
+        color: $color-text-muted;
+    }
+
+    // En el cobro: solo lectura (los descuentos van por sus botones).
+    &--static {
+        cursor: default;
+        align-items: center;
+    }
+
+    // Marcada para "Por productos"
+    &--picked {
+        background: $color-pending-bg;
+        border-left: 6px solid $color-primary;
     }
 
     &--pending {
