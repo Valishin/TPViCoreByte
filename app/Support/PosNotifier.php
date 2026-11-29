@@ -24,4 +24,14 @@ final class PosNotifier
             event($event());
         });
     }
+
+    /**
+     * Emite ya (tras el commit, si hay transacción) un aviso más completo y
+     * descarta los genéricos de la misma clave en lo que queda de petición.
+     */
+    public static function now(string $key, object $event): void
+    {
+        app()->instance("pos.notify.{$key}", true);
+        event($event);
+    }
 }

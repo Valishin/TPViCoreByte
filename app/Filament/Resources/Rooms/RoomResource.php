@@ -6,6 +6,7 @@ use App\Filament\Concerns\HasSentenceCaseLabels;
 use App\Filament\Resources\Rooms\Pages\CreateRoom;
 use App\Filament\Resources\Rooms\Pages\EditRoom;
 use App\Filament\Resources\Rooms\Pages\ListRooms;
+use App\Filament\Resources\Rooms\RelationManagers\RetiredTablesRelationManager;
 use App\Filament\Resources\Rooms\RelationManagers\TablesRelationManager;
 use App\Models\Room;
 use BackedEnum;
@@ -49,6 +50,7 @@ class RoomResource extends Resource
     {
         return [
             TablesRelationManager::class,
+            RetiredTablesRelationManager::class,
         ];
     }
 

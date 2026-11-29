@@ -5,6 +5,7 @@ namespace App\Filament\Resources\Rooms\RelationManagers;
 use App\Enums\TableShape;
 use App\Enums\TableStatus;
 use App\Models\Table as DiningTable;
+use App\Services\Floor\FloorPlanService;
 use App\Support\FloorGeometry;
 use Closure;
 use Filament\Actions\CreateAction;
@@ -78,9 +79,19 @@ class TablesRelationManager extends RelationManager
             ])
             ->recordActions([
                 EditAction::make(),
+                // Sin historial se borra; con historial se retira (sale de la caja, los informes la siguen viendo).
                 DeleteAction::make()
-                    ->disabled(fn (DiningTable $record) => $record->orders()->exists())
-                    ->tooltip(fn (DiningTable $record) => $record->orders()->exists() ? 'Tiene pedidos: desactívala en lugar de borrarla' : null),
+                    ->label(fn (DiningTable $record) => $record->hasHistory() ? 'Retirar' : 'Borrar')
+                    ->modalDescription(fn (DiningTable $record) => $record->hasHistory()
+                        ? 'Tiene historial: no se borra, se retira. Deja de salir en caja y su número queda libre; se puede reactivar.'
+                        : null)
+                    ->disabled(fn (DiningTable $record) => $record->isInUse())
+                    ->tooltip(fn (DiningTable $record) => $record->isInUse() ? 'Tiene un pedido abierto: no se puede quitar' : null)
+                    ->using(function (DiningTable $record) {
+                        app(FloorPlanService::class)->remove($record, auth()->user());
+
+                        return true;
+                    }),
             ]);
     }
 }

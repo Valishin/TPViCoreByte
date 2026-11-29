@@ -5,6 +5,7 @@ namespace Tests\Feature\Floor;
 use App\Enums\UserRole;
 use App\Filament\Resources\Rooms\Pages\EditRoom;
 use App\Filament\Resources\Rooms\Pages\ListRooms;
+use App\Filament\Resources\Rooms\RelationManagers\RetiredTablesRelationManager;
 use App\Models\Room;
 use App\Models\Table;
 use App\Models\User;
@@ -83,5 +84,19 @@ class RoomRulesTest extends TestCase
         $this->assertSame([100, 100], [$four->width, $four->height]);
         $this->assertSame([70, 70], [$two->width, $two->height]);
         $this->assertNotSame([$four->pos_x, $four->pos_y], [$two->pos_x, $two->pos_y]);
+    }
+
+    public function test_retired_tables_list_with_reactivate(): void
+    {
+        $room = Room::factory()->create(['name' => 'Comedor']);
+        $retired = Table::factory()->for($room)->create(['name' => '4', 'retired_at' => now(), 'is_active' => false]);
+
+        Livewire::test(RetiredTablesRelationManager::class, ['ownerRecord' => $room, 'pageClass' => EditRoom::class])
+            ->assertCanSeeTableRecords([$retired])
+            ->callTableAction('reactivate', $retired)
+            ->assertHasNoTableActionErrors();
+
+        $this->assertNull($retired->fresh()->retired_at);
+        $this->assertSame(['4'], $room->tables()->pluck('name')->all());
     }
 }
