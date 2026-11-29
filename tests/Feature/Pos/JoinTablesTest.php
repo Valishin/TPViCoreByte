@@ -321,6 +321,13 @@ class JoinTablesTest extends PosTestCase
         $this->asWaiter()->postJson("/api/orders/{$sent['id']}/release")->assertUnprocessable()
             ->assertJsonPath('message', 'Ya se envió a cocina: anula las líneas o cobra la mesa.');
 
+        // Anulado todo lo enviado (con su ANULACIÓN impresa), ya se puede liberar.
+        $line = Order::query()->find($sent['id'])->lines()->whereNull('parent_line_id')->sole();
+        $this->asWaiter()->postJson("/api/order-lines/{$line->id}/void", ['reason' => 'Error del camarero'])->assertOk()
+            ->assertJsonPath('data.release_blocker', null);
+        $this->asWaiter()->postJson("/api/orders/{$sent['id']}/release")->assertOk();
+        $this->assertSame(OrderStatus::Cancelled, Order::query()->find($sent['id'])->status);
+
         $printed = $this->open($this->table('4'));
         $this->asWaiter()->postJson("/api/orders/{$printed['id']}/precheck")->assertOk();
         $this->asWaiter()->postJson("/api/orders/{$printed['id']}/release")->assertUnprocessable()

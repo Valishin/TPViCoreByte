@@ -63,9 +63,9 @@ class BillSplitter
 
                 // Parte de la línea: se queda una y se crea otra con las unidades separadas.
                 $line->update(['quantity' => $line->quantity - $units]);
-                $copy = $this->copy($line, $new, ['quantity' => $units, 'split_from_id' => $line->id]);
+                $copy = $line->copyTo($new, ['quantity' => $units, 'split_from_id' => $line->id]);
                 foreach ($line->children as $child) {
-                    $this->copy($child, $new, ['parent_line_id' => $copy->id]);
+                    $child->copyTo($new, ['parent_line_id' => $copy->id]);
                 }
             }
 
@@ -74,17 +74,5 @@ class BillSplitter
 
             return $new;
         });
-    }
-
-    private function copy(OrderLine $line, Order $order, array $overrides): OrderLine
-    {
-        $copy = $line->replicate(['line_total', 'order_discount_amount', 'taxable_amount', 'allocated_amount']);
-        $copy->fill(['order_id' => $order->id] + $overrides);
-        $copy->save();
-        foreach ($line->modifiers as $modifier) {
-            $copy->modifiers()->create($modifier->only(['modifier_id', 'name', 'price_delta', 'quantity']));
-        }
-
-        return $copy;
     }
 }

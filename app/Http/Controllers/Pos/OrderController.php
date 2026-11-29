@@ -132,9 +132,12 @@ class OrderController extends Controller
 
     public function voidLine(Request $request, OrderLine $line): JsonResponse
     {
-        $data = $request->validate(['reason' => ['nullable', 'string', 'max:120']]);
+        $data = $request->validate([
+            'reason' => ['nullable', 'string', 'max:120'],
+            'units' => ['nullable', 'integer', 'min:1'], // vacío = la línea entera
+        ]);
 
-        $this->orders->voidLine($line, $request->user(), $data['reason'] ?? null);
+        $this->orders->voidLine($line, $request->user(), $data['reason'] ?? null, $data['units'] ?? null);
 
         return $this->respond($line->order, $request);
     }

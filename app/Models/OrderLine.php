@@ -81,6 +81,23 @@ class OrderLine extends Model
         return $this->hasMany(OrderLineModifier::class);
     }
 
+    /**
+     * Copia la línea (con sus modificadores) en un pedido: los importes
+     * calculados se recalculan después. La usan separar cuentas y anular solo
+     * algunas unidades.
+     */
+    public function copyTo(Order $order, array $overrides = []): self
+    {
+        $copy = $this->replicate(['line_total', 'order_discount_amount', 'taxable_amount', 'allocated_amount']);
+        $copy->fill(['order_id' => $order->id] + $overrides);
+        $copy->save();
+        foreach ($this->modifiers as $modifier) {
+            $copy->modifiers()->create($modifier->only(['modifier_id', 'name', 'price_delta', 'quantity']));
+        }
+
+        return $copy;
+    }
+
     public function product(): BelongsTo
     {
         return $this->belongsTo(Product::class)->withTrashed();

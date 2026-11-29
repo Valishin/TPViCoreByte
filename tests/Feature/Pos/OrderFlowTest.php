@@ -153,6 +153,38 @@ class OrderFlowTest extends PosTestCase
         $this->assertSame(0, PrintJob::count());
     }
 
+    public function test_void_only_some_units_of_a_sent_line(): void
+    {
+        $order = $this->openTable();
+        $line = $this->addLine($order['id'], ['product_id' => $this->product('Brownie', 380)->id, 'quantity' => 2])->json('line_id');
+        $this->asWaiter()->postJson("/api/orders/{$order['id']}/send");
+
+        $response = $this->asWaiter()->postJson("/api/order-lines/{$line}/void", ['reason' => 'Tarda demasiado', 'units' => 1])
+            ->assertOk()->assertJsonPath('data.total', 380);
+
+        // Se queda 1 sin anular y aparece 1 anulada, en el mismo envío.
+        $lines = collect($response->json('data.lines'))->where('name', 'Brownie');
+        $this->assertSame([1, 1], $lines->pluck('quantity')->all());
+        $this->assertSame(1, $lines->whereNotNull('voided_at')->count());
+        $this->assertSame([1], $lines->pluck('send_number')->unique()->values()->all());
+
+        $text = collect(PrintJob::query()->where('kind', PrintJobKind::Void)->sole()->content)->pluck('text')->filter()->implode("\n");
+        $this->assertStringContainsString('NO HACER: 1x Brownie', $text);
+
+        // Y luego la otra.
+        $this->asWaiter()->postJson("/api/order-lines/{$line}/void", ['reason' => 'Tarda demasiado', 'units' => 1])
+            ->assertOk()->assertJsonPath('data.total', 0);
+    }
+
+    public function test_void_units_must_be_within_the_line_quantity(): void
+    {
+        $order = $this->openTable();
+        $line = $this->addLine($order['id'], ['product_id' => $this->product('Brownie', 380)->id, 'quantity' => 2])->json('line_id');
+
+        $this->asWaiter()->postJson("/api/order-lines/{$line}/void", ['units' => 3])->assertUnprocessable();
+        $this->asWaiter()->postJson("/api/order-lines/{$line}/void", ['units' => 2])->assertOk()->assertJsonPath('data.total', 0);
+    }
+
     public function test_void_sent_line_requires_reason_and_prints_cancellation(): void
     {
         $order = $this->openTable();

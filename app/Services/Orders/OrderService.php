@@ -145,7 +145,7 @@ class OrderService
      * Anula una línea (y sus componentes). Si ya se había enviado, el motivo es
      * obligatorio y se imprime una ANULACIÓN en cada impresora a la que fue.
      */
-    public function voidLine(OrderLine $line, User $by, ?string $reason = null): OrderLine
+    public function voidLine(OrderLine $line, User $by, ?string $reason = null, ?int $units = null): OrderLine
     {
         $this->assertRootLine($line);
         if ($line->isVoided()) {
@@ -153,6 +153,25 @@ class OrderService
         }
         if ($line->isSent() && blank($reason)) {
             throw new InvalidArgumentException('Indica el motivo: la línea ya se envió a cocina.');
+        }
+        if ($units !== null && ($units < 1 || $units > $line->quantity)) {
+            throw new InvalidArgumentException("«{$line->name}» tiene {$line->quantity} unidades: indica entre 1 y {$line->quantity}.");
+        }
+
+        // Solo algunas unidades (p. ej. 1 de 2): la línea se queda con el resto y
+        // las anuladas pasan a una copia que se anula entera (la ANULACIÓN
+        // impresa lleva solo esas unidades).
+        if ($units !== null && $units < $line->quantity) {
+            return DB::transaction(function () use ($line, $by, $reason, $units) {
+                $line->load(['children.modifiers', 'modifiers']);
+                $line->update(['quantity' => $line->quantity - $units]);
+                $copy = $line->copyTo($line->order, ['quantity' => $units, 'split_from_id' => $line->id]);
+                foreach ($line->children as $child) {
+                    $child->copyTo($line->order, ['parent_line_id' => $copy->id]);
+                }
+
+                return $this->voidLine($copy->refresh(), $by, $reason);
+            });
         }
 
         return DB::transaction(function () use ($line, $by, $reason) {
@@ -508,7 +527,8 @@ class OrderService
         return match (true) {
             ! $order->isOpen() => 'El pedido ya no está abierto.',
             ! in_array($order->type, [OrderType::Table, OrderType::Bar], true) => 'Solo se pueden liberar mesas y ventas rápidas.',
-            $order->lines()->whereNotNull('sent_at')->exists() => 'Ya se envió a cocina: anula las líneas o cobra la mesa.',
+            // Las ya anuladas no cuentan: anular lo enviado deja liberar la mesa.
+            $order->lines()->whereNotNull('sent_at')->whereNull('voided_at')->exists() => 'Ya se envió a cocina: anula las líneas o cobra la mesa.',
             Precheck::query()->where('order_id', $order->id)->exists() => 'Ya se imprimió la cuenta: cobra la mesa o anula las líneas.',
             $order->tickets()->exists() => 'La mesa ya tiene ticket.',
             default => null,
