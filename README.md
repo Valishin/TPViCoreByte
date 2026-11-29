@@ -221,9 +221,16 @@ La SPA en <http://localhost:8081> (o la IP del ordenador desde el móvil).
   mesa): Efectivo (teclado en euros, billetes rápidos, "Importe exacto" y
   cambio), Tarjeta y Bizum (datáfono externo: se propone lo pendiente; la
   tarjeta admite **propina**, que no entra en el ticket ni en el IVA), Otro.
-  Pago mixto hasta cubrir el total. **Dividir a partes iguales** = un solo
-  ticket con varios pagos (justificante de pago opcional por parte, que no es
-  factura). **Dividir por productos** = cuenta nueva con su propio ticket.
+  Pago mixto hasta cubrir el total. **Todo junto**, con **Dividir a partes
+  iguales** = un solo ticket con varios pagos (justificante de pago opcional
+  por parte, que no es factura). **Por productos** = cada cliente marca lo
+  suyo (también 1 de 3 cañas), se cobra con su propio ticket y después
+  «Siguiente cliente» con lo que queda; un descuento del pedido en porcentaje
+  se aplica a cada uno.
+- **Descuentos**: botones **Descuento a un producto** (elige el producto →
+  descuento, invitación o quitarlo) y **Descuento al pedido** en la cabecera del
+  cobro. Los descuentos e invitaciones se ven en la comanda (tipo, motivo y lo
+  que restan) y el desglose antes del total.
 - El cajón solo se abre si se cobra en efectivo. "Abrir cajón" sin venta pide
   autorización. Un doble toque en "Cobrar" no emite dos tickets (clave de
   idempotencia).

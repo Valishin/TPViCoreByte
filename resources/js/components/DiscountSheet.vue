@@ -20,6 +20,9 @@
         <template #footer>
             <TpvButton v-if="target?.line" variant="secondary" :loading="busy" @click="invite">Invitar</TpvButton>
             <TpvButton v-if="target?.order && order.order?.discount_amount" variant="secondary" :loading="busy" @click="remove">Quitar descuento</TpvButton>
+            <TpvButton v-if="currentLine?.is_invitation || currentLine?.discount_amount" variant="secondary" :loading="busy" @click="removeLine">
+                {{ currentLine.is_invitation ? 'Quitar invitación' : 'Quitar descuento' }}
+            </TpvButton>
             <TpvButton variant="primary" block :loading="busy" :disabled="!value" @click="apply">Aplicar descuento</TpvButton>
         </template>
     </BottomSheet>
@@ -53,6 +56,8 @@ const busy = ref(false);
 const reasons = ['Cliente habitual', 'Error en el servicio', 'Promoción', 'Cumpleaños'];
 const limit = computed(() => session.settings?.discount_limit_bp ?? 1000);
 const value = computed(() => (type.value === 'porcentaje' ? percent.value * 100 : amount.value));
+// La línea tal como está ahora en el pedido (puede haber cambiado tras abrir la hoja).
+const currentLine = computed(() => (props.target?.line ? order.order?.lines?.find((l) => l.id === props.target.line.id) ?? props.target.line : null));
 const title = computed(() => (props.target?.line ? `${props.target.line.quantity}× ${props.target.line.name}` : 'Descuento al pedido'));
 
 watch(() => props.target, () => {
@@ -83,6 +88,17 @@ function apply() {
 function remove() {
     busy.value = true;
     pos.discountOrder(order.order.id, { type: 'porcentaje', value: 0 })
+        .then((o) => {
+            order.order = o;
+            emit('close');
+        })
+        .catch((e) => notices.error(errorMessage(e)))
+        .finally(() => (busy.value = false));
+}
+/** Quitar el descuento o la invitación de la línea (vuelve a su precio). */
+function removeLine() {
+    busy.value = true;
+    pos.discountLine(props.target.line.id, { type: 'porcentaje', value: 0 })
         .then((o) => {
             order.order = o;
             emit('close');

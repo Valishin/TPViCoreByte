@@ -38,7 +38,12 @@
     &__row {
         display: flex;
         justify-content: space-between;
+        gap: $space-3;
         font-weight: $font-weight-medium;
+
+        > :last-child {
+            white-space: nowrap;
+        }
 
         &--vat {
             color: $color-text-muted;
@@ -217,4 +222,35 @@
         font-size: $font-size-base;
         white-space: normal;
     }
+}
+
+// Todo junto / Por productos
+.v-checkout__modes {
+    .c-tabs__tab {
+        flex: 1 1 0;
+    }
+}
+
+.v-checkout__pick-hint {
+    margin: 0;
+    padding: $space-2 $space-3;
+    font-weight: $font-weight-bold;
+    color: $color-text-muted;
+}
+
+.v-checkout__pick {
+    justify-self: end;
+}
+
+// Tras cobrar a un cliente por productos: el resto de la mesa
+.v-checkout__next {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: center;
+    gap: $space-3;
+    padding: $space-3 $space-4;
+    border: 2px solid $color-primary;
+    border-radius: $radius-md;
+    font-size: $font-size-lg;
 }

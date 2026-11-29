@@ -33,8 +33,16 @@ export const useOrderStore = defineStore('order', {
             this.order = await pos.order(id);
             return this.order;
         },
+        /**
+         * Recarga el pedido en pantalla (eventos de tiempo real). Si mientras
+         * llegaba la respuesta se ha pasado a otro pedido (p. ej. al separar una
+         * cuenta), no lo pisa.
+         */
         async reload() {
-            if (this.order) await this.load(this.order.id);
+            if (!this.order) return;
+            const id = this.order.id;
+            const fresh = await pos.order(id);
+            if (this.order?.id === id) this.order = fresh;
         },
         async run(fn) {
             this.busy = true;

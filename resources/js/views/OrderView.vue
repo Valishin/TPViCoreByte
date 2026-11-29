@@ -104,7 +104,7 @@
         <BottomSheet :open="separateOpen" title="Separar mesas" @close="separateOpen = false">
             <p class="v-config__rule">
                 Las mesas que separes vuelven a estar libres. Los productos se quedan en {{ o?.table_label }}; para pasar
-                productos a otra mesa, usa «Dividir por productos» al cobrar.
+                productos a otra cuenta, usa «Por productos» al cobrar.
             </p>
             <div class="c-options">
                 <button
