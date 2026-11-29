@@ -2,15 +2,12 @@
  * Mesas unidas en el plano: color de cada grupo (siempre con la etiqueta
  * «3+4», nunca solo el color) y líneas que relacionan sus mesas en caja.
  */
+import { center } from './floorGeometry';
+
 const PALETTE = 6;
 
 export function groupColor(group) {
     return `var(--c-group-${group.main_table_id % PALETTE})`;
-}
-
-/** Centro de una mesa en unidades de la cuadrícula del plano (cada unidad de tamaño = 2 celdas). */
-function center(t) {
-    return { x: t.x + t.w, y: t.y + t.h };
 }
 
 /**

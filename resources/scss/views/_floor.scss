@@ -6,6 +6,15 @@
     gap: $space-3;
     padding: $space-3;
 
+    // El plano ocupa el alto que queda (se escala para caber entero).
+    > .c-floor-plan:not(.c-floor-plan--grid) {
+        min-height: 280px;
+    }
+
+    &__view {
+        margin-left: auto;
+    }
+
     &__bar {
         display: flex;
         align-items: center;

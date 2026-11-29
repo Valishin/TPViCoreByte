@@ -19,6 +19,18 @@
         transform: scale(0.97);
     }
 
+    &__body {
+        position: relative;
+        z-index: 1;
+        display: flex;
+        flex: 1;
+        flex-direction: column;
+        justify-content: space-between;
+        gap: $space-1;
+        min-width: 0;
+        width: 100%;
+    }
+
     &__name {
         font-size: $font-size-xl;
         font-weight: $font-weight-bold;
@@ -83,6 +95,12 @@
 
     &--round {
         aspect-ratio: 1;
+
+        .c-table-card__body {
+            align-items: center;
+            justify-content: center;
+        }
+
         justify-self: center;
         max-width: 100%;
         border-radius: 50%;
@@ -166,5 +184,132 @@
     &--disabled {
         opacity: 0.45;
         cursor: not-allowed;
+    }
+}
+
+// Plano a escala (caja, móvil «Plano» y diseñador): la forma se dibuja aparte
+// y gira; el contenido queda horizontal y se ajusta a lo que cabe (unidades
+// de contenedor: el texto nunca se corta ni se sale de la mesa).
+.c-table-card--plan {
+    container-type: size;
+    min-height: 0;
+    padding: 0;
+    border: 0;
+    background: none;
+    justify-content: center;
+    align-items: center;
+    text-align: center;
+
+    &:active {
+        transform: none;
+
+        .c-table-card__shape {
+            filter: brightness(0.9);
+        }
+    }
+
+    .c-table-card__shape {
+        position: absolute;
+        inset: 0;
+        border: 3px solid rgba(0, 0, 0, 0.18);
+        border-radius: $radius-md;
+        background: $color-table-free;
+        transition: filter 0.1s;
+    }
+
+    &.c-table-card--ocupada .c-table-card__shape {
+        background: $color-table-occupied;
+    }
+
+    &.c-table-card--cuenta_pedida .c-table-card__shape {
+        background: $color-table-bill;
+    }
+
+    &.c-table-card--fuera_servicio .c-table-card__shape {
+        background: $color-table-out;
+    }
+
+    &.c-table-card--shape-redonda .c-table-card__shape,
+    &.c-table-card--shape-taburete .c-table-card__shape {
+        border-radius: 50%;
+    }
+
+    // Redondas: el contenido, en el cuadrado inscrito.
+    &.c-table-card--shape-redonda .c-table-card__body,
+    &.c-table-card--shape-taburete .c-table-card__body {
+        padding: 12%;
+    }
+
+    &.c-table-card--grouped .c-table-card__shape {
+        border-color: var(--group-color);
+        box-shadow: 0 0 0 3px var(--group-color);
+    }
+
+    &.c-table-card--selectable .c-table-card__shape {
+        outline: 3px dashed rgba(255, 255, 255, 0.7);
+        outline-offset: -7px;
+    }
+
+    &.c-table-card--selected .c-table-card__shape {
+        outline: 5px solid $color-primary;
+        outline-offset: 2px;
+    }
+
+    &.c-table-card--current .c-table-card__shape {
+        outline: 5px solid $color-text;
+        outline-offset: 2px;
+    }
+
+    .c-table-card__body {
+        justify-content: center;
+        align-items: center;
+        gap: 0.15em;
+        height: 100%;
+        padding: 6% 8%;
+        overflow: hidden;
+    }
+
+    .c-table-card__head {
+        justify-content: center;
+        flex-wrap: wrap;
+        gap: 0.25em;
+    }
+
+    .c-table-card__name {
+        font-size: clamp(0.75rem, min(30cqh, 24cqw), $font-size-xl);
+        white-space: nowrap;
+    }
+
+    .c-table-card__total {
+        font-size: clamp(0.6875rem, min(17cqh, 14cqw), $font-size-base);
+        white-space: nowrap;
+    }
+
+    .c-table-card__meta {
+        justify-content: center;
+        font-size: clamp(0.6875rem, min(13cqh, 10cqw), $font-size-sm);
+        white-space: nowrap;
+    }
+
+    .c-table-card__group,
+    .c-table-card__accounts,
+    .c-table-card__note {
+        align-self: center;
+        font-size: clamp(0.625rem, min(12cqh, 10cqw), $font-size-xs);
+        white-space: nowrap;
+    }
+
+    .c-table-card__check {
+        top: -8px;
+        right: -8px;
+        width: 30px;
+        height: 30px;
+        font-size: $font-size-base;
+    }
+
+    // Diseñador: elemento seleccionado.
+    &.c-table-card--edit-selected .c-table-card__shape {
+        outline: 3px solid $color-primary;
+        outline-offset: 3px;
     }
 }

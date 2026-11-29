@@ -1,29 +1,31 @@
 <template>
-    <!-- Caja: plano según pos_x / pos_y, con líneas entre las mesas unidas -->
-    <section v-if="ui.isPos" class="c-floor-plan" :style="{ '--cols': cols, '--rows': rows }">
-        <svg class="c-floor-plan__links" :viewBox="`0 0 ${cols} ${rows}`" preserveAspectRatio="none" aria-hidden="true">
-            <line
-                v-for="l in links"
-                :key="l.key"
-                :x1="l.x1" :y1="l.y1" :x2="l.x2" :y2="l.y2"
-                :style="{ stroke: l.color }"
-                class="c-floor-plan__link"
-            />
-        </svg>
-        <TableCard
-            v-for="t in tables"
-            :key="t.id"
-            :table="t"
-            :now="now"
-            :style="planStyle(t)"
-            :mark="markOf(t)"
-            :note="noteOf(t)"
-            :main-name="mainName(t)"
-            @select="$emit('select', t)"
-        />
+    <!-- Sala sin mesas: solo la reciben admin y encargado (a los camareros no les llega) -->
+    <section v-if="room?.empty && !tables.length" class="c-floor-plan">
+        <p class="c-floor-plan__empty">Esta sala no tiene mesas. Diséñala en /admin (Sala → Salas → Diseñar).</p>
     </section>
 
-    <!-- Móvil: rejilla compacta (las mesas de un grupo, seguidas) -->
+    <!-- Caja (o «Plano» en el móvil): la sala tal como se diseñó, a escala -->
+    <section v-else-if="asPlan" class="c-floor-plan" @pointerdown="pinchStart" @pointermove="pinchMove" @pointerup="pinchEnd" @pointercancel="pinchEnd">
+        <FloorCanvas
+            :canvas="room?.canvas"
+            :fixtures="room?.fixtures ?? []"
+            :background="room?.background"
+            :tables="tables"
+            :all-tables="allTables"
+            :now="now"
+            :marks="marks"
+            :min-size="ui.isPos ? MIN_TOUCH.pos : MIN_TOUCH.mobile"
+            :zoom="zoom"
+            :fit-width-only="!ui.isPos"
+            @select="$emit('select', $event)"
+        />
+        <div v-if="!ui.isPos" class="c-floor-plan__zoom">
+            <TpvButton variant="secondary" aria-label="Alejar" :disabled="zoom <= 1" @click="setZoom(zoom - 0.5)">−</TpvButton>
+            <TpvButton variant="secondary" aria-label="Acercar" :disabled="zoom >= MAX_ZOOM" @click="setZoom(zoom + 0.5)">+</TpvButton>
+        </div>
+    </section>
+
+    <!-- Móvil: rejilla compacta, por número (las mesas de un grupo, seguidas) -->
     <section v-else class="c-floor-plan c-floor-plan--grid">
         <TableCard
             v-for="t in sorted"
@@ -39,23 +41,29 @@
 </template>
 
 <script setup>
-import { computed } from 'vue';
+import { computed, ref } from 'vue';
+import FloorCanvas from './FloorCanvas.vue';
 import TableCard from './TableCard.vue';
+import TpvButton from './TpvButton.vue';
 import { useUiStore } from '@/stores/ui';
-import { layoutTables } from '@/utils/floorLayout';
-import { groupLinks } from '@/utils/tableGroups';
+import { MIN_TOUCH } from '@/utils/floorGeometry';
 
 const props = defineProps({
     tables: { type: Array, required: true },
+    // Sala (lienzo, elementos decorativos y fondo).
+    room: { type: Object, default: null },
     now: { type: Number, default: () => Date.now() },
     // Modo selección: (mesa) => { mark, note } o null
     marks: { type: Function, default: null },
     // Todas las mesas (de todas las salas) para el nombre de la principal.
     allTables: { type: Array, default: () => [] },
+    // Móvil: «plano» (a escala, con zoom) o «lista» (rejilla). La caja siempre a escala.
+    mobileView: { type: String, default: 'lista' },
 });
 defineEmits(['select']);
 
 const ui = useUiStore();
+const asPlan = computed(() => ui.isPos || props.mobileView === 'plano');
 
 const byName = (a, b) => a.name.localeCompare(b.name, 'es', { numeric: true });
 const sorted = computed(() =>
@@ -66,26 +74,36 @@ const sorted = computed(() =>
         return byName(ka, kb) || (a.group?.is_main ? 0 : 1) - (b.group?.is_main ? 0 : 1) || byName(a, b);
     }),
 );
-
-// Cuadrícula del plano: cada mesa ocupa 2×2 celdas por unidad de tamaño, sin superponerse.
-const layout = computed(() => layoutTables(props.tables));
-const placedTables = computed(() => props.tables.map((t) => ({ ...t, ...layout.value.get(t.id) })));
-const cols = computed(() => Math.max(6, ...placedTables.value.map((t) => t.x + t.w * 2 + 1)));
-const rows = computed(() => Math.max(4, ...placedTables.value.map((t) => t.y + t.h * 2 + 1)));
-const links = computed(() => groupLinks(placedTables.value));
-
-function planStyle(t) {
-    const p = layout.value.get(t.id) ?? t;
-    return {
-        gridColumn: `${p.x + 1} / span ${p.w * 2}`,
-        gridRow: `${p.y + 1} / span ${p.h * 2}`,
-    };
-}
 const markOf = (t) => props.marks?.(t)?.mark ?? null;
 const noteOf = (t) => props.marks?.(t)?.note ?? '';
 function mainName(t) {
     if (!t.group || t.group.is_main) return '';
     const pool = props.allTables.length ? props.allTables : props.tables;
     return pool.find((m) => m.id === t.group.main_table_id)?.name ?? '';
+}
+
+// Zoom del plano en el móvil: botones y pellizco con dos dedos; se desplaza arrastrando.
+const MAX_ZOOM = 3;
+const zoom = ref(1);
+const setZoom = (z) => (zoom.value = Math.min(MAX_ZOOM, Math.max(1, Math.round(z * 100) / 100)));
+const pointers = new Map();
+let pinch = null;
+const dist = () => {
+    const [a, b] = [...pointers.values()];
+    return Math.hypot(a.x - b.x, a.y - b.y);
+};
+function pinchStart(e) {
+    if (ui.isPos || e.pointerType !== 'touch') return;
+    pointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+    if (pointers.size === 2) pinch = { d: dist(), zoom: zoom.value };
+}
+function pinchMove(e) {
+    if (!pointers.has(e.pointerId)) return;
+    pointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+    if (pinch && pointers.size === 2) setZoom((pinch.zoom * dist()) / pinch.d);
+}
+function pinchEnd(e) {
+    pointers.delete(e.pointerId);
+    if (pointers.size < 2) pinch = null;
 }
 </script>

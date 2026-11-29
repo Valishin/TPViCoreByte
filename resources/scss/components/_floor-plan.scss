@@ -1,45 +1,177 @@
 @use '../tokens' as *;
 
-// Plano de mesas (caja) o rejilla compacta (móvil). Lo usan el plano y la
-// elección de mesas para unir.
+// Plano de mesas: la sala a escala (caja; en móvil, «Plano») o rejilla
+// compacta (móvil). Lo usan el plano y la elección de mesas para unir y mover.
 .c-floor-plan {
     position: relative;
-    display: grid;
-    grid-template-columns: repeat(var(--cols), minmax(0, 1fr));
-    grid-template-rows: repeat(var(--rows), minmax(calc(var(--touch) * 0.8), 1fr));
-    gap: $space-2;
-    padding: $space-3;
+    display: flex;
+    flex: 1;
+    flex-direction: column;
+    min-height: 0;
+
+    &--grid {
+        display: grid;
+        flex: none;
+        grid-template-columns: repeat(auto-fill, minmax(104px, 1fr));
+        gap: $space-2;
+    }
+
+    &__empty {
+        display: flex;
+        flex: 1;
+        align-items: center;
+        justify-content: center;
+        min-height: 200px;
+        padding: $space-8;
+        border: 2px dashed $color-border;
+        border-radius: $radius-lg;
+        color: $color-text-muted;
+        font-size: $font-size-lg;
+        text-align: center;
+    }
+
+    &__zoom {
+        position: absolute;
+        right: $space-2;
+        bottom: $space-2;
+        z-index: 3;
+        display: flex;
+        gap: $space-2;
+    }
+}
+
+// Lienzo escalado (unidades lógicas → px). Ver resources/js/utils/floorGeometry.js.
+.c-floor-canvas {
+    position: relative;
+    flex: 1;
+    width: 100%;
+    height: 100%;
+    min-height: 240px;
+    overflow: hidden;
     border-radius: $radius-lg;
     background: $color-surface;
-    min-height: 60vh;
+
+    &--scroll {
+        overflow: auto;
+        overscroll-behavior: contain;
+    }
+
+    &__stage {
+        position: relative;
+        margin: 0 auto;
+    }
+
+    &__bg {
+        position: absolute;
+        left: 0;
+        top: 0;
+        object-fit: contain;
+        pointer-events: none;
+        user-select: none;
+    }
 
     // Líneas entre las mesas de un grupo, por debajo de las mesas.
     &__links {
         position: absolute;
-        inset: $space-3;
-        width: calc(100% - 2 * #{$space-3});
-        height: calc(100% - 2 * #{$space-3});
+        inset: 0;
+        width: 100%;
+        height: 100%;
         pointer-events: none;
-        z-index: 0;
+
+        line {
+            stroke-width: 10px;
+            stroke-linecap: round;
+            stroke-dasharray: 2 14;
+            vector-effect: non-scaling-stroke;
+            opacity: 0.9;
+        }
     }
 
-    &__link {
-        stroke-width: 10px;
+    &__fixture {
+        position: absolute;
+        pointer-events: none;
+    }
+
+    &__fixture--selected {
+        outline: 3px solid $color-primary;
+        outline-offset: 3px;
+    }
+}
+
+// Elementos decorativos (no se seleccionan en caja).
+.c-floor-fixture {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0.3em;
+    width: 100%;
+    height: 100%;
+    overflow: hidden;
+    border-radius: 4px;
+    color: $color-text-muted;
+    font-weight: $font-weight-bold;
+
+    &__icon {
+        width: auto;
+        height: min(80%, 2.2em);
+        max-width: 80%;
+        fill: none;
+        stroke: currentColor;
+        stroke-width: 1.6;
         stroke-linecap: round;
-        stroke-dasharray: 2 14;
-        vector-effect: non-scaling-stroke;
-        opacity: 0.9;
+        stroke-linejoin: round;
     }
 
-    > .c-table-card {
-        z-index: 1;
+    &__text {
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
     }
 
-    &--grid {
-        grid-template-columns: repeat(auto-fill, minmax(104px, 1fr));
-        grid-template-rows: none;
-        min-height: 0;
-        padding: 0;
+    &--barra {
+        border: 2px solid #8a5a2b;
+        background: #b07a45;
+        color: #fff;
+    }
+
+    &--pared {
+        border-radius: 2px;
+        background: $color-text-muted;
+    }
+
+    &--puerta {
+        border: 2px dashed $color-text-muted;
+        background: transparent;
+    }
+
+    &--columna {
+        border-radius: 3px;
+        background: $color-border;
+        border: 2px solid $color-text-muted;
+    }
+
+    &--planta {
+        border-radius: 50%;
+        background: rgba(34, 139, 34, 0.18);
+        color: #2f7d32;
+    }
+
+    &--sombrilla {
+        border-radius: 50%;
+        border: 2px dashed rgba(234, 88, 12, 0.6);
+        background: rgba(251, 146, 60, 0.15);
+        color: #c2410c;
+    }
+
+    &--cocina {
+        border: 2px solid $color-text-muted;
+        background: repeating-linear-gradient(45deg, transparent 0 8px, rgba(127, 127, 127, 0.15) 8px 16px);
+        color: $color-text;
+    }
+
+    &--etiqueta {
+        justify-content: flex-start;
         background: none;
+        color: $color-text;
     }
 }

@@ -18,7 +18,7 @@
             </header>
 
             <div class="c-join__plan">
-                <FloorPlan v-if="room" :tables="room.tables" :all-tables="floor.tables" :now="now" :marks="marks" @select="toggle" />
+                <FloorPlan v-if="room" :room="room" :tables="room.tables" :all-tables="floor.tables" :now="now" :marks="marks" @select="toggle" />
             </div>
 
             <footer class="c-join__footer">

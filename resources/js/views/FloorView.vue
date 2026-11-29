@@ -9,9 +9,14 @@
                 :class="['c-tabs__tab', { 'c-tabs__tab--active': room.id === floor.currentRoom?.id }]"
                 @click="floor.roomId = room.id"
             >
-                {{ room.name }} · {{ busyCount(room) }}/{{ room.tables.length }}
+                {{ room.name }}<template v-if="room.tables.length"> · {{ busyCount(room) }}/{{ room.tables.length }}</template>
             </button>
         </nav>
+        <!-- Móvil: rejilla compacta o plano a escala (se recuerda en el dispositivo) -->
+        <div v-if="!ui.isPos" class="c-tabs v-floor__view" role="group" aria-label="Vista">
+            <button type="button" :class="['c-tabs__tab', { 'c-tabs__tab--active': !asPlan }]" :aria-pressed="!asPlan" @click="asPlan = false">Lista</button>
+            <button type="button" :class="['c-tabs__tab', { 'c-tabs__tab--active': asPlan }]" :aria-pressed="asPlan" @click="asPlan = true">Plano</button>
+        </div>
         <TpvButton variant="primary" :loading="quick" @click="quickSale">Venta rápida</TpvButton>
         </div>
 
@@ -31,7 +36,16 @@
 
         <p v-if="floor.loaded && !floor.rooms.length" class="v-floor__empty">No hay salas. Créalas en el backoffice (/admin → Sala).</p>
 
-        <FloorPlan v-if="floor.currentRoom" :tables="floor.currentRoom.tables" :all-tables="floor.tables" :now="now" @select="select" />
+        <FloorPlan
+            v-if="floor.currentRoom"
+            :key="floor.currentRoom.id"
+            :room="floor.currentRoom"
+            :tables="floor.currentRoom.tables"
+            :all-tables="floor.tables"
+            :now="now"
+            :mobile-view="asPlan ? 'plano' : 'lista'"
+            @select="select"
+        />
 
         <div class="v-floor__legend">
             <span><i class="v-floor__swatch" style="background: var(--c-table-free)"></i>Libre</span>
@@ -77,10 +91,14 @@ import pos, { errorMessage } from '@/services/pos';
 import { duration, minutesSince, money } from '@/utils/format';
 import { useFloorStore } from '@/stores/floor';
 import { useNoticesStore } from '@/stores/notices';
+import { useUiStore } from '@/stores/ui';
+import { useRememberedToggle } from '@/composables/useRememberedToggle';
 
 const router = useRouter();
 const floor = useFloorStore();
 const notices = useNoticesStore();
+const ui = useUiStore();
+const asPlan = useRememberedToggle('floor-plan-mobile', false);
 
 const opening = ref(null);
 const choosing = ref(null);

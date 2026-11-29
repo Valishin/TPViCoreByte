@@ -8,14 +8,22 @@ use App\Http\Controllers\Controller;
 use App\Models\Order;
 use App\Models\OrderTable;
 use App\Models\Room;
+use App\Models\Setting;
 use App\Models\Table;
 use Illuminate\Http\JsonResponse;
+use Illuminate\Http\Request;
 
-/** Plano: salas con sus mesas y el resumen del pedido abierto de cada una. */
+/**
+ * Plano: salas (tal como se diseñaron en /admin) con sus mesas y el resumen
+ * del pedido abierto de cada una. Las salas inactivas no salen; una sala sin
+ * mesas solo la ven admin y encargado (con el aviso para diseñarla).
+ */
 class RoomController extends Controller
 {
-    public function __invoke(): JsonResponse
+    public function __invoke(Request $request): JsonResponse
     {
+        $canDesign = $request->user()?->role?->canAccessBackoffice() ?? false;
+        $showBackground = (bool) Setting::current()->show_floor_background_pos;
         $rooms = Room::query()->where('is_active', true)->orderBy('sort_order')
             ->with(['tables' => fn ($q) => $q->where('is_active', true)->with([
                 'openOrders' => fn ($o) => $o->with(['openedBy', 'lines' => fn ($l) => $l->whereNull('parent_line_id')->whereNull('voided_at')])
@@ -45,13 +53,29 @@ class RoomController extends Controller
         }
 
         return response()->json([
-            'data' => $rooms->map(fn (Room $room) => [
-                'id' => $room->id,
-                'name' => $room->name,
-                'tables' => $room->tables->map(fn (Table $table) => self::table($table))->values(),
-            ]),
+            'data' => $rooms->filter(fn (Room $room) => $canDesign || $room->tables->isNotEmpty())
+                ->map(fn (Room $room) => self::room($room, $showBackground) + [
+                    'tables' => $room->tables->map(fn (Table $table) => self::table($table))->values(),
+                    'empty' => $room->tables->isEmpty(),
+                ])->values(),
             'unplaced' => self::unplaced($rooms),
         ]);
+    }
+
+    /** Lienzo y elementos decorativos de la sala (unidades lógicas). */
+    public static function room(Room $room, bool $showBackground = false): array
+    {
+        return [
+            'id' => $room->id,
+            'name' => $room->name,
+            'kind' => $room->kind->value,
+            'canvas' => ['w' => $room->canvas_width, 'h' => $room->canvas_height],
+            'fixtures' => array_values($room->fixtures ?? []),
+            'background' => $showBackground && $room->background_path
+                ? ['url' => $room->backgroundUrl(), 'opacity' => $room->background_opacity]
+                : null,
+            'version' => $room->layout_version,
+        ];
     }
 
     /** @var array<int, array<string, mixed>> mesa => grupo (mesas unidas) */
@@ -99,6 +123,7 @@ class RoomController extends Controller
             'seats' => $table->seats,
             'shape' => $table->shape->value,
             'x' => $table->pos_x, 'y' => $table->pos_y, 'w' => $table->width, 'h' => $table->height,
+            'rotation' => $table->rotation,
             'status' => $table->status->value,
             'total' => $group && ! $group['is_main'] ? 0 : (int) $orders->sum('total'),
             'order' => $accounts->first(), // la primera (compatibilidad)
