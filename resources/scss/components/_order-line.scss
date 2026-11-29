@@ -81,6 +81,13 @@
         border-left: 6px solid $color-primary;
     }
 
+    // Tocada: sus acciones salen justo debajo (LineToolbar).
+    &--selected {
+        background: $color-surface-3;
+        box-shadow: inset 4px 0 0 $color-primary;
+        border-bottom-color: transparent;
+    }
+
     &--pending {
         background: $color-pending-bg;
         border-left: 6px solid $color-pending;
@@ -121,4 +128,23 @@
         background: $color-pending;
         color: #000;
     }
+}
+
+// Acciones del producto tocado en la comanda
+.c-line-toolbar {
+    display: flex;
+    flex-wrap: wrap;
+    gap: $space-2;
+    padding: 0 $space-3 $space-2 calc(2.4em + #{$space-3} + #{$space-2});
+    background: $color-surface-3;
+    border-bottom: 1px solid $color-border;
+    box-shadow: inset 4px 0 0 $color-primary;
+}
+
+.c-line-toolbar__icon {
+    width: 1.25em;
+    height: 1.25em;
+    margin-right: $space-1;
+    vertical-align: -0.2em;
+    flex: none;
 }

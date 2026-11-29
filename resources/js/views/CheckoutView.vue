@@ -50,9 +50,19 @@
                         <span>
                             <span class="c-order-line__name">{{ line.name }}<template v-if="line.variant_name"> ({{ line.variant_name }})</template></span>
                             <span v-for="c in line.children" :key="c.id" class="c-order-line__detail">· {{ c.name }}</span>
-                            <span v-if="line.is_invitation" class="c-order-line__discount">Invitación<template v-if="line.discount_reason && line.discount_reason !== 'Invitación'"> · {{ line.discount_reason }}</template></span>
-                            <span v-else-if="line.discount_amount" class="c-order-line__discount">
-                                Descuento {{ discountLabel(line.discount_type, line.discount_value) }}<template v-if="line.discount_reason"> · {{ line.discount_reason }}</template> · −{{ money(line.discount_amount) }}
+                            <span v-if="line.is_invitation || line.discount_amount" class="v-checkout__line-discount">
+                                <span v-if="line.is_invitation" class="c-order-line__discount">Invitación<template v-if="line.discount_reason && line.discount_reason !== 'Invitación'"> · {{ line.discount_reason }}</template></span>
+                                <span v-else class="c-order-line__discount">
+                                    Descuento {{ discountLabel(line.discount_type, line.discount_value) }}<template v-if="line.discount_reason"> · {{ line.discount_reason }}</template> · −{{ money(line.discount_amount) }}
+                                </span>
+                                <TpvButton
+                                    v-if="mode === 'todo'"
+                                    variant="secondary"
+                                    size="sm"
+                                    :loading="removing === line.id"
+                                    :aria-label="`Quitar ${line.is_invitation ? 'invitación' : 'descuento'} de ${line.name}`"
+                                    @click="removeLineDiscount(line)"
+                                >✕ Quitar</TpvButton>
                             </span>
                         </span>
                         <span v-if="mode === 'productos'" class="c-stepper v-checkout__pick">
@@ -71,7 +81,10 @@
                     <div v-if="o.lines_discount" class="v-checkout__row"><span>Descuentos e invitaciones</span><span>−{{ money(o.lines_discount) }}</span></div>
                     <div v-if="o.discount_amount" class="v-checkout__row">
                         <span>Descuento del pedido {{ discountLabel(o.discount_type, o.discount_value) }}<template v-if="o.discount_reason"> · {{ o.discount_reason }}</template></span>
-                        <span>−{{ money(o.discount_amount) }}</span>
+                        <span class="v-checkout__row-amount">
+                            −{{ money(o.discount_amount) }}
+                            <TpvButton variant="secondary" size="sm" :loading="removing === 'order'" aria-label="Quitar el descuento del pedido" @click="removeOrderDiscount">✕ Quitar</TpvButton>
+                        </span>
                     </div>
                     <div v-for="v in o.vat_breakdown" :key="v.rate" class="v-checkout__row v-checkout__row--vat">
                         <span>IVA {{ v.rate / 100 }} % · base {{ money(v.base) }}</span><span>{{ money(v.tax) }}</span>
@@ -292,6 +305,26 @@ const where = computed(() => {
     return 'Venta rápida';
 });
 const paid = computed(() => payments.value.reduce((t, p) => t + p.amount, 0));
+
+// --- Quitar descuentos e invitaciones (mientras no se haya cobrado) ---------------
+const removing = ref(null);
+async function removeDiscount(key, fn, message) {
+    removing.value = key;
+    try {
+        order.order = await fn();
+        notices.success(message);
+    } catch (e) {
+        notices.error(errorMessage(e));
+    } finally {
+        removing.value = null;
+    }
+}
+function removeLineDiscount(line) {
+    removeDiscount(line.id, () => pos.discountLine(line.id, { type: 'porcentaje', value: 0 }), line.is_invitation ? 'Invitación quitada' : 'Descuento quitado');
+}
+function removeOrderDiscount() {
+    removeDiscount('order', () => pos.discountOrder(o.value.id, { type: 'porcentaje', value: 0 }), 'Descuento del pedido quitado');
+}
 
 // --- Por productos ---------------------------------------------------------------
 const totalUnits = computed(() => activeLines.value.reduce((t, l) => t + l.quantity, 0));

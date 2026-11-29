@@ -132,6 +132,12 @@
         gap: $space-3;
         font-weight: $font-weight-medium;
 
+        &-amount {
+            display: inline-flex;
+            align-items: center;
+            gap: $space-2;
+        }
+
         // El importe nunca se parte; el texto sí, si no cabe.
         > :last-child {
             white-space: nowrap;

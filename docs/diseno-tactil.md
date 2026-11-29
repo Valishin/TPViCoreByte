@@ -141,6 +141,14 @@ nueva debe cumplirlos.
   ("1.er envío 21:14", "2.º envío 21:32"), cada envío con su estado de
   impresión (impreso / fallido).
 - **Botón "Enviar" grande con el número de líneas pendientes.**
+- **Tocar un producto lo selecciona** y debajo salen sus acciones: **papelera**
+  (icono SVG, no emoji: el kiosko no tiene fuente de emojis) **Quitar** si no
+  se ha enviado o **Anular** si ya se envió (pide motivo e imprime la
+  ANULACIÓN), **Cantidad y notas** y **Quitar descuento / invitación**. Otro
+  toque lo deselecciona.
+- **Descuentos e invitaciones a la vista** en cada producto (tipo, motivo y lo
+  que restan) y el desglose antes del total; se pueden quitar mientras no se
+  haya cobrado (también el descuento al pedido).
 
 ### Cobro
 

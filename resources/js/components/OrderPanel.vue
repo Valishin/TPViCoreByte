@@ -8,7 +8,10 @@
                 <div class="c-order-group c-order-group--pending">
                     <span>Pendiente de enviar ({{ order.pendingCount }})</span>
                 </div>
-                <OrderLine v-for="line in order.pending" :key="line.id" :line="line" @select="$emit('select-line', line)" />
+                <template v-for="line in order.pending" :key="line.id">
+                    <OrderLine :line="line" :selected="activeId === line.id" @select="toggle(line)" />
+                    <LineToolbar v-if="activeId === line.id" :data-toolbar="line.id" :line="line" :busy="busy" @void="voidLine(line)" @edit="edit(line)" @remove-discount="removeDiscount(line)" />
+                </template>
             </template>
 
             <!-- Envíos, del más reciente al más antiguo -->
@@ -28,7 +31,10 @@
                         </button>
                     </span>
                 </div>
-                <OrderLine v-for="line in send.lines" :key="line.id" :line="line" @select="$emit('select-line', line)" />
+                <template v-for="line in send.lines" :key="line.id">
+                    <OrderLine :line="line" :selected="activeId === line.id" @select="toggle(line)" />
+                    <LineToolbar v-if="activeId === line.id" :data-toolbar="line.id" :line="line" :busy="busy" @void="voidLine(line)" @edit="edit(line)" @remove-discount="removeDiscount(line)" />
+                </template>
             </template>
         </div>
 
@@ -40,7 +46,10 @@
             </div>
             <div v-if="o.discount_amount" class="v-order__subtotal v-order__subtotal--discount">
                 <span>Descuento al pedido {{ discountLabel(o.discount_type, o.discount_value) }}<template v-if="o.discount_reason"> · {{ o.discount_reason }}</template></span>
-                <span>−{{ money(o.discount_amount) }}</span>
+                <span class="v-order__subtotal-amount">
+                    −{{ money(o.discount_amount) }}
+                    <TpvButton variant="secondary" size="sm" :loading="busy === 'order'" aria-label="Quitar el descuento al pedido" @click="removeOrderDiscount">✕ Quitar</TpvButton>
+                </span>
             </div>
         </div>
         <div class="v-order__totals">
@@ -64,17 +73,63 @@
 </template>
 
 <script setup>
+import { computed, nextTick, ref } from 'vue';
+import LineToolbar from './LineToolbar.vue';
 import OrderLine from './OrderLine.vue';
 import TpvButton from './TpvButton.vue';
+import pos, { errorMessage } from '@/services/pos';
+import { useNoticesStore } from '@/stores/notices';
 import { useOrderStore } from '@/stores/order';
-import { computed } from 'vue';
 import { discountLabel, money, ordinal, time } from '@/utils/format';
 
 defineProps({ sending: { type: Boolean, default: false } });
-defineEmits(['select-line', 'send', 'failed-job']);
+const emit = defineEmits(['select-line', 'send', 'failed-job']);
 
 const order = useOrderStore();
+const notices = useNoticesStore();
 const o = computed(() => order.order);
+
+// Producto tocado: debajo salen sus acciones (papelera, editar, quitar descuento).
+const activeId = ref(null);
+const busy = ref(null);
+function toggle(line) {
+    if (line.voided_at) return;
+    activeId.value = activeId.value === line.id ? null : line.id;
+    // Que sus botones se vean enteros (la lista tiene su propio scroll).
+    if (activeId.value) nextTick(() => document.querySelector(`[data-toolbar="${line.id}"]`)?.scrollIntoView({ block: 'nearest' }));
+}
+async function act(kind, fn, ok) {
+    busy.value = kind;
+    try {
+        const result = await fn();
+        if (result?.id && result?.lines) order.order = result;
+        ok?.();
+    } catch (e) {
+        notices.error(errorMessage(e));
+    } finally {
+        busy.value = null;
+    }
+}
+/** Sin enviar: se quita al momento. Enviado: hoja con el motivo (imprime la ANULACIÓN). */
+function voidLine(line) {
+    if (line.sent_at) {
+        emit('select-line', line);
+        return;
+    }
+    act('void', () => order.voidLine(line, null), () => {
+        activeId.value = null;
+        notices.success('Quitado');
+    });
+}
+function edit(line) {
+    emit('select-line', line);
+}
+function removeDiscount(line) {
+    act('discount', () => pos.discountLine(line.id, { type: 'porcentaje', value: 0 }), () => notices.success(line.is_invitation ? 'Invitación quitada' : 'Descuento quitado'));
+}
+function removeOrderDiscount() {
+    act('order', () => pos.discountOrder(o.value.id, { type: 'porcentaje', value: 0 }), () => notices.success('Descuento al pedido quitado'));
+}
 
 function badgeClass(job) {
     return { impreso: 'c-badge--ok', fallido: 'c-badge--error', pendiente: 'c-badge--pending' }[job.status];

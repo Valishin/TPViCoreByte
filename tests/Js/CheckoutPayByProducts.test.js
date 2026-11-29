@@ -4,7 +4,7 @@ import { reactive } from 'vue';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 vi.mock('@/services/pos', () => {
-    const pos = { order: vi.fn(), split: vi.fn(), checkout: vi.fn() };
+    const pos = { order: vi.fn(), split: vi.fn(), checkout: vi.fn(), discountLine: vi.fn(), discountOrder: vi.fn() };
     return { default: pos, errorCode: () => null, errorMessage: () => 'error' };
 });
 const replace = vi.fn();
@@ -55,7 +55,9 @@ describe('Cobro: descuentos y pago por productos', () => {
         expect(wrapper.text()).toContain('Invitación · Cumpleaños');
         expect(wrapper.text()).toContain('Descuento 10 % · Cliente habitual · −0,75 €');
         expect(wrapper.text()).toContain('Descuento del pedido 25 % · Promoción');
-        expect(wrapper.findAll('.v-checkout__lines button')).toHaveLength(0);
+        // Las líneas no se tocan; solo las que tienen descuento o invitación llevan su "✕ Quitar".
+        expect(wrapper.findAll('.v-checkout__lines .c-order-line').every((l) => l.element.tagName === 'DIV')).toBe(true);
+        expect(wrapper.findAll('.v-checkout__lines button').map((b) => b.text())).toEqual(['✕ Quitar', '✕ Quitar']);
 
         await button(wrapper, 'Descuento a un producto').trigger('click');
         const picker = wrapper.findComponent({ name: 'LinePickerSheet' });
@@ -96,5 +98,19 @@ describe('Cobro: descuentos y pago por productos', () => {
         await button(wrapper, 'Cobrar todo lo que queda').trigger('click');
         expect(pos.split).not.toHaveBeenCalled();
         expect(wrapper.find('.v-checkout__modes .c-tabs__tab--active').text()).toBe('Todo junto');
+    });
+
+    it('antes de cobrar se puede quitar un descuento de línea o el del pedido', async () => {
+        pos.discountLine.mockResolvedValue({ ...table, total: 1508 });
+        pos.discountOrder.mockResolvedValue({ ...table, discount_amount: 0, total: 1935 });
+        const wrapper = mountView();
+
+        await wrapper.find('[aria-label="Quitar descuento de Ensalada César"]').trigger('click');
+        await flushPromises();
+        expect(pos.discountLine).toHaveBeenCalledWith(46, { type: 'porcentaje', value: 0 });
+
+        await wrapper.find('[aria-label="Quitar el descuento del pedido"]').trigger('click');
+        await flushPromises();
+        expect(pos.discountOrder).toHaveBeenCalledWith(13, { type: 'porcentaje', value: 0 });
     });
 });

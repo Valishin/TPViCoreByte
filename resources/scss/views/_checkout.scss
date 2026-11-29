@@ -254,3 +254,22 @@
     border-radius: $radius-md;
     font-size: $font-size-lg;
 }
+
+// Descuento de una línea con su "✕ Quitar"
+.v-checkout__line-discount {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: $space-2;
+    margin-top: 2px;
+
+    .c-order-line__discount {
+        margin-top: 0;
+    }
+}
+
+.v-checkout__row-amount {
+    display: inline-flex;
+    align-items: center;
+    gap: $space-2;
+}

@@ -1,7 +1,8 @@
 <template>
     <button
         type="button"
-        :class="['c-order-line', { 'c-order-line--pending': pending, 'c-order-line--voided': line.voided_at }]"
+        :class="['c-order-line', { 'c-order-line--pending': pending, 'c-order-line--voided': line.voided_at, 'c-order-line--selected': selected }]"
+        :aria-pressed="selected"
         @click="$emit('select', line)"
     >
         <span class="c-order-line__qty">{{ line.quantity }}</span>
@@ -45,6 +46,7 @@ import { delta, discountLabel, money } from '@/utils/format';
 
 const props = defineProps({
     line: { type: Object, required: true },
+    selected: { type: Boolean, default: false },
 });
 defineEmits(['select']);
 
