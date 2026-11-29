@@ -10,7 +10,7 @@
                 </div>
                 <template v-for="line in order.pending" :key="line.id">
                     <OrderLine :line="line" :selected="activeId === line.id" @select="toggle(line)" />
-                    <LineToolbar v-if="activeId === line.id" :data-toolbar="line.id" :line="line" :busy="busy" @void="voidLine(line)" @edit="edit(line)" @remove-discount="removeDiscount(line)" />
+                    <LineToolbar v-if="activeId === line.id && !line.voided_at" :data-toolbar="line.id" :line="line" :busy="busy" @void="voidLine(line, $event)" @edit="edit(line)" @remove-discount="removeDiscount(line)" />
                 </template>
             </template>
 
@@ -33,7 +33,7 @@
                 </div>
                 <template v-for="line in send.lines" :key="line.id">
                     <OrderLine :line="line" :selected="activeId === line.id" @select="toggle(line)" />
-                    <LineToolbar v-if="activeId === line.id" :data-toolbar="line.id" :line="line" :busy="busy" @void="voidLine(line)" @edit="edit(line)" @remove-discount="removeDiscount(line)" />
+                    <LineToolbar v-if="activeId === line.id && !line.voided_at" :data-toolbar="line.id" :line="line" :busy="busy" @void="voidLine(line, $event)" @edit="edit(line)" @remove-discount="removeDiscount(line)" />
                 </template>
             </template>
         </div>
@@ -110,15 +110,19 @@ async function act(kind, fn, ok) {
         busy.value = null;
     }
 }
-/** Sin enviar: se quita al momento. Enviado: hoja con el motivo (imprime la ANULACIÓN). */
-function voidLine(line) {
+/**
+ * Sin enviar: se quita al momento (units: 1 o todas). Enviado: hoja con el
+ * motivo y, si hay varias, cuántas (imprime la ANULACIÓN).
+ */
+function voidLine(line, units = null) {
     if (line.sent_at) {
         emit('select-line', line);
         return;
     }
-    act('void', () => order.voidLine(line, null), () => {
-        activeId.value = null;
-        notices.success('Quitado');
+    const whole = !units || units >= line.quantity;
+    act(units ? `void-${units}` : 'void', () => order.voidLine(line, null, whole ? null : units), () => {
+        if (whole) activeId.value = null;
+        notices.success(whole ? 'Quitado' : `Quitado 1 · quedan ${line.quantity - units}`);
     });
 }
 function edit(line) {

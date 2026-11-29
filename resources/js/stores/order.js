@@ -64,8 +64,8 @@ export const useOrderStore = defineStore('order', {
         updateLine(line, payload) {
             return this.run(() => pos.updateLine(line.id, payload));
         },
-        voidLine(line, reason) {
-            return this.run(() => pos.voidLine(line.id, reason));
+        voidLine(line, reason, units = null) {
+            return this.run(() => pos.voidLine(line.id, reason, units));
         },
         send(options = {}) {
             return this.run(() => pos.send(this.order.id, options));

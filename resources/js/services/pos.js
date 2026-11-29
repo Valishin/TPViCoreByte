@@ -29,7 +29,8 @@ const pos = {
     /** Producto personalizado: { category_id, name, price (céntimos), quantity? } */
     addCustomLine: (id, payload) => api.post(`/orders/${id}/custom-lines`, payload).then((r) => r.data),
     updateLine: (lineId, payload) => api.patch(`/order-lines/${lineId}`, payload).then((r) => r.data.data),
-    voidLine: (lineId, reason) => api.post(`/order-lines/${lineId}/void`, { reason }).then((r) => r.data.data),
+    /** units: cuántas unidades se anulan (vacío = la línea entera). */
+    voidLine: (lineId, reason, units = null) => api.post(`/order-lines/${lineId}/void`, { reason, units }).then((r) => r.data.data),
     send: (id, options = {}) => api.post(`/orders/${id}/send`, options).then((r) => r.data),
     move: (id, tableId) => api.post(`/orders/${id}/move`, { table_id: tableId }).then((r) => r.data.data),
     precheck: (id) => api.post(`/orders/${id}/precheck`).then((r) => r.data.data),

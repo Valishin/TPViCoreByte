@@ -22,6 +22,8 @@ const order = {
         line(1, 'Pan de ajo', { is_invitation: true, discount_amount: 350, discount_reason: 'Cumpleaños' }),
         line(2, 'Ensalada César', { discount_type: 'porcentaje', discount_value: 5000, discount_amount: 375 }),
         line(3, 'Nachos con queso', { sent_at: null, send_number: null }),
+        line(4, 'Cerveza', { sent_at: null, send_number: null, quantity: 3 }),
+        line(5, 'Brownie', { quantity: 2, voided_at: '2026-11-29T16:05:00+01:00', void_reason: 'Tarda demasiado' }),
     ],
 };
 
@@ -55,7 +57,7 @@ describe('Comanda: acciones del producto tocado', () => {
         await lineButton(w, 'Nachos').trigger('click');
         await button(w, 'Quitar').trigger('click');
         await flushPromises();
-        expect(pos.voidLine).toHaveBeenCalledWith(3, null);
+        expect(pos.voidLine).toHaveBeenCalledWith(3, null, null);
     });
 
     it('enviado: la papelera pide el motivo (hoja de anulación)', async () => {
@@ -84,5 +86,26 @@ describe('Comanda: acciones del producto tocado', () => {
         await w.find('[aria-label="Quitar el descuento al pedido"]').trigger('click');
         await flushPromises();
         expect(pos.discountOrder).toHaveBeenCalledWith(17, { type: 'porcentaje', value: 0 });
+    });
+
+    it('varias unidades sin enviar: quitar 1 o todas', async () => {
+        pos.voidLine.mockResolvedValue(order);
+        const w = mountPanel();
+        await lineButton(w, 'Cerveza').trigger('click');
+        expect(w.findAll('.c-line-toolbar button').map((b) => b.text())).toEqual(expect.arrayContaining(['Quitar 1', 'Quitar las 3']));
+
+        await button(w, 'Quitar 1').trigger('click');
+        await flushPromises();
+        expect(pos.voidLine).toHaveBeenLastCalledWith(4, null, 1);
+
+        await button(w, 'Quitar las 3').trigger('click');
+        await flushPromises();
+        expect(pos.voidLine).toHaveBeenLastCalledWith(4, null, null);
+    });
+
+    it('una línea anulada no muestra acciones', async () => {
+        const w = mountPanel();
+        await lineButton(w, 'Brownie').trigger('click');
+        expect(w.find('.c-line-toolbar').exists()).toBe(false);
     });
 });
