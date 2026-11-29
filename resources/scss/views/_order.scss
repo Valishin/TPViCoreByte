@@ -25,6 +25,31 @@
         font-weight: $font-weight-bold;
     }
 
+    // Comensales junto al nombre de la mesa (tocar → cambiarlos)
+    &__guests {
+        display: inline-flex;
+        align-items: center;
+        gap: $space-2;
+        min-height: $touch-target;
+        padding: 0 $space-3;
+        border: 2px solid $color-primary;
+        border-radius: $radius-pill;
+        background: $color-surface-2;
+        color: $color-text;
+        font: inherit;
+        font-size: $font-size-lg;
+        font-weight: $font-weight-bold;
+        white-space: nowrap;
+        cursor: pointer;
+    }
+
+    &__guests-icon {
+        width: 1.3em;
+        height: 1.3em;
+        flex: none;
+        color: $color-primary;
+    }
+
     // Liberar mesa: al lado del nombre, lejos de Enviar y Cobrar.
     &__release {
         margin-left: auto;

@@ -6,6 +6,19 @@
             </TpvButton>
             <div class="v-order__where">
                 <span>{{ where }}</span>
+                <!-- Comensales a la vista; al tocarlo se cambian (como «pax») -->
+                <button
+                    v-if="!isTakeaway && o?.guests"
+                    type="button"
+                    class="v-order__guests"
+                    :aria-label="`${o.guests} ${o.guests === 1 ? 'comensal' : 'comensales'}: cambiar`"
+                    @click="guestsOpen = true"
+                >
+                    <svg class="v-order__guests-icon" viewBox="0 0 24 24" aria-hidden="true">
+                        <path fill="currentColor" d="M9 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8zm7.5 0a3.5 3.5 0 1 0 0-7 3.5 3.5 0 0 0 0 7zM9 13c-3.3 0-7 1.6-7 4.5V20h14v-2.5C16 14.6 12.3 13 9 13zm7.5 0c-.5 0-1.1 0-1.7.1 1.4 1 2.2 2.4 2.2 4.4V20h5v-2.6c0-2.6-3.1-4.4-5.5-4.4z" />
+                    </svg>
+                    {{ o.guests }} {{ o.guests === 1 ? 'comensal' : 'comensales' }}
+                </button>
                 <span v-if="o?.table?.status === 'cuenta_pedida'" class="c-badge c-badge--pending">Cuenta pedida</span>
                 <span v-if="o?.other_accounts?.length" class="c-badge c-badge--info">
                     Mesa {{ o.table.name }}: {{ o.other_accounts.length === 1 ? 'otra cuenta abierta' : `${o.other_accounts.length} cuentas más abiertas` }}
