@@ -21,7 +21,7 @@ const line = (id, name, quantity, lineTotal, extra = {}) => ({
 });
 // Mesa 4: pan invitado, ensalada −10 %, nachos y 3 cervezas, con un 25 % al pedido.
 const table = {
-    id: 13, status: 'abierto', table: { name: '4' }, total: 1451, lines_gross: 2360, lines_discount: 425,
+    id: 13, status: 'abierto', table: { name: '4' }, guests: 3, total: 1451, lines_gross: 2360, lines_discount: 425,
     discount_type: 'porcentaje', discount_value: 2500, discount_amount: 484, discount_reason: 'Promoción', vat_breakdown: [],
     lines: [
         line(45, 'Pan de ajo', 1, 350, { is_invitation: true, discount_amount: 350, discount_reason: 'Cumpleaños' }),
@@ -84,7 +84,7 @@ describe('Cobro: descuentos y pago por productos', () => {
         await button(wrapper, 'Cobrar a este cliente').trigger('click');
         await flushPromises();
         expect(pos.split).toHaveBeenCalledWith(13, { 46: 1, 48: 1 });
-        expect(replace).toHaveBeenCalledWith({ path: '/mesas/pedido/14/cobrar', query: { resto: 13 } });
+        expect(replace).toHaveBeenCalledWith({ path: '/mesas/pedido/14/cobrar', query: { resto: 13, cliente: 1 } });
     });
 
     it('si marca todo lo que queda, se cobra junto sin separar', async () => {
@@ -112,5 +112,39 @@ describe('Cobro: descuentos y pago por productos', () => {
         await wrapper.find('[aria-label="Quitar el descuento del pedido"]').trigger('click');
         await flushPromises();
         expect(pos.discountOrder).toHaveBeenCalledWith(13, { type: 'porcentaje', value: 0 });
+    });
+
+    it('muestra «Cliente N de comensales», avisa del último y deja seguir si eran más', async () => {
+        let wrapper = mountView();
+        await button(wrapper, 'Por productos').trigger('click');
+        expect(wrapper.find('.v-checkout__customer').text()).toBe('Cliente 1 de 3');
+
+        route.query = { modo: 'productos', cliente: '3' };
+        wrapper = mountView();
+        expect(wrapper.find('.v-checkout__customer').text()).toBe('Cliente 3 de 3 · el último');
+
+        route.query = { modo: 'productos', cliente: '4' };
+        wrapper = mountView();
+        expect(wrapper.find('.v-checkout__customer').text()).toBe('Cliente 4 · más de los 3 comensales');
+    });
+
+    it('tras cobrar a un cliente, el siguiente lleva su número (también por encima de los comensales)', async () => {
+        route.query = { resto: '13', cliente: '3' };
+        pos.checkout.mockResolvedValue({ ticket: { number: 'T-1' }, change: 0 });
+        pos.order.mockResolvedValue({ ...table, total: 600, lines: [table.lines[2]] });
+        const wrapper = mountView();
+        useOrderStore().order = { ...structuredClone(table), id: 13, total: 0 };
+        await flushPromises();
+        await button(wrapper, 'Cobrar').trigger('click');
+        await flushPromises();
+
+        expect(wrapper.find('.v-checkout__next').text()).toContain('Cliente 3 de 3 cobrado');
+        expect(wrapper.find('.v-checkout__next').text()).toContain('Ya han pagado los 3 comensales');
+        const next = button(wrapper, 'Siguiente cliente');
+        expect(next.text()).toBe('Siguiente cliente (4)');
+
+        await next.trigger('click');
+        await flushPromises();
+        expect(replace).toHaveBeenLastCalledWith({ path: '/mesas/pedido/13/cobrar', query: { modo: 'productos', cliente: 4 } });
     });
 });

@@ -22,8 +22,16 @@
             </p>
             <!-- Pago por productos: queda el resto de la mesa para el siguiente cliente -->
             <div v-if="rest" class="v-checkout__next">
-                <span>Queda por cobrar en la mesa <strong>{{ money(rest.total) }}</strong> ({{ rest.units }} {{ rest.units === 1 ? 'producto' : 'productos' }})</span>
-                <TpvButton variant="success" size="lg" @click="nextCustomer">Siguiente cliente</TpvButton>
+                <span>
+                    Cliente {{ customerNo }}{{ rest.guests ? ` de ${rest.guests}` : '' }} cobrado. Queda por cobrar en la mesa
+                    <strong>{{ money(rest.total) }}</strong> ({{ rest.units }} {{ rest.units === 1 ? 'producto' : 'productos' }})
+                    <small v-if="rest.guests && customerNo >= rest.guests" class="v-checkout__next-note">
+                        Ya han pagado los {{ rest.guests }} comensales, pero queda algo: puede pagarlo otro cliente.
+                    </small>
+                </span>
+                <TpvButton variant="success" size="lg" @click="nextCustomer">
+                    Siguiente cliente ({{ customerLabel(customerNo + 1, rest.guests) }})
+                </TpvButton>
             </div>
             <div class="v-checkout__done-actions">
                 <TpvButton variant="secondary" size="lg" @click="reprint">Imprimir copia</TpvButton>
@@ -105,6 +113,10 @@
 
                 <!-- Por productos: cada cliente paga lo suyo, con su propio ticket -->
                 <template v-if="mode === 'productos'">
+                    <p :class="['v-checkout__customer', { 'v-checkout__customer--last': guests && customerNo === guests, 'v-checkout__customer--extra': guests && customerNo > guests }]">
+                        Cliente {{ customerLabel(customerNo, guests) }}<span v-if="guests && customerNo === guests"> · el último</span><span
+                            v-else-if="guests && customerNo > guests"> · más de los {{ guests }} comensales</span>
+                    </p>
                     <div class="v-checkout__due">
                         <span>Paga este cliente<small v-if="pickedUnits"> · {{ pickedUnits }} {{ pickedUnits === 1 ? 'producto' : 'productos' }}</small></span>
                         <strong>{{ money(pickedTotal) }}</strong>
@@ -362,13 +374,22 @@ async function payPicked() {
         const parentId = o.value.id;
         order.order = part;
         setMode('todo');
-        router.replace({ path: `/mesas/pedido/${part.id}/cobrar`, query: { resto: parentId } });
+        router.replace({ path: `/mesas/pedido/${part.id}/cobrar`, query: { resto: parentId, cliente: customerNo.value } });
     } catch (e) {
         notices.error(errorMessage(e));
     } finally {
         splitting.value = false;
     }
 }
+// Número de cliente al pagar por productos (viaja en la ruta: ?cliente=N) y
+// comensales de la mesa para saber si es el último. Nunca bloquea: si eran
+// más de los apuntados, se sigue con el siguiente.
+const customerNo = computed(() => Math.max(1, Number(route.query.cliente) || 1));
+const guests = computed(() => o.value?.guests ?? rest.value?.guests ?? null);
+function customerLabel(n, total) {
+    return total ? (n <= total ? `${n} de ${total}` : `${n}`) : `${n}`;
+}
+
 async function loadRest() {
     const parentId = Number(route.query.resto);
     if (!parentId) return;
@@ -376,7 +397,7 @@ async function loadRest() {
         const parent = await pos.order(parentId);
         const lines = (parent.lines ?? []).filter((l) => !l.voided_at);
         rest.value = parent.status === 'abierto' && lines.length
-            ? { id: parent.id, total: parent.total, units: lines.reduce((t, l) => t + l.quantity, 0) }
+            ? { id: parent.id, total: parent.total, guests: parent.guests ?? null, units: lines.reduce((t, l) => t + l.quantity, 0) }
             : null;
     } catch {
         rest.value = null;
@@ -384,11 +405,12 @@ async function loadRest() {
 }
 async function nextCustomer() {
     const id = rest.value.id;
+    const next = customerNo.value + 1;
     done.value = null;
     rest.value = null;
     await order.load(id);
     setMode('productos'); // misma pantalla reutilizada: el modo no se reinicia solo
-    router.replace({ path: `/mesas/pedido/${id}/cobrar`, query: { modo: 'productos' } });
+    router.replace({ path: `/mesas/pedido/${id}/cobrar`, query: { modo: 'productos', cliente: next } });
 }
 const remaining = computed(() => (o.value?.total ?? 0) - paid.value);
 

@@ -225,7 +225,9 @@ La SPA en <http://localhost:8081> (o la IP del ordenador desde el móvil).
   iguales** = un solo ticket con varios pagos (justificante de pago opcional
   por parte, que no es factura). **Por productos** = cada cliente marca lo
   suyo (también 1 de 3 cañas), se cobra con su propio ticket y después
-  «Siguiente cliente» con lo que queda; un descuento del pedido en porcentaje
+  «Siguiente cliente» con lo que queda. Se ve «Cliente 2 de 4» según los
+  comensales (y «el último»); si eran más, se sigue igual («Cliente 5 · más
+  de los 4 comensales»); un descuento del pedido en porcentaje
   se aplica a cada uno.
 - **Descuentos**: botones **Descuento a un producto** (elige el producto →
   descuento, invitación o quitarlo) y **Descuento al pedido** en la cabecera del
