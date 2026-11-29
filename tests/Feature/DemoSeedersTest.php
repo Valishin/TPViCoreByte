@@ -16,6 +16,7 @@ use App\Models\Setting;
 use App\Models\Table;
 use App\Models\User;
 use App\Services\Orders\OrderLineBuilder;
+use App\Support\FloorGeometry;
 use Database\Seeders\DemoBarSeeder;
 use Database\Seeders\DemoPizzeriaMixtaSeeder;
 use Database\Seeders\DemoPizzeriaSeeder;
@@ -103,7 +104,26 @@ class DemoSeedersTest extends TestCase
         foreach (OrderType::cases() as $type) {
             $this->assertTrue($settings->isOrderTypeEnabled($type), $type->value);
         }
-        $this->assertSame(['Comedor' => 8, 'Terraza' => 6], Room::withCount('tables')->orderBy('sort_order')->pluck('tables_count', 'name')->all());
+        $this->assertSame(['Comedor' => 8, 'Terraza' => 6, 'Barra' => 6], Room::withCount('tables')->orderBy('sort_order')->pluck('tables_count', 'name')->all());
+        // Diseño de ejemplo: mesas de 2, 4 y 6 de distintos tamaños, sombrillas y mostrador con taburetes.
+        $comedor = Room::query()->where('name', 'Comedor')->sole();
+        $this->assertEqualsCanonicalizing([2, 4, 6], $comedor->tables->pluck('seats')->unique()->values()->all());
+        $this->assertGreaterThan(1, $comedor->tables->map(fn ($t) => "{$t->width}x{$t->height}")->unique()->count());
+        $this->assertContains('sombrilla', array_column(Room::query()->where('name', 'Terraza')->sole()->fixtures, 'kind'));
+        $barra = Room::query()->where('name', 'Barra')->sole();
+        $this->assertSame('barra', $barra->kind->value);
+        $this->assertContains('barra', array_column($barra->fixtures, 'kind'));
+        $this->assertSame(['taburete'], $barra->tables->pluck('shape')->map->value->unique()->values()->all());
+        // Nada se pisa.
+        foreach (Room::with('tables')->get() as $room) {
+            foreach ($room->tables as $a) {
+                foreach ($room->tables as $b) {
+                    if ($a->id < $b->id) {
+                        $this->assertFalse(FloorGeometry::overlaps($a->pos_x, $a->pos_y, $a->width, $a->height, $b->pos_x, $b->pos_y, $b->width, $b->height), "{$room->name}: {$a->name} y {$b->name}");
+                    }
+                }
+            }
+        }
         // La carta, los clientes y las zonas de Sant Feliu de la pizzería.
         $this->assertGreaterThanOrEqual(10, Product::where('allows_half_and_half', true)->count());
         $this->assertSame(15, Customer::count());

@@ -122,8 +122,17 @@ nueva debe cumplirlos.
 
 ### Plano de mesas
 
-- Pestañas por sala. En **caja**, mesas colocadas según su posición y con su
-  forma; en **móvil**, **rejilla compacta**.
+- Pestañas por sala. En **caja**, la sala **tal como se diseñó** en /admin
+  (lienzo en unidades lógicas escalado al hueco, nunca píxeles fijos), con su
+  decoración; en **móvil**, **rejilla compacta** por número o «Plano» a escala
+  con zoom (botones y pellizco).
+- **Tamaño mínimo táctil** de cada mesa en pantalla (64 px en caja, 48 en
+  móvil) aunque en el diseño sea pequeña, agrandada desde su centro.
+- **Contenido según el tamaño en pantalla:** completo (número, grupo, importe,
+  cuentas, tiempo, comensales, camarero), compacto (número, importe y cuentas)
+  o mínimo (número e importe). El texto se ajusta y **nunca se corta**; lo que
+  no cabe está en la etiqueta accesible, al tocarla o en la comanda.
+- **Giro:** gira la forma de la mesa; el contenido queda siempre horizontal.
 - **Colores por estado**, **importe** y **tiempo abierta** en cada mesa.
 - Mesa libre: al tocarla se piden los comensales y se abre.
 - Mesa con **varias cuentas**: muestra **"N cuentas"** con el total de todas y

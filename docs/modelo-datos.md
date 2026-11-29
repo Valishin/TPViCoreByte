@@ -82,8 +82,8 @@ erDiagram
 
 | Tabla | Campos |
 |---|---|
-| `rooms` | `name`, `sort_order`, `is_active` |
-| `tables` | `room_id`, `name`, `seats`, `pos_x`, `pos_y`, `width`, `height`, `shape` (`cuadrada`\|`redonda`), `status` (`libre`\|`ocupada`\|`cuenta_pedida`\|`fuera_servicio`), `is_active` |
+| `rooms` | `name`, `kind` (`interior`\|`barra`\|`terraza`\|`otra`), `sort_order`, `is_active`, `canvas_width`/`canvas_height` (unidades lógicas, 1000×625), `background_path`, `background_opacity`, `fixtures` (jsonb: decoración `{id, kind, x, y, w, h, rotation, label}`), `layout_version` (control de versión del diseño) |
+| `tables` | `room_id`, `name` (único en el local sin contar espacios ni mayúsculas ni las retiradas: índice `tables_number_unique`), `seats`, `pos_x`, `pos_y`, `width`, `height` (unidades del lienzo; esquina superior izquierda sin girar), `rotation` (0\|45\|90), `shape` (`cuadrada`\|`rectangular`\|`redonda`\|`taburete`), `status` (`libre`\|`ocupada`\|`cuenta_pedida`\|`fuera_servicio`), `is_active`, `retired_at` (retirada: tenía historial), `legacy_grid` (rejilla antigua, para el `down()`) |
 
 > **Regla:** `tables.status` **solo lo cambian los servicios de pedidos**
 > (`App\Services\Orders\OrderService`: al abrir un pedido de mesa la ocupa; al

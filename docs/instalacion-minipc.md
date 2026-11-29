@@ -291,9 +291,9 @@ para completar el paso de copias; lo ideal es disco aparte **y** destino remoto.
 disco y, con la clave privada age en un USB:
 `age -d -i clave.txt tpv-claves.env.age` → copia esas claves en `/opt/tpv/.env`
 (sustituyendo las nuevas) y `sudo docker compose -f /opt/tpv/compose.yaml up -d`;
-después `sudo tpv-restore <copia>.dump.age --identity clave.txt`. Los archivos:
-`age -d -i clave.txt tpv-archivos.tar.age | tar -x` dentro del volumen de
-almacenamiento. (age: `sudo apt install age`, o en el Mac con Homebrew.)
+después `sudo tpv-restore <copia>.dump.age --identity clave.txt`. Si
+`tpv-archivos.tar.age` está en la misma carpeta (o con `--files ruta`), restaura
+también los archivos: logo e imágenes de fondo de las salas. (age: `sudo apt install age`, o en el Mac con Homebrew.)
 
 ### Generar las claves (una vez, en tu Mac)
 

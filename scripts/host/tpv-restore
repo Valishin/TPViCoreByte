@@ -2,7 +2,11 @@
 # Restaura una copia de la base de datos del TPV.
 #
 #   tpv-restore copia.dump.age --identity /ruta/clave-privada-age.txt
+#   tpv-restore copia.dump.age --identity clave.txt --files tpv-archivos.tar.age
 #   tpv-restore /opt/tpv/rollback/pre-update.dump       # volcado sin cifrar (vuelta atrás)
+#
+# Los archivos (logo, imágenes de fondo de las salas…) se restauran también si
+# tpv-archivos.tar.age está junto a la copia o se indica con --files.
 #
 # Para la app (los pedidos en curso se pierden si no se han guardado), vacía la
 # base de datos, restaura y vuelve a arrancar. La clave privada age NO vive en
@@ -10,11 +14,13 @@
 set -euo pipefail
 
 TPV_DIR="${TPV_DIR:-/opt/tpv}"
-FILE=""; IDENTITY=""; YES=0
+FILE=""; IDENTITY=""; YES=0; FILES=""; NO_FILES=0
 while [ $# -gt 0 ]; do
     case "$1" in
         --identity|-i) IDENTITY="$2"; shift 2 ;;
         --yes|-y) YES=1; shift ;;
+        --files) FILES="$2"; shift 2 ;;
+        --no-files) NO_FILES=1; shift ;;
         -h|--help) sed -n '2,10p' "$0"; exit 0 ;;
         *) FILE="$1"; shift ;;
     esac
@@ -24,6 +30,14 @@ FILE="$(cd "$(dirname "$FILE")" && pwd)/$(basename "$FILE")"
 if [[ "$FILE" == *.age ]]; then
     [ -n "$IDENTITY" ] && [ -f "$IDENTITY" ] || { echo "La copia está cifrada: indica la clave privada con --identity" >&2; exit 2; }
     IDENTITY="$(cd "$(dirname "$IDENTITY")" && pwd)/$(basename "$IDENTITY")"
+    # Archivos de la app: los indicados o los que acompañan a la copia.
+    if [ "$NO_FILES" != 1 ]; then
+        [ -n "$FILES" ] || { [ -f "$(dirname "$FILE")/tpv-archivos.tar.age" ] && FILES="$(dirname "$FILE")/tpv-archivos.tar.age"; } || true
+        if [ -n "$FILES" ]; then
+            [ -f "$FILES" ] || { echo "No existe $FILES" >&2; exit 2; }
+            FILES="$(cd "$(dirname "$FILES")" && pwd)/$(basename "$FILES")"
+        fi
+    fi
 fi
 
 cd "$TPV_DIR"
@@ -57,6 +71,13 @@ if [[ "$FILE" == *.age ]]; then
         --entrypoint age app -d -i /restore/key /restore/in | restore
 else
     restore < "$FILE"
+fi
+
+if [ -n "$FILES" ]; then
+    echo "→ Restaurando los archivos ($(basename "$FILES"): logo, fondos de las salas…)…"
+    # Se descifran y extraen dentro del volumen de almacenamiento (storage/app), sin pasar por el disco del host.
+    compose run --rm --no-deps -T -v "$FILES:/restore/files:ro" -v "$IDENTITY:/restore/key:ro" \
+        --entrypoint bash app -c 'set -o pipefail; age -d -i /restore/key /restore/files | tar -x --no-same-owner -C /app/storage/app'
 fi
 
 echo "→ Arrancando…"

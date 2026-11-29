@@ -8,14 +8,18 @@ use App\Enums\HalfAndHalfPricing;
 use App\Enums\OrderType;
 use App\Enums\PrinterType;
 use App\Enums\ProductType;
+use App\Enums\TableShape;
 use App\Enums\UserRole;
 use App\Models\Category;
 use App\Models\ModifierGroup;
 use App\Models\Printer;
 use App\Models\Product;
+use App\Models\Room;
 use App\Models\Setting;
+use App\Models\Table;
 use App\Models\TicketSeries;
 use App\Models\User;
+use App\Support\FloorGeometry;
 use Illuminate\Database\Seeder;
 
 /**
@@ -112,5 +116,27 @@ abstract class DemoSeeder extends Seeder
         }
 
         return $group;
+    }
+
+    /**
+     * Mesa en el plano (unidades del lienzo, 1000×625 por defecto): x/y es la
+     * esquina superior izquierda; sin w/h, el tamaño según forma y plazas.
+     */
+    protected function table(Room $room, string $name, int $seats, TableShape $shape, int $x, int $y, ?int $w = null, ?int $h = null, int $rotation = 0): Table
+    {
+        [$dw, $dh] = FloorGeometry::sizeFor($shape, $seats);
+
+        return $room->tables()->create([
+            'name' => $name, 'seats' => $seats, 'shape' => $shape,
+            'pos_x' => $x, 'pos_y' => $y, 'width' => $w ?? $dw, 'height' => $h ?? $dh, 'rotation' => $rotation,
+        ]);
+    }
+
+    /** Elemento decorativo del plano (barra, pared, puerta, columna, planta, sombrilla, cocina, etiqueta). */
+    protected function fixture(string $kind, int $x, int $y, int $w, int $h, ?string $label = null, int $rotation = 0): array
+    {
+        static $n = 0;
+
+        return ['id' => 'demo'.(++$n), 'kind' => $kind, 'x' => $x, 'y' => $y, 'w' => $w, 'h' => $h, 'rotation' => $rotation, 'label' => $label];
     }
 }

@@ -148,6 +148,34 @@ modificadores) · **Sala** (salas y mesas) · **Clientes y reparto** (clientes,
 zonas) · **Ventas** (pedidos, tickets, cierres: solo consulta) ·
 **Configuración** (ajustes del local, series, usuarios, impresoras).
 
+### Diseñador de salas (Sala → Salas → Diseñar)
+
+- **Salas:** tipo (interior, barra, terraza u otra), orden de las pestañas en
+  caja (arrastrando las filas), tamaño del lienzo en **unidades lógicas**
+  (1000×625 por defecto; la caja lo escala a la pantalla) e imagen de fondo
+  opcional (el plano real, con opacidad) como guía. «Activa» = temporada: una
+  sala inactiva no sale en caja pero conserva su diseño. «Borrar» solo en salas
+  sin mesas. En caja, el fondo se muestra si está activado en Ajustes.
+- **Diseñar** (en cada fila y «Diseñar sala» al editar): pantalla completa con
+  pestañas de salas. Paleta de mesas (cuadrada, rectangular, redonda, taburete)
+  y decoración (barra, pared, puerta, columna, planta, sombrilla, cocina,
+  texto). Mover con imán (desactivable) y guías, tiradores para redimensionar,
+  giro 0/45/90°, selección múltiple (rectángulo, Mayús o «Selección
+  múltiple» con el dedo), alinear, repartir, duplicar, borrar, zoom, teclado
+  (flechas, Mayús ×10, Supr, Ctrl+D/Z/Y) y deshacer/rehacer. Nada se guarda
+  hasta pulsar **Guardar**; avisa si sales con cambios. Ratón o dedo.
+- **Números de mesa únicos en todo el local** («t1» y «T1 » son el mismo): se
+  propone el siguiente libre (taburetes «B1», «B2»…) y se valida al momento y
+  en el servidor. Las mesas nuevas se crean en el diseñador; el formulario de
+  mesas queda para cambios rápidos.
+- **Reglas:** una mesa con pedido abierto se mueve y cambia de aspecto, pero no
+  se borra ni cambia de sala. Una mesa con historial no se borra: se **retira**
+  (sale de la caja, su número queda libre, los informes la siguen viendo) y se
+  puede **Reactivar** desde «Mesas retiradas» al editar la sala. El guardado
+  usa control de versión: si otro usuario guardó antes, avisa y no pisa nada.
+  Al guardar, las cajas y móviles recargan el plano (`floor.changed`) sin salir
+  de la mesa ni del pedido.
+
 | Rol | Puede |
 |---|---|
 | Admin | Todo. |
@@ -178,9 +206,11 @@ La SPA en <http://localhost:8081> (o la IP del ordenador desde el móvil).
   usuario bloquean 5 minutos. La sesión del TPV es independiente de la de /admin.
 - **PINs de demo:** bar → Ana 1111, Luis 2222, Marta 3333; pizzería → Carlos
   1111, repartidores Javi 4444 y Sara 5555; admin 0000 y encargado 9999.
-- **Disposiciones:** caja (pantalla horizontal ≥ 1024 px: plano según la
-  posición de las mesas, y categorías, productos y pedido a la vez) y móvil
-  (rejilla de mesas, y el pedido en una hoja inferior). Tema oscuro/claro con
+- **Disposiciones:** caja (pantalla horizontal ≥ 1024 px: la sala tal como se
+  diseñó en /admin, a escala, y categorías, productos y pedido a la vez) y
+  móvil (rejilla de mesas o «Plano» a escala con zoom, y el pedido en una hoja
+  inferior). Las salas sin mesas solo las ven admin y encargado, con el aviso
+  para diseñarlas. Tema oscuro/claro con
   el botón ☀/☾, recordado en cada dispositivo.
 - **Comanda:** un toque añade un producto simple; si tiene tamaños,
   modificadores, menú o mitad y mitad se abre un configurador paso a paso.
@@ -286,7 +316,7 @@ no tiene sala: entra directamente en **Pedidos**).
 - Los informes X y Z muestran los domicilios pendientes de cobro y los
   movimientos de caja; cerrar el Z con pendientes pide confirmación.
 
-> Fuera de alcance por ahora: editor visual del plano y modo sin conexión.
+> Fuera de alcance por ahora: modo sin conexión.
 
 ## Entrar desde el móvil (red local)
 

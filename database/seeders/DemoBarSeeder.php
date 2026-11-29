@@ -5,6 +5,7 @@ namespace Database\Seeders;
 use App\Enums\Allergen as A;
 use App\Enums\OrderType;
 use App\Enums\PrinterType;
+use App\Enums\RoomKind;
 use App\Enums\TableShape;
 use App\Enums\UserRole;
 use App\Models\Room;
@@ -18,18 +19,15 @@ class DemoBarSeeder extends DemoSeeder
 
         $this->createStaff(UserRole::Waiter, ['Ana' => '1111', 'Luis' => '2222', 'Marta' => '3333']);
 
-        // Salas y mesas (posición en una cuadrícula para el plano).
+        // Salas y mesas (unidades del lienzo 1000×625; se retocan en /admin → Salas → Diseñar).
         $salon = Room::create(['name' => 'Salón', 'sort_order' => 1]);
         foreach (range(1, 8) as $n) {
-            $salon->tables()->create([
-                'name' => (string) $n, 'seats' => $n <= 4 ? 4 : 2,
-                'pos_x' => (($n - 1) % 4) * 3, 'pos_y' => intdiv($n - 1, 4) * 3,
-                'shape' => $n % 2 ? TableShape::Square : TableShape::Round,
-            ]);
+            $this->table($salon, (string) $n, $n <= 4 ? 4 : 2, $n % 2 ? TableShape::Square : TableShape::Round,
+                60 + (($n - 1) % 4) * 220, 80 + intdiv($n - 1, 4) * 250);
         }
-        $terraza = Room::create(['name' => 'Terraza', 'sort_order' => 2]);
+        $terraza = Room::create(['name' => 'Terraza', 'kind' => RoomKind::Terrace, 'sort_order' => 2]);
         foreach (range(1, 4) as $n) {
-            $terraza->tables()->create(['name' => "T{$n}", 'seats' => 4, 'pos_x' => ($n - 1) * 3, 'pos_y' => 0, 'shape' => TableShape::Round]);
+            $this->table($terraza, "T{$n}", 4, TableShape::Round, 60 + ($n - 1) * 220, 100);
         }
 
         $bar = $this->printer('Barra', PrinterType::Bar, '192.168.1.201');
