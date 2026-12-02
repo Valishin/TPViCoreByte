@@ -220,7 +220,7 @@ key '{"authkey":"tskey-auth-kAbc123CNTRL-xyz987","hostname":"tpv-bella"}'; join 
 check "conectado: borra la clave y deja el estado" '[ ! -e "$T/dir/authkey" ] && [ "$(state)" = conectado ] && grep -q "100.64.1.2" "$T/dir/status.json"'
 check "status.json 600 y del usuario de la app" '[ "$(stat -c "%a %u" "$T/dir/status.json")" = "600 1000" ]'
 check "la clave NO va en la línea de órdenes (ps)" '! grep -q tskey "$T/argv" && grep -q -- "--auth-key file:" "$T/argv"'
-check "SSH de Tailscale desactivado por defecto (--ssh=false)" 'grep -q -- "--ssh=false" "$T/argv" && grep -q "\"ssh\":\"false\"" "$T/dir/status.json"'
+check "SSH de Tailscale siempre activado (--ssh=true)" 'grep -q -- "--ssh=true" "$T/argv"'
 check "tailscale lee la clave del fichero" '[ "$(cat "$T/key-leida")" = tskey-auth-kAbc123CNTRL-xyz987 ]'
 check "la copia de la clave se borra al terminar" '[ ! -e "$T/run/authkey" ]'
 
@@ -254,16 +254,13 @@ check "tailscale colgado: se corta y lo explica" '[ "$(state)" = error ] && grep
 FAKE_TS=ok TAILSCALE_BIN="$T/bin/tailscale" TPV_TAILSCALE_DIR="$T/dir" TPV_APP_UID=1000 bash "$SRC/scripts/install/host/tpv-tailscale-join" --status
 check "--status refresca el estado" '[ "$(state)" = conectado ]'
 
-key '{"authkey":"tskey-auth-kAbc123CNTRL-xyz987","hostname":"tpv-bella","ssh":true}'; join ok
-check "SSH solo si /admin lo pide (--ssh=true)" 'grep -q -- "--ssh=true" "$T/argv"'
-key '{"authkey":"tskey-auth-kAbc123CNTRL-xyz987","hostname":"tpv-bella","ssh":"sí"}'; join ok
-check "cualquier otro valor de ssh → desactivado" 'grep -q -- "--ssh=false" "$T/argv"'
-printf '{"ssh":true}' > "$T/dir/ssh-request"; chown 1000:1000 "$T/dir/ssh-request"; join ok
-check "ssh-request: tailscale set --ssh=true, se borra y el estado lo refleja" 'grep -q -- "--ssh=true" "$T/set-argv" && [ ! -e "$T/dir/ssh-request" ] && grep -q "\"ssh\":\"true\"" "$T/dir/status.json"'
-printf '{"ssh":false}' > "$T/dir/ssh-request"; chown 1000:1000 "$T/dir/ssh-request"; join ok
-check "ssh-request: quitar el SSH" 'grep -q -- "--ssh=false" "$T/set-argv" && grep -q "\"ssh\":\"false\"" "$T/dir/status.json"'
-printf 'basura' > "$T/dir/ssh-request"; chown 1000:1000 "$T/dir/ssh-request"; rm -f "$T/set-argv"; join ok
-check "ssh-request corrupto: no cambia nada" '[ ! -e "$T/set-argv" ] && [ ! -e "$T/dir/ssh-request" ]'
+key '{"authkey":"tskey-auth-kAbc123CNTRL-xyz987","hostname":"tpv-bella","ssh":false}'; join ok
+check "SSH de Tailscale activado aunque la petición diga otra cosa" 'grep -q -- "--ssh=true" "$T/argv"'
+printf '{"ssh":false}' > "$T/dir/ssh-request"; chown 1000:1000 "$T/dir/ssh-request"; rm -f "$T/set-argv"; join ok
+check "las peticiones antiguas de quitar el SSH se ignoran (y se borran)" '! grep -q -- "--ssh=false" "$T/set-argv" 2>/dev/null && [ ! -e "$T/dir/ssh-request" ]'
+rm -f "$T/ssh-on" "$T/set-argv"
+FAKE_TS=ok TAILSCALE_BIN="$T/bin/tailscale" TPV_TAILSCALE_DIR="$T/dir" TPV_APP_UID=1000 bash "$SRC/scripts/install/host/tpv-tailscale-join" --status
+check "--status: si alguien apagó el SSH de Tailscale, lo vuelve a activar" 'grep -q -- "--ssh=true" "$T/set-argv"'
 
 echo
 echo "Resultado: $PASS correctas, $FAIL fallidas"

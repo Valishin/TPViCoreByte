@@ -4,11 +4,14 @@
 # tpv-tailscale.path) en cuanto aparece la clave, y cada 5 minutos con --status
 # (tpv-tailscale-status.timer) para refrescar el estado que ve /admin.
 #
-#   /opt/tpv/host/tailscale/authkey      {"authkey":"tskey-auth-…","hostname":"tpv-…","ssh":false} (lo escribe la app)
-#   /opt/tpv/host/tailscale/ssh-request  {"ssh":true|false}: permitir o quitar el SSH de Tailscale (lo escribe la app)
+#   /opt/tpv/host/tailscale/authkey      {"authkey":"tskey-auth-…","hostname":"tpv-…"} (lo escribe la app)
 #   /opt/tpv/host/tailscale/status.json  estado para /admin (lo escribe este script)
 #
-# SSH por Tailscale: desactivado salvo que /admin lo pida (tailscale up --ssh=false).
+# SSH de Tailscale: SIEMPRE activado (acceso remoto de soporte y actualizaciones desde el
+# taller; condiciones de soporte del contrato). Quién puede entrar lo limita la ACL de la
+# tailnet: solo los dispositivos de iCOREBYTE y el taller (docs/actualizar-a-mano.md).
+# /admin solo lo enseña («Acceso remoto de soporte: activo»); si se desactivara a mano,
+# este servicio lo vuelve a activar en la siguiente comprobación (cada 5 minutos).
 #
 # Mínimo privilegio: la carpeta es del usuario de la app (uid 1000, 700), así que
 # TODO lo que se lee o escribe en ella se hace COMO ese usuario (setpriv): un enlace
@@ -66,19 +69,17 @@ take() { # take nombre → contenido por la salida
 
 [ -d "$DIR" ] && [ ! -L "$DIR" ] || exit 0
 
-# Permitir o quitar el SSH de Tailscale (pedido desde /admin).
-if as_app test -e "$DIR/ssh-request"; then
-    want="$(take ssh-request | sed -n 's/.*"ssh"[[:space:]]*:[[:space:]]*\(true\|false\).*/\1/p')"
-    if [ -n "$want" ] && command -v "$TS" >/dev/null 2>&1; then
-        if ! out="$(timeout 30 "$TS" set --ssh="$want" 2>&1)"; then
-            write_status error "No se ha podido cambiar el SSH de Tailscale: $(printf '%s' "$out" | tail -1)"
-        fi
-    fi
-    as_app test -e "$DIR/authkey" || { refresh_status; exit 0; }
-fi
+# Peticiones antiguas de /admin para quitar el SSH: ya no se atienden (siempre activo).
+as_app test -e "$DIR/ssh-request" && take ssh-request >/dev/null
 
 if [ "${1:-}" = "--status" ]; then
-    as_app test -e "$DIR/authkey" || refresh_status
+    if ! as_app test -e "$DIR/authkey"; then
+        # Conectado y con el SSH de Tailscale apagado (p. ej. a mano): se vuelve a activar.
+        if timeout 20 "$TS" status --self=true --peers=false >/dev/null 2>&1 && [ "$(ssh_state)" = false ]; then
+            timeout 30 "$TS" set --ssh=true >/dev/null 2>&1 || true
+        fi
+        refresh_status
+    fi
     exit 0
 fi
 
@@ -88,9 +89,8 @@ request="$(take authkey)"
 
 key="$(printf '%s' "$request" | sed -n 's/.*"authkey"[[:space:]]*:[[:space:]]*"\([^"]*\)".*/\1/p')"
 host="$(printf '%s' "$request" | sed -n 's/.*"hostname"[[:space:]]*:[[:space:]]*"\([^"]*\)".*/\1/p')"
-# SSH solo si /admin lo pide expresamente («"ssh":true»); cualquier otra cosa, desactivado.
-ssh=false
-printf '%s' "$request" | grep -Eq '"ssh"[[:space:]]*:[[:space:]]*true' && ssh=true
+# SSH de Tailscale siempre activado (acceso remoto de soporte; la ACL limita quién entra).
+ssh=true
 unset request
 # Validación propia (no se fía de la app): clave de autenticación y nombre DNS sencillo.
 if ! printf '%s' "$key" | grep -Eqx 'tskey-auth-[A-Za-z0-9-]{10,200}'; then

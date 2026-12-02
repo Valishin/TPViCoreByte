@@ -18,9 +18,9 @@ use RuntimeException;
  * lo instala install.sh) recoge `authkey`, lo BORRA antes de usarlo (también
  * si falla), une el equipo y deja el resultado en `status.json`.
  *
- * SSH por Tailscale: desactivado por defecto (`tailscale up --ssh=false`). Solo
- * si el admin lo permite a mano (settings.tailscale_ssh) se pide al equipo con
- * `ssh-request` y el servicio ejecuta `tailscale set --ssh=…`.
+ * SSH por Tailscale: siempre activado (acceso remoto de soporte y actualizaciones
+ * desde el taller; condiciones de soporte del contrato). Quién entra lo limita la
+ * ACL de la tailnet (docs/actualizar-a-mano.md). /admin solo lo enseña.
  */
 final class TailscaleBridge
 {
@@ -35,7 +35,7 @@ final class TailscaleBridge
     }
 
     /** Deja la clave para el servicio del equipo (solo legible por el usuario de la app y root). */
-    public static function submit(string $authKey, string $hostname, bool $ssh = false): void
+    public static function submit(string $authKey, string $hostname): void
     {
         $authKey = trim($authKey);
         if (! preg_match('/^tskey-auth-[A-Za-z0-9-]{10,}$/', $authKey)) {
@@ -46,16 +46,7 @@ final class TailscaleBridge
         }
         $hostname = strtolower(trim((string) preg_replace('/[^A-Za-z0-9-]+/', '-', $hostname), '-')) ?: 'tpv';
         @unlink(self::dir().'/status.json');
-        self::write('authkey', ['authkey' => $authKey, 'hostname' => $hostname, 'ssh' => $ssh]);
-    }
-
-    /** Pide al equipo permitir o quitar el acceso SSH por Tailscale (`tailscale set --ssh=…`). */
-    public static function requestSsh(bool $on): void
-    {
-        if (! self::available()) {
-            throw new RuntimeException('Este equipo no tiene el servicio de Tailscale del instalador (carpeta '.self::dir().').');
-        }
-        self::write('ssh-request', ['ssh' => $on]);
+        self::write('authkey', ['authkey' => $authKey, 'hostname' => $hostname, 'ssh' => true]);
     }
 
     /** Fichero 0600 que aparece completo (rename atómico): el servicio nunca lee medio fichero. */
@@ -99,6 +90,18 @@ final class TailscaleBridge
         ];
     }
 
+    /** «Acceso remoto de soporte: activo» (/admin): el SSH de Tailscale, siempre activado. */
+    public static function supportAccessText(): string
+    {
+        $s = self::status();
+
+        return match (true) {
+            $s['state'] === 'conectado' && $s['ssh'] === true => 'Activo: el soporte de iCOREBYTE puede entrar por Tailscale para ayudar y actualizar (condiciones de soporte del contrato).',
+            $s['state'] === 'conectado' => 'Activándose… (el equipo lo activa en unos minutos)',
+            default => 'Se activará al conectar el equipo a Tailscale.',
+        };
+    }
+
     public static function connected(): bool
     {
         return self::status()['state'] === 'conectado';
@@ -111,7 +114,7 @@ final class TailscaleBridge
         return match ($s['state']) {
             'conectado' => "Conectado como {$s['hostname']}".($s['ip'] ? " ({$s['ip']})" : '')
                 .match ($s['ssh']) {
-                    true => ' · SSH por Tailscale PERMITIDO', false => ' · SSH por Tailscale desactivado', default => ''
+                    true => ' · acceso remoto de soporte activo', false => ' · activando el acceso remoto de soporte…', default => ''
                 }
             .($s['at'] ? ' · comprobado '.$s['at']->format('d/m H:i') : ''),
             'pendiente', 'conectando' => 'Conectando… (el equipo lo hace en unos segundos)',

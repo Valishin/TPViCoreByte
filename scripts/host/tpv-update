@@ -390,6 +390,10 @@ if [ -e "$(dest /etc/cron.d/tpv-update)" ] || grep -qE '^AUTO_UPDATE_AT=' .env; 
     sed -i -E '/^AUTO_UPDATE_AT=/d' .env
     log "  quitada la actualización automática antigua (cron tpv-update latest y AUTO_UPDATE_AT)"
 fi
+# Acceso remoto de soporte: SSH de Tailscale siempre activado (la ACL limita quién entra).
+if [ -z "${ROOT_PREFIX:-}" ] && command -v tailscale >/dev/null 2>&1; then
+    timeout 30 tailscale set --ssh=true >/dev/null 2>&1 || log "  aviso: no se ha podido activar el SSH de Tailscale"
+fi
 log "✓ Actualizado a $VERSION."
 result ok "actualizado de $PREVIOUS a $VERSION"
 progress ok "Actualizado."

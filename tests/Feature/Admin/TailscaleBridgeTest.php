@@ -6,7 +6,6 @@ use App\Filament\Pages\SetupWizard;
 use App\Models\Setting;
 use App\Support\SetupProgress;
 use App\Support\TailscaleBridge;
-use Filament\Actions\Testing\TestAction;
 use Illuminate\Support\Facades\File;
 use InvalidArgumentException;
 use Livewire\Livewire;
@@ -37,7 +36,7 @@ class TailscaleBridgeTest extends FilamentTestCase
 
         $file = "{$this->dir}/authkey";
         $this->assertSame('0600', substr(sprintf('%o', fileperms($file)), -4));
-        $this->assertSame(['authkey' => 'tskey-auth-kAbc123CNTRL-xyz987', 'hostname' => 'tpv-bella-napoli', 'ssh' => false], json_decode(file_get_contents($file), true));
+        $this->assertSame(['authkey' => 'tskey-auth-kAbc123CNTRL-xyz987', 'hostname' => 'tpv-bella-napoli', 'ssh' => true], json_decode(file_get_contents($file), true));
         $this->assertSame('pendiente', TailscaleBridge::status()['state']);
         $this->assertSame([], glob("{$this->dir}/.authkey-*"));
     }
@@ -84,33 +83,21 @@ class TailscaleBridgeTest extends FilamentTestCase
         $this->assertStringNotContainsString('tskey-auth', json_encode(Setting::current()->getAttributes()));
     }
 
-    public function test_ssh_is_off_until_allowed_by_hand_with_the_warning(): void
+    public function test_support_access_is_always_on(): void
     {
-        $this->assertFalse(Setting::current()->tailscale_ssh);
+        $this->assertSame('Se activará al conectar el equipo a Tailscale.', TailscaleBridge::supportAccessText());
+
+        file_put_contents("{$this->dir}/status.json", json_encode(['state' => 'conectado', 'hostname' => 'tpv-bella', 'ssh' => 'true']));
+        $this->assertStringStartsWith('Activo:', TailscaleBridge::supportAccessText());
+        $this->assertStringContainsString('acceso remoto de soporte activo', TailscaleBridge::describe());
+        Livewire::test(SetupWizard::class)->goToWizardStep(7)->assertSee('Acceso remoto de soporte')->assertDontSee('Permitir acceso SSH');
+
         file_put_contents("{$this->dir}/status.json", json_encode(['state' => 'conectado', 'hostname' => 'tpv-bella', 'ssh' => 'false']));
-        $this->assertStringContainsString('SSH por Tailscale desactivado', TailscaleBridge::describe());
-
-        $wizard = Livewire::test(SetupWizard::class);
-        $wizard->mountAction(TestAction::make('allowTailscaleSsh')->schemaComponent('puesta-en-marcha.remoto.tailscale-ssh', 'form'))
-            ->assertMountedActionModalSee('podrán abrir una consola en este mini PC sin su contraseña')
-            ->callMountedAction()->assertHasActionErrors(['understood']);
-        $this->assertFalse(Setting::current()->tailscale_ssh, 'Sin marcar «Entiendo lo que implica» no se activa.');
-
-        Livewire::test(SetupWizard::class)
-            ->callAction(TestAction::make('allowTailscaleSsh')->schemaComponent('puesta-en-marcha.remoto.tailscale-ssh', 'form'), ['understood' => true])
-            ->assertNotified('Acceso SSH por Tailscale permitido');
-        $this->assertTrue(Setting::current()->tailscale_ssh);
-        $this->assertSame(['ssh' => true], json_decode(file_get_contents("{$this->dir}/ssh-request"), true));
-
-        Livewire::test(SetupWizard::class)
-            ->callAction(TestAction::make('revokeTailscaleSsh')->schemaComponent('puesta-en-marcha.remoto.tailscale-ssh', 'form'));
-        $this->assertFalse(Setting::current()->tailscale_ssh);
-        $this->assertSame(['ssh' => false], json_decode(file_get_contents("{$this->dir}/ssh-request"), true));
+        $this->assertStringStartsWith('Activándose', TailscaleBridge::supportAccessText());
     }
 
-    public function test_joining_sends_the_chosen_ssh_setting(): void
+    public function test_joining_always_asks_for_tailscale_ssh(): void
     {
-        Setting::current()->update(['tailscale_ssh' => true]);
         Livewire::test(SetupWizard::class)->fillForm(['tailscale_authkey' => 'tskey-auth-kAbc123CNTRL-xyz987'])->goToWizardStep(7);
         $this->assertTrue(json_decode(file_get_contents("{$this->dir}/authkey"), true)['ssh']);
     }
