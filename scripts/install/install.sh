@@ -209,7 +209,8 @@ CRED_KEYS="APP_KEY DB_PASSWORD REVERB_APP_ID REVERB_APP_KEY REVERB_APP_SECRET VE
 RECOVER_KEYS=0
 if [ ! -f "$ENV" ] && grep -qE '^APP_KEY=base64:.+' "$CRED_FILE" 2>/dev/null; then RECOVER_KEYS=1; fi
 
-# Instalación anterior: el modo no cambia sin querer; una versión nueva pasa por tpv-update.
+# Instalación anterior: el modo no cambia sin querer. Para ACTUALIZAR nunca se usa install.sh:
+# tpv-desplegar (desde el taller) o tpv-update en el equipo (docs/actualizar-a-mano.md).
 PREV_MODE="$(envget "$ENV" TPV_INSTALL_MODE)"
 [ -n "$PREV_MODE" ] || [ "$RECOVER_KEYS" = 0 ] || PREV_MODE="$(envget "$CRED_FILE" TPV_INSTALL_MODE)"
 PREV_VERSION="$(envget "$ENV" TPV_VERSION)"
@@ -231,9 +232,10 @@ elif [ "$PREV_MODE" = cliente ] && [ "$MODE" = demo ]; then
     die "Este equipo es una instalación de cliente real: no se convierte en demo."
 fi
 
-# Versión nueva sobre una instalación con datos: copia y vuelta atrás automática (tpv-update).
 UPGRADE=0
-if [ -n "$PREV_VERSION" ] && [ "$PREV_VERSION" != "$TPV_VERSION" ] && [ "$WIPE_DEMO" = 0 ]; then UPGRADE=1; fi
+if [ -n "$PREV_VERSION" ] && [ "$PREV_VERSION" != "$TPV_VERSION" ] && [ "$WIPE_DEMO" = 0 ]; then
+    die "Este equipo ya tiene el TPV $PREV_VERSION. install.sh no actualiza: desde el taller, tpv-desplegar <equipo> $TPV_VERSION (o en el equipo, sudo tpv-update --release …). Ver docs/actualizar-a-mano.md."
+fi
 
 # Escritorio: gestor de inicio de sesión y entorno (TPV_DESKTOP=si|no fuerza la detección).
 detect_dm() {
@@ -486,6 +488,12 @@ install_file "$REPO/docker-compose.prod.yml" /opt/tpv/compose.yaml 644
 install_file "$REPO/scripts/host/tpv-update" /usr/local/bin/tpv-update 755
 install_file "$REPO/scripts/host/tpv-restore" /usr/local/bin/tpv-restore 755
 install_file "$REPO/scripts/host/tpv-ghcr-login" /usr/local/sbin/tpv-ghcr-login 755
+# Estado de las actualizaciones (lo lee la app y «puerta») y releases dejadas por tpv-desplegar.
+run install -d -m 755 "${ROOT}/opt/tpv/estado" "${ROOT}/opt/tpv/releases"
+# Si una actualización se corta (luz), al arrancar se termina de forma segura.
+install_file "$HERE/systemd/tpv-recuperar.service" /etc/systemd/system/tpv-recuperar.service 644
+run systemctl daemon-reload
+run systemctl enable tpv-recuperar.service
 # Impresoras USB para el worker de impresión (solo usblp, major 180; en caliente).
 put /opt/tpv/compose.override.yaml 644 <<CONF
 # Generado por install.sh: impresoras USB para el worker de impresión.
@@ -606,15 +614,10 @@ CONF
 else
     run rm -f "${ROOT}/etc/cron.d/tpv-pantalla"
 fi
-if [ -n "${AUTO_UPDATE_AT:-}" ] && [ "$SOURCE" = ghcr ]; then
-    put /etc/cron.d/tpv-update 644 <<CONF
-${AUTO_UPDATE_AT#*:} ${AUTO_UPDATE_AT%%:*} * * * root /usr/local/bin/tpv-update latest >> /var/log/tpv-update.log 2>&1
-CONF
-    ok "Actualización automática a las $AUTO_UPDATE_AT (solo si la caja está cerrada)"
-else
-    [ -n "${AUTO_UPDATE_AT:-}" ] && warn "AUTO_UPDATE_AT solo funciona con la imagen de GHCR (--ghcr)."
-    run rm -f "${ROOT}/etc/cron.d/tpv-update"
-fi
+# Ya no hay actualización por cron (tpv-update latest): se deja pendiente con tpv-desplegar
+# y se instala tras el cierre Z.
+run rm -f "${ROOT}/etc/cron.d/tpv-update"
+[ -z "${AUTO_UPDATE_AT:-}" ] || warn "AUTO_UPDATE_AT ya no se usa: las actualizaciones se dejan pendientes con tpv-desplegar y se instalan tras el cierre Z."
 
 # --- 8. Credenciales ------------------------------------------------------------------------
 step "Credenciales en /root/tpv-credenciales.txt (solo root)"

@@ -1,0 +1,23 @@
+# Ficheros del equipo que viajan DENTRO de la imagen (/app/…) y que tpv-update instala al
+# actualizar (nunca hace falta reinstalar para cambiar un script). Si la actualización
+# falla, vuelven los anteriores. El instalador instala los mismos.
+#
+# origen (en /app)                              destino                                        modo  opciones
+#   activar   = systemctl enable --now tras instalarla (unidades de systemd)
+#   si-existe = solo se actualiza si ya está instalado (p. ej. el kiosko de escritorio)
+docker-compose.prod.yml                         /opt/tpv/compose.yaml                          644
+scripts/host/tpv-update                         /usr/local/bin/tpv-update                      755
+scripts/host/tpv-restore                        /usr/local/bin/tpv-restore                     755
+scripts/host/tpv-ghcr-login                     /usr/local/sbin/tpv-ghcr-login                 755
+scripts/install/tpv-kiosk                       /usr/local/bin/tpv-kiosk                       755
+scripts/install/host/tpv-kiosk-session          /usr/local/bin/tpv-kiosk-session               755   si-existe
+scripts/install/host/tpv-mantenimiento          /usr/local/sbin/tpv-mantenimiento              755
+scripts/install/host/impresora-usb-nombre       /usr/local/lib/tpv/impresora-usb-nombre        755
+scripts/install/host/tpv-disco                  /usr/local/sbin/tpv-disco                      755
+scripts/install/host/tpv-tailscale-join         /usr/local/sbin/tpv-tailscale-join             755
+scripts/install/systemd/tpv-disco@.service      /etc/systemd/system/tpv-disco@.service         644
+scripts/install/systemd/tpv-tailscale.path      /etc/systemd/system/tpv-tailscale.path         644   activar
+scripts/install/systemd/tpv-tailscale.service   /etc/systemd/system/tpv-tailscale.service      644
+scripts/install/systemd/tpv-tailscale-status.service /etc/systemd/system/tpv-tailscale-status.service 644
+scripts/install/systemd/tpv-tailscale-status.timer   /etc/systemd/system/tpv-tailscale-status.timer   644   activar
+scripts/install/systemd/tpv-recuperar.service   /etc/systemd/system/tpv-recuperar.service      644   activar

@@ -23,4 +23,6 @@ tests
 .vscode
 .DS_Store
 docker-compose*.yml
+# El de producción va dentro: tpv-update lo instala en /opt/tpv/compose.yaml (scripts/host/equipo.lista).
+!docker-compose.prod.yml
 compose.yaml

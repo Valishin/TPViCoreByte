@@ -1,0 +1,16 @@
+# Al arrancar el equipo: si una actualización se cortó a medias (corte de luz…),
+# termina de forma segura (vuelve a la versión anterior o completa la que ya
+# arrancó), deja la actualización pendiente para el próximo cierre Z y lo registra.
+[Unit]
+Description=TPV: recuperar una actualización interrumpida
+After=docker.service network-online.target
+Requires=docker.service
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/bin/tpv-update --recuperar
+TimeoutStartSec=900
+
+[Install]
+WantedBy=multi-user.target

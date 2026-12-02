@@ -1,0 +1,86 @@
+#!/usr/bin/env bash
+# docker simulado para probar tpv-update / tpv-desplegar sin Docker (estado en $FAKE).
+#   Contenedores: $FAKE/run/<servicio> (contiene la versión con la que arrancó)
+#   Imágenes:     $FAKE/img/<nombre:etiqueta> (contiene la versión de su etiqueta OCI)
+#   Base de datos: $FAKE/db
+# Fallos a demanda: FAKE_CHECK_FAIL (texto de tpv:update-check), FAKE_UNHEALTHY="svc@versión …",
+# FAKE_MIGRATE_FAIL=versión, FAKE_LOAD_FAIL=1.
+set -u
+F="${FAKE:?}"; mkdir -p "$F/run" "$F/img"; touch "$F/db"
+echo "docker $*" >> "$F/llamadas"
+key() { printf '%s' "$1" | tr '/' '%'; }
+envv() { grep -E "^$1=" "${TPV_DIR:-/opt/tpv}/.env" | tail -1 | cut -d= -f2-; }
+services() { awk '/^services:/{s=1;next} s&&/^[^ #]/{s=0} s&&/^    [a-z][a-z0-9_-]*:[[:space:]]*$/{gsub(/[ :]/,"");print}' "${TPV_DIR:-/opt/tpv}/compose.yaml"; }
+
+if [ "$1" = compose ]; then
+    shift
+    [ "${1:-}" = -p ] && shift 2
+    sub="$1"; shift
+    case "$sub" in
+        config) services; exit 0 ;;
+        ps) [ "$1" = -q ] && shift; [ -f "$F/run/$1" ] && echo "id-$1"; exit 0 ;;
+        stop) for s in "$@"; do rm -f "$F/run/$s"; done; exit 0 ;;
+        up)
+            list=(); orphans=0
+            for a in "$@"; do case "$a" in -d|--no-deps) ;; --remove-orphans) orphans=1 ;; *) list+=("$a") ;; esac; done
+            [ "${#list[@]}" -gt 0 ] || mapfile -t list < <(services)
+            img="$(envv TPV_IMAGE):$(envv TPV_VERSION)"
+            for s in "${list[@]}"; do
+                if [ "$s" != pgsql ] && [ ! -f "$F/img/$(key "$img")" ]; then echo "no such image $img" >&2; exit 1; fi
+                echo "$(envv TPV_VERSION)" > "$F/run/$s"
+            done
+            if [ "$orphans" = 1 ]; then
+                for r in "$F"/run/*; do [ -e "$r" ] || continue; services | grep -qx "$(basename "$r")" || rm -f "$r"; done
+            fi
+            exit 0 ;;
+        exec)
+            [ "$1" = -T ] && shift
+            svc="$1"; shift
+            [ -f "$F/run/$svc" ] || { echo "service $svc is not running" >&2; exit 1; }
+            case "$*" in
+                *tpv:update-check*) [ -z "${FAKE_CHECK_FAIL:-}" ] || { echo "$FAKE_CHECK_FAIL"; exit 1; }; echo "Se puede actualizar"; exit 0 ;;
+                *tpv:backup*) echo "copia" >> "$F/copias"; exit 0 ;;
+                *tpv:avisar-actualizacion*) echo "aviso ${*: -1}" >> "$F/avisos"; exit 0 ;;
+                *tpv:estado*) cat "$F/estado.json" 2>/dev/null || echo '{}'; exit 0 ;;
+                *pg_dump*) printf 'DUMP:%s' "$(cat "$F/db")"; exit 0 ;;
+                *psql*) exit 0 ;;
+                *pg_restore*) d="$(cat)"; printf '%s' "${d#DUMP:}" > "$F/db"; exit 0 ;;
+            esac
+            exit 0 ;;
+        run)
+            case "$*" in
+                *migrate*) v="$(envv TPV_VERSION)"
+                    [ "${FAKE_MIGRATE_FAIL:-}" = "$v" ] && { echo "SQLSTATE fallo de migración" >&2; exit 1; }
+                    echo "esquema-$v" > "$F/db"; exit 0 ;;
+            esac
+            exit 0 ;;
+    esac
+    exit 0
+fi
+
+case "$1" in
+    inspect)
+        shift; fmt=""; [ "$1" = -f ] && { fmt="$2"; shift 2; }
+        target="$1"
+        case "$target" in
+            id-*) s="${target#id-}"; v="$(cat "$F/run/$s" 2>/dev/null)"
+                for bad in ${FAKE_UNHEALTHY:-}; do [ "$bad" = "$s@$v" ] && { echo unhealthy; exit 0; }; done
+                echo healthy; exit 0 ;;
+            *) [ -f "$F/img/$(key "$target")" ] || exit 1; cat "$F/img/$(key "$target")"; exit 0 ;;
+        esac ;;
+    image) [ "$2" = inspect ] && [ -f "$F/img/$(key "$3")" ]; exit $? ;;
+    load)
+        [ -z "${FAKE_LOAD_FAIL:-}" ] || exit 1
+        # El «tar» de prueba es una línea: IMAGEN nombre:etiqueta versión
+        read -r _ ref ver; echo "$ver" > "$F/img/$(key "$ref")"; echo "Loaded image: $ref"; exit 0 ;;
+    tag) cp "$F/img/$(key "$2")" "$F/img/$(key "$3")"; exit $? ;;
+    rmi) rm -f "$F/img/$(key "$2")"; exit 0 ;;
+    images) for i in "$F"/img/*; do [ -e "$i" ] && basename "$i" | tr '%' '/'; done; exit 0 ;;
+    logout) echo "logout $2" >> "$F/logouts"; exit 0 ;;
+    run)
+        # docker run --rm --entrypoint tar IMG -C /app -cf - rutas… → los ficheros del repositorio.
+        shift; paths=(); seen=0
+        while [ $# -gt 0 ]; do case "$1" in -cf) shift 2; paths=("$@"); break ;; *) shift ;; esac; done
+        tar -C "${SRC:-/src}" -cf - "${paths[@]}"; exit $? ;;
+esac
+exit 0

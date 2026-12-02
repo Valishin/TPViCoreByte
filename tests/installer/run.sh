@@ -64,10 +64,10 @@ check "sin .env ni credenciales: claves nuevas" '[ "$CODE" = 0 ] && ! grep -q "C
 echo "▸ Versión nueva y --config"
 sed -i 's/^TPV_VERSION=.*/TPV_VERSION=0.9.0/' "$R/opt/tpv/.env"
 install "$R"
-check "versión nueva: pasa por tpv-update (copia y vuelta atrás)" 'grep -q "tpv-update de 0.9.0 a" <<<"$OUT" && grep -q "^TPV_VERSION=0.9.0" "$R/opt/tpv/.env"'
+check "versión nueva: install.sh NO actualiza (remite a tpv-desplegar) y no toca nada" '[ "$CODE" != 0 ] && grep -q "install.sh no actualiza" <<<"$OUT" && grep -q "^TPV_VERSION=0.9.0" "$R/opt/tpv/.env"'
 printf 'SCREEN_OFF="02:30"\nSCREEN_ON="09:00"\nAUTO_UPDATE_AT="04:30"\nLAN_IP="192.168.1.60"\n' > /tmp/tpv.conf
 install /tmp/r-conf --config /tmp/tpv.conf
-check "--config: IP, horario de pantalla y aviso de actualización solo con GHCR" 'grep -q "http://192.168.1.60/admin" <<<"$OUT" && grep -q "^30 02 \* \* \* kiosk" /tmp/r-conf/etc/cron.d/tpv-pantalla && grep -q "AUTO_UPDATE_AT solo funciona con la imagen de GHCR" <<<"$OUT"'
+check "--config: IP, horario de pantalla y aviso de actualización solo con GHCR" 'grep -q "http://192.168.1.60/admin" <<<"$OUT" && grep -q "^30 02 \* \* \* kiosk" /tmp/r-conf/etc/cron.d/tpv-pantalla && grep -q "AUTO_UPDATE_AT ya no se usa" <<<"$OUT" && [ ! -e /tmp/r-conf/etc/cron.d/tpv-update ]'
 
 echo "▸ GNOME con GDM"
 R=/tmp/r-gnome; rm -rf "$R"; fake_desktop "$R" gdm3 gnome wayland-
@@ -117,6 +117,7 @@ install /tmp/r-ghcr --ghcr ghp_prueba
 check "--ghcr descarga la imagen" 'grep -q "de GHCR" <<<"$OUT"'
 check "…de la organización icorebyte con la cuenta de máquina" 'grep -q "ghcr.io/icorebyte/tpv-hosteleria" <<<"$OUT" && grep -q "^GHCR_USER=icorebyte-tpv" /tmp/r-ghcr/opt/tpv/.env'
 check "…y avisa de que el token quedó en el historial" 'grep -q "queda en el historial" <<<"$OUT"'
+check "recuperación tras un corte y carpeta de estado" '[ -f /tmp/r-ghcr/etc/systemd/system/tpv-recuperar.service ] && grep -q "opt/tpv/estado" <<<"$OUT"'
 check "tpv-ghcr-login instalado (rotar el token sin reinstalar)" '[ -x /tmp/r-ghcr/usr/local/sbin/tpv-ghcr-login ]'
 printf 'ghp_desde_fichero\n' > /tmp/token.txt
 install /tmp/r-ghcr2 --ghcr-token-file /tmp/token.txt
