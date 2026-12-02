@@ -139,7 +139,10 @@ GHCR_TOKEN="$(printf '%s' "${GHCR_TOKEN_ARG:-${GHCR_TOKEN:-}}" | tr -d '[:space:
 GHCR_USER="${GHCR_USER:-icorebyte-tpv}"
 SOURCE=build
 [ -n "$GHCR_TOKEN" ] && SOURCE=ghcr
-TPV_VERSION="${TPV_VERSION:-$(tr -d '[:space:]' < "$REPO/VERSION" 2>/dev/null || echo latest)}"
+# Versión: la de la etiqueta git del código copiado (sin ella, dev-<commit>: solo desarrollo).
+# shellcheck disable=SC1091
+. "$REPO/scripts/lib/version.sh"
+TPV_VERSION="${TPV_VERSION:-$(cd "$REPO" && tpv_version)}"
 if [ "$SOURCE" = build ]; then
     TPV_IMAGE="${TPV_IMAGE_LOCAL:-tpv-hosteleria}"
     [ -f "$REPO/docker/production/Dockerfile" ] || die "No está el código del proyecto junto al instalador ($REPO). Copia la carpeta entera o usa --ghcr TOKEN."

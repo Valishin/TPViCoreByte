@@ -440,7 +440,7 @@ para cada cliente. SAI: [docs/sai-nut.md](docs/sai-nut.md).
 
 - **Imagen** (FrankenPHP + PHP 8.4, linux/amd64) desde el Mac:
   `TPV_IMAGE=ghcr.io/<usuario>/tpv-hosteleria scripts/build-image.sh --push`
-  (o `--tar`). La versión sale de `VERSION` (semver a mano) más el commit, y se
+  (o `--tar`). La versión sale de la etiqueta git `vX.Y.Z` (sin ella, `dev-<commit>`) más el commit, y se
   ve al pie de /admin, en /estado y en `/api/health`.
 - **Instalación**: copiar la carpeta del proyecto (`scripts/make-install-bundle.sh`
   → `dist/tpv-<versión>.tar.gz`) y `sudo bash install.sh` en el mini PC, sin

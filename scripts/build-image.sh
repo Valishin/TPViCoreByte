@@ -9,7 +9,10 @@
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
-VERSION="$(tr -d '[:space:]' < VERSION)"
+# La versión sale de la etiqueta git vX.Y.Z del commit (sin ella: dev-<commit>).
+# Para los clientes se usa tpv-publicar en el taller (tests + versión garantizada).
+. scripts/lib/version.sh
+VERSION="$(tpv_version)"
 COMMIT="$(git rev-parse --short HEAD 2>/dev/null || echo unknown)"
 DIRTY="$(git diff --quiet 2>/dev/null || echo '-dirty')"
 IMAGE="${TPV_IMAGE:-ghcr.io/icorebyte/tpv-hosteleria}"

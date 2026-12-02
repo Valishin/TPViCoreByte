@@ -23,8 +23,8 @@ return [
         // NombreSistemaInformatico (máx. 30) e IdSistemaInformatico (2: A-Z sin Ñ, 0-9).
         'name' => env('VERIFACTU_SYSTEM_NAME', 'iCOREBYTE TPV'),
         'id' => env('VERIFACTU_SYSTEM_ID', 'IC'),
-        // Version: la de la release instalada (fichero VERSION); no se configura a mano.
-        'version' => env('APP_VERSION') ?: trim((string) @file_get_contents(base_path('VERSION'))) ?: 'dev',
+        // Version: la de la release instalada (etiqueta git vX.Y.Z, fijada en la imagen); no se configura a mano.
+        'version' => env('APP_VERSION') ?: 'dev',
         // TipoUsoPosibleSoloVerifactu = S: este sistema solo funciona como VERI*FACTU (sin firma ni eventos).
         'only_verifactu' => true,
         // TipoUsoPosibleMultiOT = N: una instalación factura para un solo obligado tributario (OM 2).

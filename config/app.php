@@ -58,9 +58,10 @@ return [
     // móviles (en Docker no se puede averiguar sola). En desarrollo la da Vite.
     'lan_ip' => env('APP_LAN_IP'),
 
-    // Versión (semver a mano en VERSION) y commit, que la imagen de
-    // producción fija al construirse. Se ve en /admin y en /estado.
-    'version' => env('APP_VERSION') ?: trim((string) @file_get_contents(base_path('VERSION'))) ?: 'dev',
+    // Versión (la de la etiqueta git vX.Y.Z que se publicó con tpv-publicar) y
+    // commit: la imagen de producción las fija al construirse. Se ven en /admin y
+    // en /estado, y la versión va en cada registro de VERI*FACTU. En desarrollo: dev.
+    'version' => env('APP_VERSION') ?: 'dev',
     'commit' => env('APP_COMMIT'),
 
     /*
