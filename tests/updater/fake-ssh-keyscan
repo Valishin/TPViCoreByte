@@ -1,0 +1,5 @@
+#!/bin/sh
+# ssh-keyscan simulado: la «huella» de cada equipo de /tmp/eq.
+for h; do :; done
+[ -d "/tmp/eq/$h" ] && echo "$h ssh-ed25519 AAAAC3clave$h"
+exit 0

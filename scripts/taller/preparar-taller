@@ -10,7 +10,8 @@
 # - deploy key de SOLO LECTURA en /root/.ssh/tpv-deploy (la pública se añade en GitHub:
 #   repositorio → Settings → Deploy keys → Add, SIN «Allow write access»)
 # - el repositorio en /srv/tpv/repo (git fetch con esa clave) y los scripts del taller en
-#   /usr/local/bin (tpv-publicar, tpv-desplegar, tpv-estado)
+#   /usr/local/bin (tpv-publicar, tpv-desplegar, tpv-estado, tpv-equipo-alta)
+# - /srv/tpv/known_hosts: las huellas SSH de los equipos (las guarda tpv-equipo-alta)
 # El taller es además un TPV normal (/opt/tpv, instalado con install.sh): tpv-publicar lo
 # actualiza primero. Seguridad del taller: docs/actualizar-a-mano.md.
 set -euo pipefail
@@ -25,9 +26,11 @@ apt-get install -y -qq zstd jq git >/dev/null
 install -d -m 750 "$DIR" "$DIR/releases" "$DIR/build"
 [ -f "$DIR/equipos.txt" ] || cat > "$DIR/equipos.txt" <<'TXT'
 # Equipos para tpv-desplegar y tpv-estado: nombre (puede llevar espacios) y host de Tailscale.
+# Se añaden con «tpv-equipo-alta <nombre> <host>», que además guarda y comprueba la huella SSH.
 # nombre                     host de Tailscale
-Taller                       taller
 TXT
+# Huellas SSH de los equipos (solo las que se confirman con tpv-equipo-alta).
+[ -f "$DIR/known_hosts" ] || install -m 600 /dev/null "$DIR/known_hosts"
 
 install -d -m 700 /root/.ssh
 if [ ! -f "$KEY" ]; then
@@ -55,5 +58,11 @@ if [ "$PULLED" = 0 ]; then
     exec "$DIR/repo/scripts/taller/preparar-taller" --ya-actualizado
 fi
 
-for s in tpv-publicar tpv-desplegar tpv-estado; do install -m 755 "$DIR/repo/scripts/taller/$s" "/usr/local/bin/$s"; done
-echo "✓ tpv-publicar, tpv-desplegar y tpv-estado en /usr/local/bin. Equipos: $DIR/equipos.txt"
+for s in tpv-publicar tpv-desplegar tpv-estado tpv-equipo-alta; do install -m 755 "$DIR/repo/scripts/taller/$s" "/usr/local/bin/$s"; done
+install -D -m 644 "$DIR/repo/scripts/taller/tpv-taller-comun.sh" /usr/local/lib/tpv-taller/comun.sh
+# El propio taller, en la lista (sin huella: se trabaja en local).
+me="$(tailscale status --self=true --peers=false 2>/dev/null | awk 'NR == 1 { print $2 }')"
+if [ -n "$me" ] && ! grep -qE "[[:space:]]$me[[:space:]]*$" "$DIR/equipos.txt"; then
+    printf '%-28s %s\n' "Taller" "$me" >> "$DIR/equipos.txt"
+fi
+echo "✓ tpv-publicar, tpv-desplegar, tpv-estado y tpv-equipo-alta en /usr/local/bin. Equipos: $DIR/equipos.txt"

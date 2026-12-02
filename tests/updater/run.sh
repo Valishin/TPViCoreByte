@@ -189,8 +189,9 @@ check "con una actualización en curso: no hace nada" '[ ! -s "$FAKE/llamadas" ]
 
 echo "▸ Taller: tpv-desplegar y tpv-estado (Tailscale simulado)"
 command -v jq >/dev/null || { apt-get update -qq >/dev/null 2>&1; apt-get install -y -qq jq >/dev/null 2>&1; }
-cp "$SRC/tests/updater/fake-tailscale" /fakebin/tailscale; chmod +x /fakebin/tailscale
-export TALLER_DIR=/tmp/taller FAKE_TS_STATUS=/tmp/ts-status
+cp "$SRC/tests/updater/fake-tailscale" /fakebin/tailscale; cp "$SRC/tests/updater/fake-ssh" /fakebin/ssh
+cp "$SRC/tests/updater/fake-ssh-keyscan" /fakebin/ssh-keyscan; cp "$SRC/tests/updater/fake-ssh-keygen" /fakebin/ssh-keygen; chmod +x /fakebin/*
+export TALLER_DIR=/tmp/taller FAKE_TS_STATUS=/tmp/ts-status TPV_TALLER_LIB="$SRC/scripts/taller/tpv-taller-comun.sh" TPV_SELF_HOST=tpv-taller
 DESPLEGAR="$SRC/scripts/taller/tpv-desplegar"; ESTADO="$SRC/scripts/taller/tpv-estado"
 equipo() { # equipo <host> [imagen]: un equipo en 1.2.0 sin release ni pendiente
     local e="/tmp/eq/$1"
@@ -205,6 +206,8 @@ taller() {
     cp "$UPDATE" "$r/tpv-update"; chmod 755 "$r/tpv-update"; echo instalador > "$r/tpv-instalador-1.3.0.tar.gz"
     (cd "$r" && sha256sum tpv-hosteleria-1.3.0.tar.zst tpv-update tpv-instalador-1.3.0.tar.gz > SHA256SUMS)
     printf '# nombre  host\nBar X          tpv-bar-x\nBar Y          tpv-bar-y\nApagado        tpv-off\n' > /tmp/taller/equipos.txt
+    # Dados de alta (huella guardada con tpv-equipo-alta).
+    printf 'tpv-bar-x ssh-ed25519 AAAAC3claveTpv-bar-x\ntpv-bar-y ssh-ed25519 AAAAC3claveTpv-bar-y\ntpv-off ssh-ed25519 AAAAC3claveTpv-off\n' > /tmp/taller/known_hosts
     printf '100.64.0.2  tpv-bar-x  tagged-devices linux  -\n100.64.0.3  tpv-bar-y  tagged-devices linux  idle\n100.64.0.4  tpv-off  tagged-devices linux  offline, last seen 2d ago\n' > /tmp/ts-status
     equipo tpv-bar-x; equipo tpv-bar-y; mkdir -p /tmp/eq/tpv-off
 }
@@ -275,6 +278,35 @@ mkdir -p /tmp/eq/tpv-bar-x/raiz/usr/local/sbin; cp "$SRC/scripts/host/tpv-vigila
 desplegar "Bar X" 1.3.0
 desplegar --cancelar "Bar X"
 check "--cancelar: quita la pendiente" '[ "$CODE" = 0 ] && [ ! -f /tmp/eq/tpv-bar-x/opt/tpv/estado/pendiente.json ]'
+
+echo "▸ Taller desplegándose a sí mismo y equipos sin dar de alta"
+taller
+printf 'Taller         tpv-taller\nBar Z          tpv-bar-z\n' >> /tmp/taller/equipos.txt
+setup; rm -rf "$TPV_DIR/releases/1.3.0" "$TPV_DIR/estado/pendiente.json"   # el taller: /opt/tpv de este contenedor
+desplegar Taller 1.3.0 --ahora
+check "el taller a sí mismo: en local, sin ssh, y actualizado" '[ "$CODE" = 0 ] && grep -q "en local, sin ssh" <<<"$OUT" && [ "$(envv TPV_VERSION)" = 1.3.0 ] && ! grep -q "host key" <<<"$OUT"'
+equipo tpv-bar-z; printf '100.64.0.7  tpv-bar-z  tagged-devices linux  -\n' >> /tmp/ts-status
+desplegar "Bar Z" 1.3.0 --ahora
+check "equipo sin huella: «Equipo sin dar de alta: usa tpv-equipo-alta» y no envía nada" '[ "$CODE" != 0 ] && grep -q "Equipo sin dar de alta: usa tpv-equipo-alta" <<<"$OUT" && ! grep -q enviando <<<"$OUT" && [ "$(eqv tpv-bar-z)" = 1.2.0 ]'
+OUT="$(bash "$ESTADO" "Bar Z" 2>&1)"
+check "tpv-estado: «sin dar de alta» y cómo hacerlo" 'grep -q "sin dar de alta" <<<"$OUT" && grep -q "Equipo sin dar de alta: usa tpv-equipo-alta" <<<"$OUT"'
+
+echo "▸ tpv-equipo-alta"
+ALTA="$SRC/scripts/taller/tpv-equipo-alta"
+taller; equipo tpv-nuevo; printf '100.64.0.9  tpv-nuevo  tagged-devices linux  -\n' >> /tmp/ts-status
+OUT="$(echo no | bash "$ALTA" "Bar Nuevo" tpv-nuevo 2>&1)"; CODE=$?
+check "enseña la huella y, si no se confirma, no guarda nada" '[ "$CODE" != 0 ] && grep -q "SHA256:huella-AAAAC3clavetpv-nuevo" <<<"$OUT" && grep -q "coincide con la que anuncia Tailscale" <<<"$OUT" && ! grep -q tpv-nuevo /tmp/taller/known_hosts && ! grep -q tpv-nuevo /tmp/taller/equipos.txt'
+OUT="$(echo SI | bash "$ALTA" "Bar Nuevo" tpv-nuevo 2>&1)"; CODE=$?
+check "confirmada: huella guardada, línea en equipos.txt y conexión comprobada" '[ "$CODE" = 0 ] && grep -q "^tpv-nuevo ssh-ed25519" /tmp/taller/known_hosts && grep -qE "^Bar Nuevo +tpv-nuevo$" /tmp/taller/equipos.txt && grep -q "conexión correcta, TPV 1.2.0" <<<"$OUT"'
+desplegar "Bar Nuevo" 1.3.0 --ahora
+check "y ya se puede desplegar" '[ "$CODE" = 0 ] && [ "$(eqv tpv-nuevo)" = 1.3.0 ]'
+equipo tpv-otro; printf '100.64.0.8  tpv-otro  tagged-devices linux  -\n' >> /tmp/ts-status
+OUT="$(echo SI | FAKE_TS_BADKEY=1 bash "$ALTA" "Bar Otro" tpv-otro 2>&1)"; CODE=$?
+check "huella que no coincide con la de Tailscale: no se da de alta" '[ "$CODE" != 0 ] && grep -q "NO coincide" <<<"$OUT" && ! grep -q tpv-otro /tmp/taller/known_hosts'
+OUT="$(bash "$ALTA" "Taller" tpv-taller </dev/null 2>&1)"; CODE=$?
+check "el propio taller: a la lista, sin huella" '[ "$CODE" = 0 ] && grep -q "este mismo equipo" <<<"$OUT" && grep -qE "^Taller +tpv-taller$" /tmp/taller/equipos.txt'
+OUT="$(echo SI | bash "$ALTA" "Bar X" tpv-otro 2>&1)"; CODE=$?
+check "nombre ya usado con otro host: no lo pisa" '[ "$CODE" != 0 ] && grep -q "Ya hay un equipo «Bar X»" <<<"$OUT"'
 
 echo "▸ tpv-publicar con una versión con puntos (1.1.0)"
 mkdir -p /fakepub; cp "$SRC/tests/updater/fake-publicar-docker" /fakepub/docker; cp "$SRC/tests/updater/fake-git" /fakepub/git

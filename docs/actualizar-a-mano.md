@@ -67,7 +67,31 @@ scripts/taller/tpv estado
 ```
 
 Los equipos salen de `/srv/tpv/equipos.txt`: una línea por equipo, con el nombre (puede
-llevar espacios) y el host de Tailscale al final.
+llevar espacios) y el host de Tailscale al final. **Se dan de alta con
+`tpv-equipo-alta`** (ver abajo), que además guarda su huella SSH. Sin huella,
+`tpv-desplegar` y `tpv-estado` dicen «Equipo sin dar de alta: usa tpv-equipo-alta» y no se
+conectan. El propio taller no necesita huella: lo que haya que hacer en él se hace en local,
+sin ssh.
+
+### Dar de alta un equipo
+
+```bash
+sudo tpv-equipo-alta "Bar X" tpv-bar-x          # o desde el Mac: scripts/taller/tpv alta "Bar X" tpv-bar-x
+```
+
+1. Comprueba que el equipo está en línea en Tailscale.
+2. Lee su huella SSH (ED25519) y la compara con la que anuncia Tailscale para ese equipo.
+   Si no coinciden, no lo da de alta.
+3. Te la enseña: compárala, si quieres, en el propio equipo con
+   `ssh-keygen -lf /etc/ssh/ssh_host_ed25519_key.pub` (o
+   `/var/lib/tailscale/ssh/ssh_host_ed25519_key.pub`), y escribe `SI`.
+4. La guarda en `/srv/tpv/known_hosts` y añade la línea a `equipos.txt`.
+5. Comprueba la conexión (`ssh` como root por la red de Tailscale, sin contraseña, según la
+   ACL) y la versión del TPV.
+
+Los scripts del taller usan `ssh` normal con **solo** esas huellas (comprobación
+estricta), no `tailscale ssh`. Si un equipo se reinstala y cambia de huella, vuelve a
+darlo de alta.
 
 En cada equipo, `tpv-desplegar`:
 - envía la release solo si no la tiene ya, y comprueba la suma allí. Si no coincide, no
@@ -134,7 +158,7 @@ actualización pasa a imagen local y se borra tu token del equipo.
 **Volver a la versión anterior a mano, sin enviar nada** (la imagen sigue en el equipo):
 
 ```bash
-tailscale ssh root@<equipo> tpv-update --local 1.2.0
+ssh root@<equipo> tpv-update --local 1.2.0         # desde el taller (o tailscale ssh desde el Mac)
 ```
 
 Esto **no** restaura la base de datos (por eso las migraciones tienen que ser compatibles
@@ -244,8 +268,9 @@ El taller puede entrar como root en todos los TPV: hay que tratarlo como una lla
 
    Instala `zstd`, `jq` y `git`, crea la deploy key (te enseña la pública para añadirla en
    GitHub, **sin escritura**), clona en `/srv/tpv/repo` y deja `tpv-publicar`,
-   `tpv-desplegar` y `tpv-estado` en `/usr/local/bin`.
-4. Rellenar `/srv/tpv/equipos.txt` con los equipos (nombre y host de Tailscale).
+   `tpv-desplegar`, `tpv-estado` y `tpv-equipo-alta` en `/usr/local/bin`.
+4. Dar de alta los equipos con `sudo tpv-equipo-alta "<nombre>" <host>`. El propio taller
+   ya está en la lista.
 
 **Los scripts del taller** (`tpv-publicar`, `tpv-desplegar`, `tpv-estado`) se ejecutan
 desde `/usr/local/bin` y salen de **`main`**, no de la etiqueta que se publica. La etiqueta

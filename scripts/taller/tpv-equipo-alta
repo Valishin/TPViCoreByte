@@ -1,0 +1,84 @@
+#!/usr/bin/env bash
+# Da de alta un equipo para tpv-desplegar y tpv-estado (en el taller, como root).
+#
+#   tpv-equipo-alta "Bar X" tpv-bar-x        nombre (puede llevar espacios) y host de Tailscale
+#
+# 1. Comprueba que está en línea en Tailscale.
+# 2. Lee su huella SSH (ssh-keyscan, ED25519), la compara con la que Tailscale anuncia para
+#    ese equipo y te la enseña para que la confirmes (escribiendo SI).
+# 3. La guarda en /srv/tpv/known_hosts (la usan tpv-desplegar y tpv-estado; sin ella no se
+#    conectan) y añade «nombre  host» a /srv/tpv/equipos.txt.
+# 4. Comprueba la conexión (ssh como root, sin contraseña: SSH de Tailscale + ACL) y que hay
+#    un TPV en /opt/tpv.
+# El propio taller no necesita huella (se trabaja en local): solo se añade a equipos.txt.
+set -euo pipefail
+# shellcheck source=tpv-taller-comun.sh
+. "${TPV_TALLER_LIB:-/usr/local/lib/tpv-taller/comun.sh}"
+
+[ $# -eq 2 ] || { sed -n '2,13p' "$0" >&2; exit 2; }
+NAME="$(printf '%s' "$1" | sed -E 's/^[[:space:]]+|[[:space:]]+$//g')"
+HOST="$2"
+[ -n "$NAME" ] || { echo "Falta el nombre del equipo." >&2; exit 2; }
+[[ "$HOST" =~ ^[A-Za-z0-9]([A-Za-z0-9.-]*[A-Za-z0-9])?$ ]] || { echo "Host no válido: $HOST (el nombre del equipo en Tailscale)." >&2; exit 2; }
+red() { printf '\033[31m%s\033[0m\n' "$*"; }
+green() { printf '\033[32m%s\033[0m\n' "$*"; }
+
+mkdir -p "$(dirname "$EQUIPOS")"
+touch "$EQUIPOS" "$KNOWN_HOSTS"; chmod 600 "$KNOWN_HOSTS"
+if line="$(resolve "$NAME")" && [ -n "$line" ] && [ "${line#*$'\t'}" != "$HOST" ]; then
+    red "✗ Ya hay un equipo «${line%%$'\t'*}» con otro host (${line#*$'\t'}) en $EQUIPOS."; exit 1
+fi
+if line="$(resolve "$HOST")" && [ -n "$line" ] && [ "${line%%$'\t'*}" != "$NAME" ]; then
+    red "✗ El host $HOST ya está dado de alta como «${line%%$'\t'*}»."; exit 1
+fi
+add_line() {
+    [ -n "$(resolve "$HOST")" ] || printf '%-28s %s\n' "$NAME" "$HOST" >> "$EQUIPOS"
+}
+
+if is_self "$HOST"; then
+    add_line
+    green "✓ «$NAME» ($HOST) es este mismo equipo (el taller): sin huella, se trabaja en local."
+    exit 0
+fi
+
+online "$HOST" || { red "✗ $HOST no está en línea en Tailscale (o no existe con ese nombre). Mira «tailscale status»."; exit 1; }
+
+key="$(ssh-keyscan -T 10 -t ed25519 "$HOST" 2>/dev/null | awk '$2 == "ssh-ed25519" { print; exit }')"
+[ -n "$key" ] || { red "✗ $HOST no responde por SSH. ¿Tiene el SSH de Tailscale activado (Acceso remoto de soporte)?"; exit 1; }
+fingerprint="$(ssh-keygen -lf <(printf '%s\n' "$key") | awk '{ print $2 }')"
+
+# La que anuncia la red de Tailscale para ese equipo (la misma que usaría «tailscale ssh»).
+tailnet="sin comprobar (falta jq)"
+if command -v jq >/dev/null 2>&1; then
+    blob="$(printf '%s' "$key" | awk '{ print $3 }')"
+    if "$TS" status --json 2>/dev/null | jq -e --arg h "$HOST" --arg k "$blob" \
+        '[.Peer[]? | select((.HostName | ascii_downcase) == ($h | ascii_downcase) or (.DNSName | split(".")[0] | ascii_downcase) == ($h | ascii_downcase))
+          | (.sshHostKeys // [])[] | select(contains($k))] | length > 0' >/dev/null 2>&1; then
+        tailnet="✓ coincide con la que anuncia Tailscale para $HOST"
+    else
+        red "✗ La huella de $HOST NO coincide con la que anuncia Tailscale para ese equipo. No se da de alta."
+        echo "  Leída: $fingerprint"
+        exit 1
+    fi
+fi
+
+echo
+echo "Equipo:  $NAME ($HOST)"
+echo "Huella:  $fingerprint (ED25519)"
+echo "Tailscale: $tailnet"
+echo "En el equipo se comprueba con:"
+echo "  ssh-keygen -lf /etc/ssh/ssh_host_ed25519_key.pub   (o /var/lib/tailscale/ssh/ssh_host_ed25519_key.pub)"
+read -r -p "¿Es la huella de ese equipo? Escribe SI para darlo de alta: " answer
+[ "$answer" = SI ] || { echo "Cancelado: no se ha guardado nada."; exit 1; }
+
+ssh-keygen -R "$HOST" -f "$KNOWN_HOSTS" >/dev/null 2>&1 || true
+printf '%s\n' "$key" >> "$KNOWN_HOSTS"
+rm -f "$KNOWN_HOSTS.old"
+add_line
+
+if version="$(remote "$HOST" "grep -E '^TPV_VERSION=' /opt/tpv/.env | cut -d= -f2-")" && [ -n "$version" ]; then
+    green "✓ «$NAME» dado de alta: conexión correcta, TPV $version."
+else
+    red "! Huella guardada y equipo en $EQUIPOS, pero la conexión de prueba falla (¿ACL de Tailscale: tag:taller → tag:tpv como root?) o no hay TPV en /opt/tpv."
+    exit 1
+fi

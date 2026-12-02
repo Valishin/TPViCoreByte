@@ -1,0 +1,7 @@
+#!/usr/bin/env bash
+# ssh-keygen simulado: -F (¿está?), -lf (huella) y -R (quitar).
+case "$1" in
+    -F) grep -q "^$2 " "$4" ;;
+    -lf) read -r h _ k < "$2"; echo "256 SHA256:huella-$k $h (ED25519)" ;;
+    -R) sed -i "/^$2 /d" "$4" ;;
+esac

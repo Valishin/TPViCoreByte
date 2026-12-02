@@ -1,0 +1,34 @@
+#!/usr/bin/env bash
+# ssh simulado: como el real con StrictHostKeyChecking=yes, sin la huella en UserKnownHostsFile
+# no conecta. Cada equipo es /tmp/eq/<host> (su /opt/tpv, su docker simulado y su raíz); la
+# orden se ejecuta allí con las rutas /opt/tpv y /usr/local/ traducidas.
+# FAKE_CORRUPT=1: daña el archivo de imagen al enviarlo.
+set -u
+known=""; target=""
+while [ $# -gt 0 ]; do
+    case "$1" in
+        -o) case "$2" in UserKnownHostsFile=*) known="${2#*=}" ;; esac; shift 2 ;;
+        -t|-T) shift ;;
+        -*) shift ;;
+        *) target="$1"; shift; break ;;
+    esac
+done
+host="${target#*@}"; cmd="$*"
+eq="/tmp/eq/$host"
+[ -d "$eq" ] || { echo "ssh: Could not resolve hostname $host" >&2; exit 255; }
+if [ -z "$known" ] || ! grep -q "^$host " "$known" 2>/dev/null; then
+    echo "No ED25519 host key is known for $host and you have requested strict checking." >&2
+    echo "Host key verification failed." >&2
+    exit 255
+fi
+tr() { sed -e "s#/opt/tpv#$eq/opt/tpv#g" -e "s#/usr/local/#$eq/raiz/usr/local/#g"; }
+cmd="$(printf '%s' "$cmd" | tr)"
+export TPV_DIR="$eq/opt/tpv" FAKE="$eq/fake" ROOT_PREFIX="$eq/raiz" TPV_TEST=1
+[ -f "$eq/env" ] && . "$eq/env"
+if [ "$cmd" = "bash -s" ]; then
+    tr | bash -s
+elif [ "${FAKE_CORRUPT:-}" = 1 ] && [[ "$cmd" == *"cat > "*".tar.zst" ]]; then
+    { cat; echo "basura"; } | bash -c "$cmd"
+else
+    bash -c "$cmd"
+fi

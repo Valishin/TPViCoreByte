@@ -7,7 +7,8 @@
 #   tpv-desplegar "Bar X" "Bar Y" 1.3.0      varios, uno detrás de otro; para en el primero que falle
 #   tpv-desplegar --cancelar "Bar X"         quita la pendiente
 #
-# Los equipos, por nombre o por su host de Tailscale, salen de /srv/tpv/equipos.txt.
+# Los equipos, por nombre o por su host de Tailscale, salen de /srv/tpv/equipos.txt (se dan de
+# alta con tpv-equipo-alta, que guarda su huella SSH). El propio taller se despliega en local.
 # En cada equipo: si no tiene ya la release (con la suma buena), la envía y comprueba la
 # suma allí. Con --al-cerrar escribe /opt/tpv/estado/pendiente.json y termina enseguida; con
 # --ahora ejecuta allí el tpv-update de esa versión (copia, migraciones, health check y
@@ -18,9 +19,10 @@ set -euo pipefail
 
 TALLER_DIR="${TALLER_DIR:-/srv/tpv}"
 RELEASES="${TPV_RELEASES:-$TALLER_DIR/releases}"
-EQUIPOS="${TPV_EQUIPOS:-$TALLER_DIR/equipos.txt}"
-TS="${TAILSCALE:-tailscale}"
 REMOTE_DIR=/opt/tpv
+# Equipos, conexión (ssh con la huella fijada; el propio taller, en local) y «sin dar de alta».
+# shellcheck source=tpv-taller-comun.sh
+. "${TPV_TALLER_LIB:-/usr/local/lib/tpv-taller/comun.sh}"
 
 MODE=al-cerrar; ARGS=()
 for a in "$@"; do
@@ -54,17 +56,8 @@ if [ -n "$VERSION" ]; then
     IMAGE_SUM="$(awk -v f="$IMAGE_FILE" '$2 == f { print $1 }' "$REL/SHA256SUMS")"
 fi
 
-# Equipos: «nombre  host» (el host es la última palabra; el nombre puede llevar espacios).
-[ -f "$EQUIPOS" ] || { echo "Falta $EQUIPOS (nombre y host de Tailscale por línea)." >&2; exit 1; }
-resolve() { # resolve <nombre o host> → «nombre<TAB>host»
-    awk -v q="$1" 'BEGIN { ql = tolower(q) }
-        /^[[:space:]]*(#|$)/ { next }
-        { host = $NF; name = $0; sub(/[[:space:]]+[^[:space:]]+[[:space:]]*$/, "", name); gsub(/^[[:space:]]+/, "", name)
-          if (tolower(name) == ql || tolower(host) == ql) { print name "\t" host; exit } }' "$EQUIPOS"
-}
-# En línea según Tailscale («IP  host  usuario  so  estado»; «offline» si no está).
-online() { "$TS" status 2>/dev/null | awk -v h="$1" '$2 == h && $0 !~ /offline/ { found = 1 } END { exit !found }'; }
-remote() { "$TS" ssh "root@$HOST" "$@"; }
+[ -f "$EQUIPOS" ] || { echo "Falta $EQUIPOS: da de alta los equipos con tpv-equipo-alta <nombre> <host>." >&2; exit 1; }
+remote_eq() { remote "$HOST" "$@"; }
 
 deploy_one() {
     echo
@@ -73,53 +66,58 @@ deploy_one() {
         red "✗ $NAME está apagado o sin conexión (Tailscale). No se ha enviado nada: repítelo cuando esté en línea."
         return 1
     fi
+    if ! need_alta "$HOST"; then
+        red "✗ $NAME: $ALTA_MSG \"$NAME\" $HOST (guarda y comprueba su huella SSH)."
+        return 1
+    fi
+    is_self "$HOST" && echo "  (es este mismo equipo: en local, sin ssh)"
 
     if [ "$MODE" = cancelar ]; then
-        remote "rm -f $REMOTE_DIR/estado/pendiente.json; echo \"[\$(date '+%F %T')] Pendiente cancelada desde el taller\" >> $REMOTE_DIR/estado/actualizaciones.log"
+        remote_eq "rm -f $REMOTE_DIR/estado/pendiente.json; echo \"[\$(date '+%F %T')] Pendiente cancelada desde el taller\" >> $REMOTE_DIR/estado/actualizaciones.log"
         green "✓ Sin actualización pendiente en $NAME."
         return 0
     fi
 
     # Ya en esa versión (con la imagen local): nada que enviar ni que instalar.
-    if remote "grep -qx 'TPV_VERSION=$VERSION' $REMOTE_DIR/.env && grep -qx 'TPV_IMAGE=tpv-hosteleria' $REMOTE_DIR/.env" >/dev/null 2>&1; then
+    if remote_eq "grep -qx 'TPV_VERSION=$VERSION' $REMOTE_DIR/.env && grep -qx 'TPV_IMAGE=tpv-hosteleria' $REMOTE_DIR/.env" >/dev/null 2>&1; then
         green "✓ $NAME ya está en $VERSION: no se envía nada."
         return 0
     fi
     local dest="$REMOTE_DIR/releases/$VERSION"
-    if remote "cd $dest 2>/dev/null && sha256sum -c --quiet SHA256SUMS" >/dev/null 2>&1; then
+    if remote_eq "cd $dest 2>/dev/null && sha256sum -c --quiet SHA256SUMS" >/dev/null 2>&1; then
         echo "  ya tiene la release $VERSION (suma correcta): no se envía otra vez"
     else
         echo "  enviando la release $VERSION ($(du -h "$REL/$IMAGE_FILE" | cut -f1))…"
-        remote "rm -rf $dest.tmp && mkdir -p $dest.tmp" >/dev/null
+        remote_eq "rm -rf $dest.tmp && mkdir -p $dest.tmp" >/dev/null
         local f
         for f in "$IMAGE_FILE" tpv-update SHA256SUMS; do
-            remote "cat > $dest.tmp/$f" < "$REL/$f" || { red "✗ No se ha podido enviar $f a $NAME."; return 1; }
+            remote_eq "cat > $dest.tmp/$f" < "$REL/$f" || { red "✗ No se ha podido enviar $f a $NAME."; return 1; }
         done
-        if ! remote "cd $dest.tmp && chmod 755 tpv-update && grep -v tpv-instalador SHA256SUMS > S && mv S SHA256SUMS && sha256sum -c --quiet SHA256SUMS" >/dev/null 2>&1; then
-            remote "rm -rf $dest.tmp" >/dev/null 2>&1 || true
+        if ! remote_eq "cd $dest.tmp && chmod 755 tpv-update && grep -v tpv-instalador SHA256SUMS > S && mv S SHA256SUMS && sha256sum -c --quiet SHA256SUMS" >/dev/null 2>&1; then
+            remote_eq "rm -rf $dest.tmp" >/dev/null 2>&1 || true
             red "✗ La suma no coincide en $NAME (envío dañado): no se ha dejado nada. Vuelve a intentarlo."
             return 1
         fi
-        remote "rm -rf $dest && mv $dest.tmp $dest" >/dev/null
+        remote_eq "rm -rf $dest && mv $dest.tmp $dest" >/dev/null
         echo "  release $VERSION en $NAME, suma comprobada"
     fi
 
     if [ "$MODE" = al-cerrar ]; then
         # El aviso del cierre Z y el vigilante necesitan una versión que ya los tenga.
-        if ! remote "cd $REMOTE_DIR && test -x /usr/local/sbin/tpv-vigilante && docker compose exec -T app php artisan list --raw 2>/dev/null | grep -q '^tpv:vigilar'" >/dev/null 2>&1; then
+        if ! remote_eq "cd $REMOTE_DIR && test -x /usr/local/sbin/tpv-vigilante && docker compose exec -T app php artisan list --raw 2>/dev/null | grep -q '^tpv:vigilar'" >/dev/null 2>&1; then
             red "✗ $NAME tiene una versión anterior al aviso tras el cierre Z: esta primera vez, con --ahora (con la caja cerrada)."
             return 1
         fi
         local now; now="$(date -Iseconds)"
-        remote "mkdir -p $REMOTE_DIR/estado && printf '%s\n' '{\"version\":\"$VERSION\",\"release\":\"$dest\",\"sha256\":\"$IMAGE_SUM\",\"depositada\":\"$now\",\"desde\":\"$now\",\"intentos\":0,\"estado\":\"pendiente\",\"motivo\":\"\"}' > $REMOTE_DIR/estado/pendiente.json.tmp && chmod 644 $REMOTE_DIR/estado/pendiente.json.tmp && mv $REMOTE_DIR/estado/pendiente.json.tmp $REMOTE_DIR/estado/pendiente.json && echo \"[\$(date '+%F %T')] Pendiente $VERSION (desde el taller)\" >> $REMOTE_DIR/estado/actualizaciones.log"
+        remote_eq "mkdir -p $REMOTE_DIR/estado && printf '%s\n' '{\"version\":\"$VERSION\",\"release\":\"$dest\",\"sha256\":\"$IMAGE_SUM\",\"depositada\":\"$now\",\"desde\":\"$now\",\"intentos\":0,\"estado\":\"pendiente\",\"motivo\":\"\"}' > $REMOTE_DIR/estado/pendiente.json.tmp && chmod 644 $REMOTE_DIR/estado/pendiente.json.tmp && mv $REMOTE_DIR/estado/pendiente.json.tmp $REMOTE_DIR/estado/pendiente.json && echo \"[\$(date '+%F %T')] Pendiente $VERSION (desde el taller)\" >> $REMOTE_DIR/estado/actualizaciones.log"
         green "✓ $VERSION pendiente en $NAME: se instalará tras el próximo cierre Z (aviso de 60 s en la caja)."
         return 0
     fi
 
     echo "  actualizando ahora…"
     local code=0
-    remote "$dest/tpv-update --release $dest" || code=$?
-    echo "  resultado en el equipo: $(remote "cat $REMOTE_DIR/estado/ultima.json 2>/dev/null" || echo '?')"
+    remote_eq "$dest/tpv-update --release $dest" || code=$?
+    echo "  resultado en el equipo: $(remote_eq "cat $REMOTE_DIR/estado/ultima.json 2>/dev/null" || echo '?')"
     case "$code" in
         0) green "✓ $NAME actualizado a $VERSION." ;;
         4) red "✗ $NAME no se ha actualizado: no se cumplen las condiciones (ver arriba). No se ha tocado nada." ;;

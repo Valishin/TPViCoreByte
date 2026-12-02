@@ -1,28 +1,21 @@
 #!/usr/bin/env bash
-# tailscale simulado: cada equipo es /tmp/eq/<host> (con su /opt/tpv, su docker simulado y su raíz).
-#   status → líneas de $FAKE_TS_STATUS («IP host usuario so estado»)
-#   ssh root@host CMD → CMD en el equipo simulado (rutas /opt/tpv y /usr/local/ traducidas).
-# FAKE_CORRUPT=1: daña el archivo de imagen al enviarlo.
+# tailscale simulado (solo «status»): cada equipo es /tmp/eq/<host>.
+#   status                         → líneas de $FAKE_TS_STATUS («IP host usuario so estado»)
+#   status --self=true …           → el propio equipo ($TPV_SELF_HOST)
+#   status --json                  → equipos con la huella SSH que anuncia Tailscale
+#                                    (FAKE_TS_BADKEY=1: otra distinta)
 set -u
-case "$1" in
-    status) cat "${FAKE_TS_STATUS:?}"; exit 0 ;;
-    ssh)
-        shift; [ "${1:-}" = -t ] && shift
-        host="${1#*@}"; shift
-        cmd="$*"
-        eq="/tmp/eq/$host"
-        [ -d "$eq" ] || { echo "ssh: no route to host $host" >&2; exit 255; }
-        tr() { sed -e "s#/opt/tpv#$eq/opt/tpv#g" -e "s#/usr/local/#$eq/raiz/usr/local/#g"; }
-        cmd="$(printf '%s' "$cmd" | tr)"
-        export TPV_DIR="$eq/opt/tpv" FAKE="$eq/fake" ROOT_PREFIX="$eq/raiz" TPV_TEST=1
-        [ -f "$eq/env" ] && . "$eq/env"
-        if [ "$cmd" = "bash -s" ]; then
-            tr | bash -s
-        elif [ "${FAKE_CORRUPT:-}" = 1 ] && [[ "$cmd" == *"cat > "*".tar.zst" ]]; then
-            { cat; echo "basura"; } | bash -c "$cmd"
-        else
-            bash -c "$cmd"
-        fi
-        exit $? ;;
+[ "${1:-}" = status ] || exit 0
+case "${2:-}" in
+    --self=true) echo "100.64.0.1  ${TPV_SELF_HOST:-taller}  tagged-devices linux  -" ;;
+    --json)
+        printf '{"Peer":{'
+        sep=""
+        for d in /tmp/eq/*/; do
+            h="$(basename "$d")"; k="AAAAC3clave$h"; [ -n "${FAKE_TS_BADKEY:-}" ] && k="AAAAC3otra"
+            printf '%s"%s":{"HostName":"%s","DNSName":"%s.tail1.ts.net.","sshHostKeys":["ssh-ed25519 %s"]}' "$sep" "$h" "$h" "$h" "$k"
+            sep=","
+        done
+        printf '}}\n' ;;
+    *) cat "${FAKE_TS_STATUS:?}" ;;
 esac
-exit 0

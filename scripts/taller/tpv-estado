@@ -13,15 +13,14 @@
 # «Origen GHCR»: aún descarga con tu token personal; cuando no quede ninguno, se puede revocar.
 set -uo pipefail
 
-TALLER_DIR="${TALLER_DIR:-/srv/tpv}"
-EQUIPOS="${TPV_EQUIPOS:-$TALLER_DIR/equipos.txt}"
-TS="${TAILSCALE:-tailscale}"
+# Equipos, conexión (ssh con la huella fijada; el propio taller, en local) y «sin dar de alta».
+# shellcheck source=tpv-taller-comun.sh
+. "${TPV_TALLER_LIB:-/usr/local/lib/tpv-taller/comun.sh}"
 command -v jq >/dev/null || { echo "Falta jq (sudo apt install jq)." >&2; exit 1; }
 [ -f "$EQUIPOS" ] || { echo "Falta $EQUIPOS (nombre y host de Tailscale por línea)." >&2; exit 1; }
 
 RED=$'\033[31m'; GREEN=$'\033[32m'; DIM=$'\033[2m'; OFF=$'\033[0m'
 NOW="$(date +%s)"
-online() { "$TS" status 2>/dev/null | awk -v h="$1" '$2 == h && $0 !~ /offline/ { found = 1 } END { exit !found }'; }
 age_h() { local t; t="$(date -d "$1" +%s 2>/dev/null)" || { echo 999999; return; }; echo $(( (NOW - t) / 3600 )); }
 short() { date -d "$1" '+%d/%m %H:%M' 2>/dev/null || echo "—"; }
 
@@ -48,7 +47,10 @@ while IFS= read -r line; do
     if ! online "$host"; then
         rows+=("$name|${RED}sin conexión${OFF}|—|—|—|—|—|—|—|—"); problems=$((problems + 1)); unknown=$((unknown + 1)); continue
     fi
-    out="$("$TS" ssh "root@$host" "bash -s" <<<"$PROBE" 2>/dev/null)" || { rows+=("$name|${RED}sin acceso SSH${OFF}|—|—|—|—|—|—|—|—"); problems=$((problems + 1)); unknown=$((unknown + 1)); continue; }
+    if ! need_alta "$host"; then
+        rows+=("$name|${RED}sin dar de alta${OFF}|—|—|—|—|—|—|—|—"); notes+=("$name: $ALTA_MSG \"$name\" $host"); problems=$((problems + 1)); unknown=$((unknown + 1)); continue
+    fi
+    out="$(remote "$host" "bash -s" <<<"$PROBE" 2>/dev/null)" || { rows+=("$name|${RED}sin acceso SSH${OFF}|—|—|—|—|—|—|—|—"); problems=$((problems + 1)); unknown=$((unknown + 1)); continue; }
     get() { sed -n "s/^$1=//p" <<<"$out" | head -1; }
     version="$(get version)"; image="$(get imagen)"; st="$(get estado)"; pend="$(get pendiente)"; last="$(get ultima)"
 
@@ -67,7 +69,7 @@ while IFS= read -r line; do
             if [ "$pct" -lt 15 ]; then disk="${RED}${pct} %${OFF}"; problems=$((problems + 1)); else disk="${pct} %"; fi
         fi
         warn="$(jq -r '.aviso_copias // empty' <<<"$st")"
-        if [ -n "$warn" ]; then notes+=("$name: $warn"); problems=$((problems + 1)); fi
+        if [ -n "$warn" ]; then notes+=("Copias · $name: $warn"); problems=$((problems + 1)); fi
     else
         cash="${DIM}(versión antigua)${OFF}"
     fi
@@ -119,7 +121,7 @@ print_row() {
 print_row "$header"
 for r in "${rows[@]}"; do print_row "$r"; done
 echo
-for n in "${notes[@]+"${notes[@]}"}"; do echo "${RED}Copias · $n${OFF}"; done
+for n in "${notes[@]+"${notes[@]}"}"; do echo "${RED}$n${OFF}"; done
 [ "${#notes[@]}" -eq 0 ] || echo
 if [ "$ghcr" -gt 0 ]; then
     echo "${RED}Quedan $ghcr equipo(s) con origen GHCR: NO revoques todavía el token personal (pasan a imagen local en su próxima actualización).${OFF}"
