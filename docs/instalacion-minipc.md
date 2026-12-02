@@ -483,14 +483,25 @@ En la caja del propio equipo, **⚙ Ajustes → Apagar TPV** (o **Reiniciar TPV*
 Encargado o admin (un camarero, con el PIN del encargado). Si hay caja o pedidos abiertos lo
 avisa, pero deja apagar: no se pierde nada y siguen así al encender. Con una actualización en
 marcha no apaga.
-- El equipo espera a que terminen la cola y la impresión (como mucho 60 s), para los
-  contenedores y se apaga o reinicia (`tpv-energia`). Los móviles ven «La TPV se está
+- El equipo espera a que terminen la cola y la impresión (como mucho 60 s), cierra Chromium y
+  se apaga o reinicia (`tpv-energia`). Docker para los contenedores al apagarse y los arranca
+  al encender. Los móviles ven «La TPV se está
   apagando». Queda en la auditoría quién lo hizo.
 - Solo sale y solo funciona en el propio equipo (entrando por `http://localhost`); desde un
   móvil o por la red, no. Si en un equipo concreto dijera «Solo se puede apagar… desde la caja
   del propio equipo» estando en la caja, abre `http://localhost/api/equipo/energia` (con la
   sesión de la caja): `diagnostico` enseña la IP vista y la puerta de enlace; pon esa IP en
   `TPV_HOST_GATEWAY` en `/opt/tpv/.env` y reinicia la app.
+
+### Si al encender la TPV no arranca
+
+- Al encender, `tpv-arranque` comprueba que todos los servicios están en marcha y, si falta
+  alguno, hace `docker compose up -d` (a los 30 s y después cada minuto, hasta 15 minutos). Lo
+  que hace queda en `/opt/tpv/estado/actualizaciones.log` (líneas «Arranque: …»).
+- Mientras, la caja enseña «El TPV está arrancando». A los 5 minutos dice que se reinicie el
+  equipo y el teléfono de soporte (`TPV_SUPPORT_PHONE` en `/opt/tpv/.env`); sigue comprobando
+  y, si arranca, entra sola.
+- A mano: `cd /opt/tpv && sudo docker compose up -d`.
 
 ## 11. Comandos útiles
 

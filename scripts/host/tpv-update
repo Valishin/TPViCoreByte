@@ -250,8 +250,8 @@ abort_early() { # abort_early <resultado> <motivo>
 if [ "$MODE" = recuperar ]; then
     J="$STATE_DIR/en-curso.json"
     [ -f "$J" ] || exit 0
-    pid="$(json_get "$J" pid)"
-    if [ -n "$pid" ] && kill -0 "$pid" 2>/dev/null; then exit 0; fi      # sigue en marcha
+    # Si otra siguiera en marcha, tendría el bloqueo y no habríamos llegado aquí (no se mira el
+    # pid: tras reiniciar, ese número puede ser de otro proceso y no se recuperaría nunca).
     VERSION="$(json_get "$J" version)"; PREVIOUS="$(json_get "$J" anterior)"
     PREV_IMAGE="$(json_get "$J" imagen_anterior)"; PHASE="$(json_get "$J" fase)"; STARTED="$(json_get "$J" inicio)"
     log "Actualización a $VERSION interrumpida en «$PHASE» (corte de luz o reinicio): recuperando…"

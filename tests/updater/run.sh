@@ -354,16 +354,30 @@ check "cable desconectado un momento: se queda la última conocida" 'grep -q "\"
 
 echo "▸ tpv-energia: apagar o reiniciar desde la caja"
 ENERGIA="$SRC/scripts/host/tpv-energia"
-printf '#!/bin/sh\necho "$*" >> /tmp/systemctl-llamadas\n' > /fakebin/systemctl; chmod +x /fakebin/systemctl
+# systemctl, Chromium (pkill/pgrep) y curl simulados. poweroff/reboot: el equipo se apaga y Docker
+# para los contenedores SIN marcarlos como parados a mano (lo hace el demonio, no nosotros).
+cat > /fakebin/systemctl <<'SH'
+#!/bin/bash
+echo "$*" >> /tmp/systemctl-llamadas; echo "systemctl $*" >> "$FAKE/llamadas"
+[ -z "${FAKE_SYSTEMCTL_FAIL:-}" ] || exit 1
+case "$1" in poweroff|reboot) rm -f "$FAKE"/run/* ;; esac
+SH
+printf '#!/bin/sh\necho "pkill $*" >> "$FAKE/llamadas"; rm -f "$FAKE/chromium"\n' > /fakebin/pkill
+printf '#!/bin/sh\n[ -f "$FAKE/chromium" ]\n' > /fakebin/pgrep
+printf '#!/bin/sh\n[ -f "$FAKE/run/puerta" ] && [ -f "$FAKE/run/app" ] && [ -f "$FAKE/run/pgsql" ]\n' > /fakebin/curl
+chmod +x /fakebin/*
+export TPV_APAGANDO=/tmp/tpv-apagando
 energia() { # energia <json de la orden>
-    rm -f /tmp/systemctl-llamadas
+    rm -f /tmp/systemctl-llamadas "$TPV_APAGANDO"; touch "$FAKE/chromium"
     mkdir -p "$TPV_DIR/host/actualizacion"; [ -n "$1" ] && printf '%s' "$1" > "$TPV_DIR/host/actualizacion/energia.json"
     OUT="$(SYSTEMCTL=/fakebin/systemctl TPV_ENERGIA_POLL=1 TPV_ENERGIA_ESPERA="${ESPERA:-5}" bash "$ENERGIA" 2>&1)"; CODE=$?
 }
 setup; : > "$FAKE/llamadas"
 FAKE_COLA="2 1 0" energia '{"accion":"apagar","por":"Marta","at":"x"}'
-check "apagar: espera a la cola, para los contenedores y apaga" 'grep -qx poweroff /tmp/systemctl-llamadas && grep -q "compose stop" "$FAKE/llamadas" && [ "$(grep -c tpv:cola-pendiente "$FAKE/llamadas")" = 3 ]'
-check "…en orden: primero la cola, después parar, después apagar" 'awk "/cola-pendiente/{c=NR} /compose stop/{s=NR} END{exit !(c && s && c<s)}" "$FAKE/llamadas"'
+check "apagar: espera a la cola y apaga" 'grep -qx poweroff /tmp/systemctl-llamadas && [ "$(grep -c tpv:cola-pendiente "$FAKE/llamadas")" = 3 ]'
+check "NUNCA para los contenedores a mano (no volverían al encender)" '! grep -qE "compose (stop|down|kill)" "$FAKE/llamadas"'
+check "…en orden: la cola, cerrar Chromium (cierre limpio, TERM) y apagar" 'awk "/cola-pendiente/{c=NR} /pkill -TERM/{k=NR} /systemctl poweroff/{s=NR} END{exit !(c && k && s && c<k && k<s)}" "$FAKE/llamadas"'
+check "…y el kiosko no lo relanza mientras se apaga" '[ -e "$TPV_APAGANDO" ]'
 check "la orden se recoge (se borra) y se registra quién" '[ ! -e "$TPV_DIR/host/actualizacion/energia.json" ] && grep -q "apagar pedido por Marta" "$TPV_DIR/estado/actualizaciones.log"'
 setup; rm -f "$FAKE/cola-i"
 energia '{"accion":"reiniciar","por":"Marta"}'
@@ -378,12 +392,53 @@ setup; exec 8>"$TPV_DIR/estado/.lock"; flock 8
 energia '{"accion":"apagar","por":"Marta"}'
 check "…también si tpv-update tiene el bloqueo" '[ ! -e /tmp/systemctl-llamadas ]'
 exec 8>&-
+setup; rm -f "$FAKE/cola-i"
+FAKE_SYSTEMCTL_FAIL=1 energia '{"accion":"apagar","por":"Marta"}'
+check "si el equipo no puede apagarse: la TPV sigue en marcha y vuelve el kiosko" '[ "$CODE" = 1 ] && [ -f "$FAKE/run/app" ] && [ ! -e "$TPV_APAGANDO" ] && grep -q "ha fallado" "$TPV_DIR/estado/actualizaciones.log"'
 setup
 energia '{"accion":"formatear","por":"x"}'
 check "orden no válida: no hace nada" '[ ! -e /tmp/systemctl-llamadas ] && [ ! -e "$TPV_DIR/host/actualizacion/energia.json" ]'
 setup; mkdir -p "$TPV_DIR/host/actualizacion"; ln -sf /etc/shadow "$TPV_DIR/host/actualizacion/energia.json"
 energia ''
 check "un enlace en vez de la orden: no se lee ni se sigue" '[ ! -e /tmp/systemctl-llamadas ] && [ ! -L "$TPV_DIR/host/actualizacion/energia.json" ]'
+
+echo "▸ Apagar → encender: todos los servicios vuelven"
+ALL="app pgsql printing puerta queue reverb scheduler"
+up_now() { ls "$FAKE/run" | sort | tr '\n' ' ' | sed 's/ $//'; }
+equipo() { setup; cp "$SRC/docker-compose.prod.yml" "$TPV_DIR/compose.yaml"; for s in $ALL; do echo 1.2.0 > "$FAKE/run/$s"; done; }
+# Docker al encender, como el de verdad: «always» arranca siempre; «unless-stopped», salvo lo parado a mano.
+docker_al_encender() { rm -f "$TPV_APAGANDO"; for s in $ALL; do if [ "$s" = puerta ] || [ ! -e "$FAKE/parado/$s" ]; then echo 1.2.0 > "$FAKE/run/$s"; fi; done; }
+arranque() { OUT="$(SYSTEMCTL=/fakebin/systemctl TPV_ARRANQUE_MARGEN="${MARGEN:-1}" TPV_ARRANQUE_REINTENTO=1 TPV_ARRANQUE_POLL=1 TPV_ARRANQUE_MAX="${MAXIMO:-8}" bash "$SRC/scripts/host/tpv-arranque" 2>&1)"; CODE=$?; }
+for accion in apagar reiniciar; do
+    equipo; energia "{\"accion\":\"$accion\",\"por\":\"Marta\"}"
+    check "$accion: el equipo se apaga con todo parado" '[ -z "$(up_now)" ]'
+    docker_al_encender
+    check "$accion → encender: Docker arranca todos los servicios él solo" '[ "$(up_now)" = "$ALL" ]'
+    : > "$FAKE/llamadas"; arranque
+    check "…y la red de seguridad no tiene que hacer nada" '[ "$CODE" = 0 ] && ! grep -q "compose up" "$FAKE/llamadas" && ! grep -q "Arranque:" "$TPV_DIR/estado/actualizaciones.log"'
+done
+equipo; docker compose stop; docker_al_encender
+check "con «docker compose stop» antes de apagar (el fallo de la 1.1.3) solo volvería «puerta»" '[ "$(up_now)" = puerta ]'
+arranque
+check "…y la red de seguridad los arranca todos y lo registra" '[ "$CODE" = 0 ] && [ "$(up_now)" = "$ALL" ] && grep -q "Arranque: no están en marcha: .*app.* → docker compose up -d" "$TPV_DIR/estado/actualizaciones.log" && grep -q "recuperado" "$TPV_DIR/estado/actualizaciones.log"'
+equipo; docker compose stop; docker_al_encender; touch "$FAKE/up-falla"; arranque
+check "si el primer intento falla, lo registra y reintenta" '[ "$CODE" = 0 ] && [ "$(up_now)" = "$ALL" ] && grep -q "up -d ha fallado: dependency failed" "$TPV_DIR/estado/actualizaciones.log"'
+equipo; docker compose stop; docker_al_encender; echo '{"fase":"migraciones","pid":1}' > "$TPV_DIR/estado/en-curso.json"; arranque
+check "con una actualización a medias no toca nada (es cosa de tpv-recuperar)" '[ "$(up_now)" = puerta ]'
+equipo; docker compose stop; docker_al_encender; touch "$TPV_DIR/estado/restaurando"; arranque
+check "con una restauración a medias no arranca la TPV y lo dice" '[ "$(up_now)" = puerta ] && grep -q "restauración de copia a medias" "$TPV_DIR/estado/actualizaciones.log"'
+equipo; docker compose stop; docker_al_encender; rm -f "$FAKE"/img/*; MAXIMO=3 arranque
+check "si no hay manera: termina y deja dicho qué mirar" '[ "$CODE" = 1 ] && grep -q "sigue sin responder (parados: " "$TPV_DIR/estado/actualizaciones.log"'
+check "ningún script del equipo ni la guía del SAI apaga con «docker compose stop» delante" '! grep -qE "^[^#]*compose stop( |$)" "$SRC/scripts/host/tpv-energia" && ! grep -qE "^cd .*docker compose stop" "$SRC/docs/sai-nut.md"'
+check "tpv-arranque va después de tpv-recuperar, se activa al actualizar y al instalar" 'grep -q "^After=.*tpv-recuperar.service" "$SRC/scripts/install/systemd/tpv-arranque.service" && grep -qE "tpv-arranque.service +644 +activar" "$SRC/scripts/host/equipo.lista" && grep -q "enable tpv-recuperar.service tpv-arranque.service" "$SRC/scripts/install/install.sh"'
+
+echo "▸ Kiosko: sin llavero ni «Restore pages?»"
+export HOME=/tmp/kiosk-home; rm -rf "$HOME"; mkdir -p "$HOME/.config/chromium/Default"
+echo '{"profile":{"exit_type":"Crashed","exited_cleanly":false,"name":"x"}}' > "$HOME/.config/chromium/Default/Preferences"
+FLAGS="$(TPV_KIOSK_USER="$(id -un)" bash -c '. "$0" --funciones; prepare_keyring; mark_clean_exit; printf "%s\n" "${flags[@]}"' "$SRC/scripts/install/tpv-kiosk")"
+check "opciones de Chromium" 'grep -qx -- --password-store=basic <<<"$FLAGS" && grep -qx -- --disable-session-crashed-bubble <<<"$FLAGS" && grep -qx -- --hide-crash-restore-bubble <<<"$FLAGS"'
+check "salida marcada como limpia en el perfil" 'grep -q "\"exit_type\":\"Normal\",\"exited_cleanly\":true,\"name\":\"x\"" "$HOME/.config/chromium/Default/Preferences"'
+check "llavero predeterminado sin contraseña" '[ "$(cat "$HOME/.local/share/keyrings/default")" = tpv ] && grep -q "lock-on-idle=false" "$HOME/.local/share/keyrings/tpv.keyring"'
 
 echo "▸ tpv-restore: la clave y los archivos de la misma copia"
 R=/tmp/rest; rm -rf "$R"; mkdir -p "$R"

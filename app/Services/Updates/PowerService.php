@@ -14,8 +14,8 @@ use Illuminate\Support\Facades\File;
 /**
  * «Apagar TPV» / «Reiniciar TPV» desde la caja del propio equipo. La app deja la orden en
  * la carpeta de órdenes al equipo (la misma de la actualización) y el servicio del equipo
- * (tpv-energia, systemd) la recoge: espera a la cola y la impresión, para los contenedores
- * y apaga o reinicia. Nada se pierde: la caja y los pedidos abiertos siguen así al encender.
+ * (tpv-energia, systemd) la recoge: espera a la cola y la impresión y apaga o
+ * reinicia (los contenedores los para y los vuelve a arrancar Docker). Nada se pierde: la caja y los pedidos abiertos siguen así al encender.
  */
 class PowerService
 {

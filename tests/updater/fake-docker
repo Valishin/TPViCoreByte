@@ -18,16 +18,20 @@ if [ "$1" = compose ]; then
     sub="$1"; shift
     case "$sub" in
         config) services; exit 0 ;;
-        ps) [ "$1" = -q ] && shift; [ -f "$F/run/$1" ] && echo "id-$1"; exit 0 ;;
-        stop) for s in "$@"; do rm -f "$F/run/$s"; done; exit 0 ;;
+        ps) case "$*" in *--services*) ls "$F/run"; exit 0 ;; esac
+            [ "$1" = -q ] && shift; [ -f "$F/run/$1" ] && echo "id-$1"; exit 0 ;;
+        stop)   # parado a mano: Docker no lo arranca al encender (unless-stopped)
+            [ $# -gt 0 ] || set -- $(services)
+            mkdir -p "$F/parado"; for s in "$@"; do rm -f "$F/run/$s"; touch "$F/parado/$s"; done; exit 0 ;;
         up)
             list=(); orphans=0
+            [ ! -f "$F/up-falla" ] || { rm -f "$F/up-falla"; echo "dependency failed to start" >&2; exit 1; }
             for a in "$@"; do case "$a" in -d|--no-deps) ;; --remove-orphans) orphans=1 ;; *) list+=("$a") ;; esac; done
             [ "${#list[@]}" -gt 0 ] || mapfile -t list < <(services)
             img="$(envv TPV_IMAGE):$(envv TPV_VERSION)"
             for s in "${list[@]}"; do
                 if [ "$s" != pgsql ] && [ ! -f "$F/img/$(key "$img")" ]; then echo "no such image $img" >&2; exit 1; fi
-                echo "$(envv TPV_VERSION)" > "$F/run/$s"
+                echo "$(envv TPV_VERSION)" > "$F/run/$s"; rm -f "$F/parado/$s"
             done
             if [ "$orphans" = 1 ]; then
                 for r in "$F"/run/*; do [ -e "$r" ] || continue; services | grep -qx "$(basename "$r")" || rm -f "$r"; done

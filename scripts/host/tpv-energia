@@ -5,7 +5,11 @@
 #   1. Recoge la orden (como la carpeta es de la app: solo un fichero normal, máx. 4 KB) y la borra.
 #   2. Con una actualización en marcha, no hace nada (lo deja en estado/energia.json).
 #   3. Espera a que terminen la cola y la impresión (máx. TPV_ENERGIA_ESPERA s, 60 por defecto).
-#   4. docker compose stop (los workers terminan el trabajo en curso) y systemctl poweroff/reboot.
+#   4. Cierra Chromium (cierre limpio: sin «¿Restaurar páginas?» al encender).
+#   5. systemctl poweroff/reboot, SIN «docker compose stop»: al apagarse el equipo, Docker para
+#      los contenedores de forma ordenada (cada uno con su plazo) y los arranca al encender. Si
+#      los parásemos nosotros quedarían como «parados a mano» y Docker no los volvería a arrancar
+#      (restart: unless-stopped). Por si acaso, al encender lo comprueba tpv-arranque.
 # Funciona en cualquier PC con Debian 13 (TPV en /opt/tpv o TPV_DIR).
 set -uo pipefail
 
@@ -16,6 +20,9 @@ LOG="$TPV_DIR/estado/actualizaciones.log"
 WAIT="${TPV_ENERGIA_ESPERA:-60}"
 POLL="${TPV_ENERGIA_POLL:-3}"
 SYSTEMCTL="${SYSTEMCTL:-systemctl}"
+# Mientras exista, tpv-kiosk no relanza Chromium (/run se vacía al apagar).
+CLOSING="${TPV_APAGANDO:-/run/tpv-apagando}"
+KIOSK_BROWSER='^[^ ]*chromium[^ ]* .*--kiosk'      # el navegador, no «cage -s -- chromium…»
 
 log() { echo "[$(date '+%F %T')] $*" >> "$LOG"; }
 state() { # state <estado> <accion> <motivo>
@@ -54,11 +61,17 @@ while [ "$waited" -lt "$WAIT" ]; do
 done
 [ "$waited" -lt "$WAIT" ] || log "Energía: quedan trabajos en la cola tras ${WAIT} s; se guardan y siguen al encender."
 
-compose stop >/dev/null 2>&1 || log "Energía: docker compose stop ha fallado; se apaga igualmente."
-if [ "$action" = reiniciar ]; then
-    log "Energía: reiniciando."
-    "$SYSTEMCTL" reboot
-else
-    log "Energía: apagando."
-    "$SYSTEMCTL" poweroff
+touch "$CLOSING" 2>/dev/null
+pkill -TERM -f "$KIOSK_BROWSER" 2>/dev/null
+for _ in 1 2 3 4 5 6 7 8 9 10; do
+    pgrep -f "$KIOSK_BROWSER" >/dev/null 2>&1 || break
+    sleep 1
+done
+
+if [ "$action" = reiniciar ]; then order=reboot; log "Energía: reiniciando."; else order=poweroff; log "Energía: apagando."; fi
+if ! "$SYSTEMCTL" "$order"; then
+    rm -f "$CLOSING"        # vuelve el kiosko: los contenedores siguen en marcha
+    log "Energía: systemctl $order ha fallado; la TPV sigue en marcha."
+    state error "$action" "El equipo no ha podido apagarse."
+    exit 1
 fi

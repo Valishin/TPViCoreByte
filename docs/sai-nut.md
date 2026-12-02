@@ -53,12 +53,12 @@ SHUTDOWNCMD "/usr/local/sbin/tpv-apagar"
 FINALDELAY 5
 ```
 
-`/usr/local/sbin/tpv-apagar` (`sudo chmod 755`): para el TPV ordenadamente y
-apaga.
+`/usr/local/sbin/tpv-apagar` (`sudo chmod 755`): apaga el equipo. Docker para los
+contenedores ordenadamente al apagarse y los arranca al encender. **No pongas
+`docker compose stop`**: quedarían como parados a mano y Docker no los arrancaría.
 
 ```bash
 #!/bin/sh
-cd /opt/tpv && timeout 60 docker compose stop
 /sbin/shutdown -h now
 ```
 

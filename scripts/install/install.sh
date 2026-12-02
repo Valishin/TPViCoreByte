@@ -515,8 +515,11 @@ run install -d -m 700 -o "$APP_UID" -g "$APP_UID" "${ROOT}/opt/tpv/host/actualiz
 install_file "$REPO/scripts/host/tpv-vigilante" /usr/local/sbin/tpv-vigilante 755
 install_file "$HERE/systemd/tpv-vigilante.service" /etc/systemd/system/tpv-vigilante.service 644
 install_file "$HERE/systemd/tpv-vigilante.timer" /etc/systemd/system/tpv-vigilante.timer 644
+# Red de seguridad al encender: si algún servicio no ha arrancado solo, docker compose up -d.
+install_file "$REPO/scripts/host/tpv-arranque" /usr/local/sbin/tpv-arranque 755
+install_file "$HERE/systemd/tpv-arranque.service" /etc/systemd/system/tpv-arranque.service 644
 run systemctl daemon-reload
-run systemctl enable tpv-recuperar.service
+run systemctl enable tpv-recuperar.service tpv-arranque.service
 run systemctl enable --now tpv-vigilante.timer
 # IP local real (aviso «Móviles» y /admin): al arrancar y cada 2 minutos, sin reiniciar la app.
 install_file "$REPO/scripts/host/tpv-red" /usr/local/sbin/tpv-red 755
