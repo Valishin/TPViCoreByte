@@ -1,0 +1,110 @@
+#!/usr/bin/env bash
+# Credencial de solo lectura de GHCR (cuenta de máquina de icorebyte, token read:packages).
+#
+#   sudo tpv-ghcr-login                 pide el token (sin eco)
+#   … | sudo tpv-ghcr-login --stdin     token por la entrada estándar (lo usa scripts/flota/flota-token)
+#   sudo tpv-ghcr-login --estado        última comprobación
+#   … --imagen ghcr.io/icorebyte/tpv-hosteleria
+#                                       además, pasa el equipo a ese nombre de imagen (de un paquete
+#                                       personal a la organización): comprueba que la versión instalada
+#                                       existe allí, retiqueta la imagen local y cambia TPV_IMAGE
+#
+# Guarda el token con `docker login` (en /root/.docker/config.json) y COMPRUEBA que con
+# él se lee la imagen instalada. Si no la lee, deja la credencial anterior y falla:
+# nunca queda un equipo sin poder actualizarse por un token mal pegado.
+# El token nunca va en la línea de órdenes (se vería en `ps` y en el historial).
+# Funciona en cualquier PC con Debian 13 y el TPV en /opt/tpv (o TPV_DIR).
+set -euo pipefail
+
+TPV_DIR="${TPV_DIR:-/opt/tpv}"
+STATE_DIR="$TPV_DIR/estado"
+STATE="$STATE_DIR/ghcr.json"
+REGISTRY=ghcr.io
+DOCKER_CONFIG_FILE="${DOCKER_CONFIG:-/root/.docker}/config.json"
+
+MODE=prompt
+NEW_IMAGE=""
+while [ $# -gt 0 ]; do
+    case "$1" in
+        --stdin) MODE=stdin; shift ;;
+        --imagen) NEW_IMAGE="${2:-}"; shift 2 ;;
+        --estado) cat "$STATE" 2>/dev/null || echo '{"estado":"sin comprobar"}'; exit 0 ;;
+        -h|--help) sed -n '2,16p' "$0"; exit 0 ;;
+        *) echo "Opción desconocida: $1 (ver --help)" >&2; exit 2 ;;
+    esac
+done
+[ "$(id -u)" = 0 ] || { echo "Con sudo." >&2; exit 1; }
+[ -f "$TPV_DIR/.env" ] || { echo "No hay TPV instalado en $TPV_DIR." >&2; exit 1; }
+
+# Sin `|| true`, una variable que aún no está en .env (GHCR_USER) cortaría el script (pipefail).
+env_value() { { grep -E "^$1=" "$TPV_DIR/.env" || true; } | tail -1 | cut -d= -f2- | sed -E 's/^"(.*)"$/\1/'; }
+envset() { if grep -qE "^$1=" "$TPV_DIR/.env"; then sed -i -E "s|^$1=.*|$1=$2|" "$TPV_DIR/.env"; else echo "$1=$2" >> "$TPV_DIR/.env"; fi; }
+IMAGE="$(env_value TPV_IMAGE)"
+VERSION="$(env_value TPV_VERSION)"
+USER_NAME="${GHCR_USER:-$(env_value GHCR_USER)}"
+USER_NAME="${USER_NAME:-icorebyte-tpv}"
+OLD_IMAGE="$IMAGE"
+if [ -n "$NEW_IMAGE" ]; then
+    case "$NEW_IMAGE" in ghcr.io/*/*) ;; *) echo "--imagen debe ser ghcr.io/<organización>/<nombre>." >&2; exit 2 ;; esac
+    IMAGE="$NEW_IMAGE"
+fi
+case "$IMAGE" in ghcr.io/*) ;; *) echo "Este equipo no usa GHCR (TPV_IMAGE=$IMAGE): nada que hacer." >&2; exit 1 ;; esac
+
+if [ "$MODE" = stdin ]; then
+    IFS= read -r TOKEN || true
+else
+    read -r -s -p "Token de solo lectura de GHCR para $USER_NAME: " TOKEN; echo
+fi
+TOKEN="$(printf '%s' "${TOKEN:-}" | tr -d '[:space:]')"
+[ -n "$TOKEN" ] || { echo "Token vacío." >&2; exit 2; }
+
+write_state() { # write_state ok|error mensaje
+    install -d -m 755 "$STATE_DIR"
+    printf '{"estado":"%s","mensaje":"%s","usuario":"%s","imagen":"%s:%s","comprobado":"%s"}\n' \
+        "$1" "$2" "$USER_NAME" "$IMAGE" "$VERSION" "$(date -Iseconds)" > "$STATE.tmp"
+    mv "$STATE.tmp" "$STATE"
+}
+# ¿Se lee el manifiesto de la imagen instalada con la credencial guardada?
+can_read() {
+    docker manifest inspect "$IMAGE:$VERSION" >/dev/null 2>&1 \
+        || docker buildx imagetools inspect "$IMAGE:$VERSION" >/dev/null 2>&1
+}
+
+backup=""
+if [ -f "$DOCKER_CONFIG_FILE" ]; then
+    backup="$(mktemp)"; cp -p "$DOCKER_CONFIG_FILE" "$backup"
+fi
+restore() {
+    if [ -n "$backup" ]; then cp -p "$backup" "$DOCKER_CONFIG_FILE"; else docker logout "$REGISTRY" >/dev/null 2>&1 || true; fi
+}
+trap '[ -n "$backup" ] && rm -f "$backup"' EXIT
+
+if ! printf '%s' "$TOKEN" | docker login "$REGISTRY" -u "$USER_NAME" --password-stdin >/dev/null 2>&1; then
+    restore
+    write_state error "GHCR rechaza el token"
+    echo "✗ GHCR rechaza el token para $USER_NAME. Se mantiene la credencial anterior." >&2
+    exit 1
+fi
+if ! can_read; then
+    restore
+    write_state error "el token no puede leer $IMAGE:$VERSION"
+    echo "✗ Con ese token no se lee $IMAGE:$VERSION (¿falta read:packages o el acceso al paquete?). Se mantiene la credencial anterior." >&2
+    exit 1
+fi
+envset GHCR_USER "$USER_NAME"
+if [ "$IMAGE" != "$OLD_IMAGE" ]; then
+    # La misma versión con el nombre nuevo, sin descargarla otra vez si ya está la local
+    # (y sin perder la anterior para volver atrás sin internet).
+    if docker image inspect "$OLD_IMAGE:$VERSION" >/dev/null 2>&1; then
+        docker tag "$OLD_IMAGE:$VERSION" "$IMAGE:$VERSION"
+    else
+        docker pull -q "$IMAGE:$VERSION" >/dev/null
+    fi
+    for tag in $(docker images "$OLD_IMAGE" --format '{{.Tag}}' 2>/dev/null); do
+        [ "$tag" = "<none>" ] || docker tag "$OLD_IMAGE:$tag" "$IMAGE:$tag"
+    done
+    envset TPV_IMAGE "$IMAGE"
+    echo "→ Imagen: $OLD_IMAGE → $IMAGE (misma versión $VERSION; las anteriores, retiquetadas)."
+fi
+write_state ok "lee $IMAGE:$VERSION"
+echo "✓ Credencial de GHCR actualizada ($USER_NAME) y comprobada: lee $IMAGE:$VERSION."

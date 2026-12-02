@@ -15,9 +15,11 @@ LOCAL_NAME="Mi local"
 LAN_IP=""
 
 # Imagen: vacío = construirla aquí con el código copiado. Con token, se descarga de GHCR.
+# Token de SOLO LECTURA (read:packages) de la cuenta de máquina de icorebyte, nunca uno
+# personal. Mejor no dejarlo aquí: sudo bash install.sh --ghcr (lo pide) o --ghcr-token-file.
 GHCR_TOKEN=""
-GHCR_USER=""
-TPV_IMAGE="ghcr.io/CAMBIAR/tpv-hosteleria"
+GHCR_USER="icorebyte-tpv"
+TPV_IMAGE="ghcr.io/icorebyte/tpv-hosteleria"
 TPV_VERSION=""
 
 # Kiosko: auto (detecta el escritorio), si (forzar modo escritorio) o no (cage en tty1)

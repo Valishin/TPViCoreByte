@@ -1,0 +1,96 @@
+#!/usr/bin/env bash
+# Rota el token de solo lectura de GHCR en todos los TPV (o en los indicados), desde tu Mac,
+# por Tailscale SSH. Se integrará en `flota token` (F4).
+#
+#   scripts/flota/flota-token                  pide el token nuevo y lo pone en todos los TPV en línea
+#   scripts/flota/flota-token --pendientes     solo los que quedaron pendientes (sin conexión, sin SSH…)
+#   scripts/flota/flota-token tpv-bar-x …      solo esos equipos (nombre de Tailscale)
+#   scripts/flota/flota-token --lista          qué equipos ve (etiqueta tag:tpv) y si están en línea
+#   scripts/flota/flota-token --imagen ghcr.io/icorebyte/tpv-hosteleria [equipos…]
+#                                              además, pasa los equipos a ese nombre de imagen (del
+#                                              paquete personal a la organización; una sola vez, en F0)
+#
+# Cómo funciona en cada equipo: instala/actualiza /usr/local/sbin/tpv-ghcr-login (va en
+# el propio envío: no hace falta reinstalar nada) y le pasa el token por la entrada
+# estándar. El equipo hace `docker login` y comprueba que lee su imagen; si no, se queda
+# con la credencial anterior. El token no aparece en ninguna línea de órdenes.
+#
+# Requisitos: Tailscale en este Mac; los TPV con la etiqueta tag:tpv y el SSH de
+# Tailscale permitido (en /admin del TPV, o la ACL de la flota). Ver docs/github-y-credenciales.md.
+# Los que no se pueden hacer quedan en ~/.config/icorebyte/flota/token-pendientes.
+# Compatible con el bash 3.2 de macOS (sin mapfile).
+set -euo pipefail
+
+HERE="$(cd "$(dirname "$0")" && pwd)"
+LOGIN_SCRIPT="$HERE/../host/tpv-ghcr-login"
+TAG="${FLOTA_TAG:-tag:tpv}"
+SSH_USER="${FLOTA_SSH_USER:-root}"
+STATE_DIR="${XDG_CONFIG_HOME:-$HOME/.config}/icorebyte/flota"
+PENDING="$STATE_DIR/token-pendientes"
+TS="$(command -v tailscale || echo /Applications/Tailscale.app/Contents/MacOS/Tailscale)"
+
+[ -x "$TS" ] || { echo "No encuentro el cliente de Tailscale." >&2; exit 1; }
+[ -f "$LOGIN_SCRIPT" ] || { echo "No encuentro $LOGIN_SCRIPT." >&2; exit 1; }
+mkdir -p "$STATE_DIR"
+
+# Equipos de la flota: nombre<TAB>en línea (true/false), según `tailscale status --json`.
+devices() {
+    "$TS" status --json | python3 -c '
+import json, sys
+tag = sys.argv[1]
+peers = (json.load(sys.stdin).get("Peer") or {}).values()
+for p in sorted(peers, key=lambda p: p.get("HostName", "")):
+    if tag in (p.get("Tags") or []):
+        name = (p.get("DNSName") or p.get("HostName", "")).split(".")[0]
+        online = "true" if p.get("Online") else "false"
+        print(name + "\t" + online)
+' "$TAG"
+}
+
+TARGETS=()
+EXTRA=""
+if [ "${1:-}" = --imagen ]; then
+    [ -n "${2:-}" ] || { echo "Falta el nombre de la imagen." >&2; exit 2; }
+    EXTRA=" --imagen $(printf '%q' "$2")"; shift 2
+fi
+case "${1:-}" in
+    --lista) devices | awk -F'\t' '{ printf "%-30s %s\n", $1, ($2 == "true" ? "en línea" : "sin conexión") }'; exit 0 ;;
+    --pendientes) [ -s "$PENDING" ] || { echo "No hay equipos pendientes."; exit 0; }
+        while IFS= read -r h; do TARGETS+=("$h"); done < "$PENDING" ;;
+    -h|--help) sed -n '2,22p' "$0"; exit 0 ;;
+    "") while IFS= read -r h; do TARGETS+=("$h"); done < <(devices | cut -f1) ;;
+    *) TARGETS=("$@") ;;
+esac
+[ "${#TARGETS[@]}" -gt 0 ] 2>/dev/null || { echo "No hay equipos con la etiqueta $TAG en tu tailnet." >&2; exit 1; }
+
+read -r -s -p "Token NUEVO de solo lectura (read:packages) de la cuenta de máquina: " TOKEN; echo
+TOKEN="$(printf '%s' "$TOKEN" | tr -d '[:space:]')"
+[ -n "$TOKEN" ] || { echo "Token vacío." >&2; exit 2; }
+
+ONLINE="$(devices)"
+SCRIPT_B64="$(base64 < "$LOGIN_SCRIPT" | tr -d '\n')"
+# En el equipo: instala el script (no es secreto) y lo ejecuta con el token por stdin.
+REMOTE="set -e; install -d /usr/local/sbin; echo '$SCRIPT_B64' | base64 -d > /usr/local/sbin/tpv-ghcr-login.new; chmod 755 /usr/local/sbin/tpv-ghcr-login.new; mv /usr/local/sbin/tpv-ghcr-login.new /usr/local/sbin/tpv-ghcr-login; /usr/local/sbin/tpv-ghcr-login --stdin$EXTRA"
+
+ok=(); pending=()
+for host in "${TARGETS[@]}"; do
+    [ -n "$host" ] || continue
+    if ! grep -qE "^${host}	true$" <<<"$ONLINE"; then
+        echo "… $host: sin conexión → pendiente"; pending+=("$host"); continue
+    fi
+    if out="$(printf '%s\n' "$TOKEN" | "$TS" ssh "${SSH_USER}@${host}" "$REMOTE" 2>&1)"; then
+        echo "✓ $host: ${out##*$'\n'}"; ok+=("$host")
+    else
+        echo "✗ $host: ${out##*$'\n'} → pendiente"; pending+=("$host")
+    fi
+done
+
+printf '%s\n' "${pending[@]+"${pending[@]}"}" | sed '/^$/d' > "$PENDING"
+echo
+echo "Actualizados: ${#ok[@]} · pendientes: ${#pending[@]}"
+if [ "${#pending[@]}" -gt 0 ]; then
+    echo "Pendientes guardados en $PENDING: repite con --pendientes cuando estén en línea."
+    echo "NO revoques el token anterior hasta que no quede ninguno."
+else
+    echo "Todos al día: ya puedes revocar el token anterior en GitHub (cuenta de máquina → Settings → Developer settings → Tokens)."
+fi

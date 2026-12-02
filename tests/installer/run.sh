@@ -115,6 +115,14 @@ install "$R" --demo
 check "cliente → demo no se permite" '[ "$CODE" != 0 ] && grep -q "no se convierte en demo" <<<"$OUT"'
 install /tmp/r-ghcr --ghcr ghp_prueba
 check "--ghcr descarga la imagen" 'grep -q "de GHCR" <<<"$OUT"'
+check "…de la organización icorebyte con la cuenta de máquina" 'grep -q "ghcr.io/icorebyte/tpv-hosteleria" <<<"$OUT" && grep -q "^GHCR_USER=icorebyte-tpv" /tmp/r-ghcr/opt/tpv/.env'
+check "…y avisa de que el token quedó en el historial" 'grep -q "queda en el historial" <<<"$OUT"'
+check "tpv-ghcr-login instalado (rotar el token sin reinstalar)" '[ -x /tmp/r-ghcr/usr/local/sbin/tpv-ghcr-login ]'
+printf 'ghp_desde_fichero\n' > /tmp/token.txt
+install /tmp/r-ghcr2 --ghcr-token-file /tmp/token.txt
+check "--ghcr-token-file: GHCR sin token en la orden ni aviso" 'grep -q "de GHCR" <<<"$OUT" && ! grep -q "queda en el historial" <<<"$OUT"'
+install /tmp/r-ghcr3 --ghcr
+check "--ghcr sin token y sin terminal: lo explica y no sigue" '[ "$CODE" != 0 ] && grep -q "ghcr-token-file" <<<"$OUT"'
 
 echo "▸ Puerto 80 ocupado (antes fallaba al final: «address already in use»)"
 F=/tmp/fake80; rm -rf "$F"; mkdir -p "$F"

@@ -29,9 +29,10 @@ automático) · Tailscale (se une desde /admin) · copias de seguridad cifradas.
 1. **Carpeta del proyecto** en un pendrive: `scripts/make-install-bundle.sh` →
    `dist/tpv-<versión>.tar.gz` (el código tal cual está en git; la imagen se
    construye en el mini PC). También vale copiar la carpeta del repositorio.
-2. (Opcional) **Imagen en GHCR** si prefieres descargarla en vez de construirla:
-   `TPV_IMAGE=ghcr.io/<usuario>/tpv-hosteleria scripts/build-image.sh --push` y un
-   **token de solo lectura** para el mini PC (ver [Tokens de GitHub](#tokens-de-github-y-ghcr)).
+2. **Imagen en GHCR** (`ghcr.io/icorebyte/tpv-hosteleria`) y el **token de solo
+   lectura de la cuenta de máquina** `icorebyte-tpv` (ver
+   [GitHub y credenciales](github-y-credenciales.md)). Construir la imagen en el equipo
+   queda solo para instalar sin internet.
 3. **Claves de las copias (age)** — una vez, en tu Mac (ver [§9](#9-copias-de-seguridad)).
 4. (Opcional) **Clave de Tailscale** de un solo uso: admin.tailscale.com → Settings → Keys
    → *Generate auth key* (reusable: no; ephemeral: no; con *tag* `tag:tpv`).
@@ -42,31 +43,14 @@ automático) · Tailscale (se une desde /admin) · copias de seguridad cifradas.
 
 ### Tokens de GitHub y GHCR
 
-GHCR (el registro de imágenes de GitHub) solo acepta **tokens clásicos**
-(*Personal access tokens (classic)*); los *fine-grained* no sirven para
-paquetes. Se crean en GitHub → Settings → Developer settings → Personal
-access tokens → **Tokens (classic)** → *Generate new token (classic)*.
+Todo está en [github-y-credenciales.md](github-y-credenciales.md):
+- la organización `icorebyte`;
+- la cuenta de máquina `icorebyte-tpv` con un token **clásico** que **solo** tiene
+  `read:packages` y caduca a los 90 días (el mismo en todos los equipos; se rota con
+  `scripts/flota/flota-token`);
+- y tu token `write:packages` para publicar desde el Mac hasta que lo haga la CI.
 
-| Para qué | Dónde | Permisos (scopes) | Caducidad |
-|---|---|---|---|
-| **Subir la imagen** desde el Mac | tu Mac (`docker login`) | `write:packages` (incluye `read:packages`) | 90 días, y renovar |
-| **Descargar la imagen** en el mini PC | `sudo bash install.sh --ghcr TOKEN` | **solo `read:packages`** | sin caducidad o 1 año; **uno por cliente** |
-
-```bash
-# En el Mac, una vez (y al renovar el token):
-echo 'ghp_…write…' | docker login ghcr.io -u <usuario> --password-stdin
-scripts/build-image.sh --push
-```
-
-- El token del mini PC queda en `/root/.docker/config.json` (solo root). Con uno
-  por cliente, si un equipo se pierde o se roba revocas solo ese.
-- Un token clásico da acceso de lectura a **todos** tus paquetes. Si quieres
-  aislarlo del todo: crea una cuenta de GitHub aparte («tpv-descargas»), dale
-  acceso de lectura solo al paquete `tpv-hosteleria` (Package settings →
-  Manage access) y crea el token `read:packages` en esa cuenta.
-- La imagen va etiquetada con la URL del repositorio
-  (`org.opencontainers.image.source`): GHCR la enlaza al repositorio privado y
-  hereda su visibilidad (privada).
+**Nunca** pongas un token personal en un equipo.
 
 ## 1. BIOS / UEFI del mini PC
 
@@ -130,7 +114,8 @@ copiado, IP detectada y kiosko detectado. Opciones:
 | Opción | Para qué |
 |---|---|
 | `--demo[=bar\|pizzeria\|pizzeria_mixta]` | demo con datos de ejemplo (por defecto `pizzeria_mixta`); VERI\*FACTU apagado |
-| `--ghcr TOKEN` | descargar la imagen de GHCR en vez de construirla |
+| `--ghcr` | descargar la imagen de GHCR en vez de construirla (pide el token de solo lectura, sin eco) |
+| `--ghcr-token-file FICHERO` | lo mismo con el token en un fichero (`-` = entrada estándar) |
 | `--config FICHERO` | valores de un fichero (instalaciones automáticas; ver `scripts/install/tpv-install.conf.example`: IP, nombre provisional, horario de pantalla, actualización automática…) |
 | `--dry-run` | solo enseña lo que haría |
 

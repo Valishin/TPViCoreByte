@@ -3,7 +3,8 @@
 #
 #   sudo bash install.sh                      cliente real, imagen construida con este código
 #   sudo bash install.sh --demo[=DATOS]       demo con datos de ejemplo (bar | pizzeria | pizzeria_mixta)
-#   sudo bash install.sh --ghcr TOKEN         descarga la imagen de GHCR en vez de construirla
+#   sudo bash install.sh --ghcr               descarga la imagen de GHCR (pide el token de solo lectura)
+#   sudo bash install.sh --ghcr-token-file F  …con el token en un fichero (o «-» = entrada estándar)
 #   sudo bash install.sh --config FICHERO     valores desde un fichero (instalaciones automáticas)
 #   sudo bash install.sh --dry-run            solo muestra lo que haría
 #
@@ -21,6 +22,8 @@ DRY_RUN=0
 MODE=""
 DEMO_DATASET_ARG=""
 GHCR_TOKEN_ARG=""
+GHCR_TOKEN_IN_ARGS=0
+GHCR_TOKEN_FILE=""
 ROOT="${ROOT_PREFIX:-}"                     # pruebas: escribir los ficheros bajo otra raíz
 TPV_DIR="${ROOT}/opt/tpv"
 KIOSK_USER=kiosk
@@ -31,8 +34,13 @@ while [ $# -gt 0 ]; do
     case "$1" in
         --demo) MODE=demo; shift ;;
         --demo=*) MODE=demo; DEMO_DATASET_ARG="${1#*=}"; shift ;;
-        --ghcr) GHCR_TOKEN_ARG="${2:-}"; shift 2 ;;
-        --ghcr=*) GHCR_TOKEN_ARG="${1#*=}"; shift ;;
+        # Token de solo lectura de la cuenta de máquina. Mejor sin escribirlo en la orden
+        # (se vería en el historial y en ps): se pide, o se lee de un fichero o de stdin.
+        --ghcr)
+            if [ -n "${2:-}" ] && [ "${2#-}" = "$2" ]; then GHCR_TOKEN_ARG="$2"; GHCR_TOKEN_IN_ARGS=1; shift 2
+            else GHCR_TOKEN_ARG="__pedir__"; shift; fi ;;
+        --ghcr=*) GHCR_TOKEN_ARG="${1#*=}"; GHCR_TOKEN_IN_ARGS=1; shift ;;
+        --ghcr-token-file) GHCR_TOKEN_FILE="${2:-}"; shift 2 ;;
         --config) CONFIG="${2:-}"; shift 2 ;;
         --dry-run) DRY_RUN=1; shift ;;
         -h|--help) usage; exit 0 ;;
@@ -119,7 +127,16 @@ MODE="${MODE:-${TPV_MODE:-cliente}}"
 case "$MODE" in cliente|demo) ;; *) die "TPV_MODE debe ser cliente o demo." ;; esac
 DEMO_DATASET="${DEMO_DATASET_ARG:-${DEMO_DATASET:-pizzeria_mixta}}"
 case "$DEMO_DATASET" in bar|pizzeria|pizzeria_mixta) ;; *) die "Datos de demo: bar, pizzeria o pizzeria_mixta." ;; esac
-GHCR_TOKEN="${GHCR_TOKEN_ARG:-${GHCR_TOKEN:-}}"
+if [ -n "$GHCR_TOKEN_FILE" ]; then
+    if [ "$GHCR_TOKEN_FILE" = - ]; then IFS= read -r GHCR_TOKEN_ARG || true
+    else [ -r "$GHCR_TOKEN_FILE" ] || die "No se puede leer $GHCR_TOKEN_FILE."; GHCR_TOKEN_ARG="$(head -1 "$GHCR_TOKEN_FILE")"; fi
+elif [ "$GHCR_TOKEN_ARG" = __pedir__ ]; then
+    if [ -t 0 ]; then read -r -s -p "Token de solo lectura de GHCR (cuenta de máquina): " GHCR_TOKEN_ARG; echo
+    else die "--ghcr sin token y sin terminal: usa --ghcr-token-file FICHERO (o - para la entrada estándar)."; fi
+fi
+GHCR_TOKEN="$(printf '%s' "${GHCR_TOKEN_ARG:-${GHCR_TOKEN:-}}" | tr -d '[:space:]')"
+# Cuenta de máquina de la organización icorebyte (solo read:packages). Ver docs/github-y-credenciales.md.
+GHCR_USER="${GHCR_USER:-icorebyte-tpv}"
 SOURCE=build
 [ -n "$GHCR_TOKEN" ] && SOURCE=ghcr
 TPV_VERSION="${TPV_VERSION:-$(tr -d '[:space:]' < "$REPO/VERSION" 2>/dev/null || echo latest)}"
@@ -127,8 +144,9 @@ if [ "$SOURCE" = build ]; then
     TPV_IMAGE="${TPV_IMAGE_LOCAL:-tpv-hosteleria}"
     [ -f "$REPO/docker/production/Dockerfile" ] || die "No está el código del proyecto junto al instalador ($REPO). Copia la carpeta entera o usa --ghcr TOKEN."
 else
-    TPV_IMAGE="${TPV_IMAGE:-ghcr.io/CAMBIAR/tpv-hosteleria}"
+    TPV_IMAGE="${TPV_IMAGE:-ghcr.io/icorebyte/tpv-hosteleria}"
 fi
+[ "$GHCR_TOKEN_IN_ARGS" = 0 ] || warn "El token de GHCR se ha escrito en la orden: queda en el historial de la shell. La próxima vez, --ghcr (lo pide) o --ghcr-token-file."
 # IP de la red local: la de la ruta por defecto (o la primera privada).
 detect_ip() {
     local ip
@@ -464,6 +482,7 @@ run mkdir -p "$TPV_DIR"
 install_file "$REPO/docker-compose.prod.yml" /opt/tpv/compose.yaml 644
 install_file "$REPO/scripts/host/tpv-update" /usr/local/bin/tpv-update 755
 install_file "$REPO/scripts/host/tpv-restore" /usr/local/bin/tpv-restore 755
+install_file "$REPO/scripts/host/tpv-ghcr-login" /usr/local/sbin/tpv-ghcr-login 755
 # Impresoras USB para el worker de impresión (solo usblp, major 180; en caliente).
 put /opt/tpv/compose.override.yaml 644 <<CONF
 # Generado por install.sh: impresoras USB para el worker de impresión.
@@ -502,6 +521,7 @@ if [ -f "$ENV" ]; then
     envforce "$ENV" APP_URL "http://${LAN_IP}"
     envforce "$ENV" APP_LAN_IP "$LAN_IP"
     envforce "$ENV" TPV_IMAGE "$TPV_IMAGE"
+    [ "$SOURCE" != ghcr ] || envforce "$ENV" GHCR_USER "$GHCR_USER"
     [ "$UPGRADE" = 1 ] || envforce "$ENV" TPV_VERSION "$TPV_VERSION"   # al actualizar la cambia tpv-update
     chmod 600 "$ENV"
     ok ".env con claves propias (600), modo $MODE"
@@ -522,7 +542,8 @@ else
             -t "$TPV_IMAGE:$TPV_VERSION" "$REPO" >/dev/null
         ok "Imagen construida: $TPV_IMAGE:$TPV_VERSION"
     else
-        printf '%s' "$GHCR_TOKEN" | docker login ghcr.io -u "${GHCR_USER:-tpv}" --password-stdin >/dev/null
+        printf '%s' "$GHCR_TOKEN" | docker login ghcr.io -u "$GHCR_USER" --password-stdin >/dev/null \
+            || die "GHCR rechaza el token para $GHCR_USER (¿token de la cuenta de máquina con read:packages?)."
         compose pull -q
         ok "Imagen descargada: $TPV_IMAGE:$TPV_VERSION"
     fi
