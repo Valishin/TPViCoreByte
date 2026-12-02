@@ -294,6 +294,23 @@ check "si las pruebas fallan, no publica" '[ "$CODE" != 0 ] && grep -q "Las prue
 publicar v1.2.0
 check "etiqueta que no existe: para y dice cómo crearla" '[ "$CODE" != 0 ] && grep -q "La etiqueta v1.2.0 no existe" <<<"$OUT"'
 
+echo "▸ tpv-restore: la clave y los archivos de la misma copia"
+R=/tmp/rest; rm -rf "$R"; mkdir -p "$R"
+for f in tpv-20261202-162300-actualizacion tpv-20261202-163601-cierre_z; do
+    for p in dump.age claves.env.age archivos.tar.age; do echo x > "$R/$f.$p"; done
+done
+echo x > "$R/tpv-archivos.tar.age"; echo clave > "$R/clave.txt"
+restore() { OUT="$(TPV_RESTORE_CHECK_ONLY=1 bash "$SRC/scripts/host/tpv-restore" "$@" 2>&1)"; CODE=$?; }
+restore "$R/tpv-20261202-162300-actualizacion.dump.age" --identity /no/existe/clave.txt
+check "clave que no existe: «No encuentro el archivo de clave <ruta>»" '[ "$CODE" = 2 ] && grep -q "No encuentro el archivo de clave /no/existe/clave.txt" <<<"$OUT"'
+restore "$R/tpv-20261202-162300-actualizacion.dump.age"
+check "sin --identity: lo pide" '[ "$CODE" = 2 ] && grep -q "indica la clave privada con --identity" <<<"$OUT"'
+restore "$R/tpv-20261202-162300-actualizacion.dump.age" --identity "$R/clave.txt"
+check "usa los archivos de ESA copia (no los de otra ni los antiguos)" '[ "$CODE" = 0 ] && grep -q "archivos=$R/tpv-20261202-162300-actualizacion.archivos.tar.age" <<<"$OUT" && grep -q "Claves de esta copia: $R/tpv-20261202-162300-actualizacion.claves.env.age" <<<"$OUT"'
+rm "$R/tpv-20261202-163601-cierre_z.archivos.tar.age"
+restore "$R/tpv-20261202-163601-cierre_z.dump.age" --identity "$R/clave.txt"
+check "copia antigua sin sus archivos: los antiguos tpv-archivos.tar.age" 'grep -q "archivos=$R/tpv-archivos.tar.age" <<<"$OUT"'
+
 echo
 echo "Resultado: $PASS correctas, $FAIL fallidas"
 [ "$FAIL" = 0 ]

@@ -461,7 +461,9 @@ para cada cliente. SAI: [docs/sai-nut.md](docs/sai-nut.md).
 - **En el mini PC**: `install.sh` (solo instala), `tpv-update`, `tpv-restore <copia>`,
   `tpv-mantenimiento on|off` (salir del kiosko).
 - **Copias**: `tpv:backup` cifrado con age, tras cada Z, al arrancar si hace
-  más de 24 h de la última y a las 05:00; rotación 7/4/6 y subida con rclone.
+  más de 24 h de la última y a las 05:00; cada copia con sus claves y archivos;
+  retención 48 h + 7/4/12 (configurable) en el equipo, el disco y el remoto (cada uno la
+  suya; nunca espejos); una carpeta por equipo (equipo.json).
 
 Probar la producción en el Mac: `scripts/build-image.sh` y levantar
 `docker-compose.prod.yml` con un `.env` sacado de `docker/production/env.example`

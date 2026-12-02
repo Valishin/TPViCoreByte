@@ -248,12 +248,36 @@ Sin abrir puertos en el router del cliente.
 
 ## 9. Copias de seguridad
 
-**Qué se copia:** la base de datos completa (ventas, tickets, clientes…), con
-`pg_dump`, cifrada con **age**, con rotación **7 diarias, 4 semanales y 6
-mensuales** en el propio equipo y, si hay destino, subida con rclone. Con cada
-copia van también, cifrados y con la última versión, `tpv-claves.env.age` (la
-APP_KEY y demás claves de la instalación: sin ellas no se leen los datos
-cifrados) y `tpv-archivos.tar.age` (logo y demás archivos de la app).
+**Qué se copia:** cada copia son **tres ficheros cifrados con age** con la misma
+fecha, hora y motivo, y se conservan o se borran juntos:
+
+| Fichero | Qué es |
+|---|---|
+| `tpv-20261202-163601-cierre_z.dump.age` | La base de datos completa (ventas, tickets, clientes…), con `pg_dump` |
+| `tpv-20261202-163601-cierre_z.claves.env.age` | La APP_KEY y demás claves de **ese momento**: sin ellas no se leen los datos cifrados |
+| `tpv-20261202-163601-cierre_z.archivos.tar.age` | El logo, los fondos de las salas y demás archivos de **ese momento** |
+
+**Cuántas se guardan** (/admin → Copias de seguridad → «Cuántas copias se guardan»):
+- **todas** las de las últimas **48 h**;
+- la última de cada uno de los últimos **7 días**, **4 semanas** y **12 meses**
+  (configurable);
+- la **previa a cada actualización**, hasta la siguiente actualización correcta, aunque
+  haya cierres Z entremedio.
+
+Se aplica igual **en el equipo, en el disco aparte y en el destino remoto**, pero cada uno
+sobre lo que **tiene**: no son espejos. Un equipo reinstalado, o con `/backups` vacío, no
+borra el historial del disco ni del remoto. En el remoto se sube con `rclone copy` (nunca
+`sync`) y la limpieza borra uno a uno solo ficheros `tpv-*.age` de su carpeta.
+
+**Una carpeta por equipo:** el disco y el remoto llevan un `equipo.json` con el ID del
+equipo (el de `storage/app/private/equipo.id`, que viaja en los archivos de la copia). Si
+la carpeta tiene el de **otro** equipo, no se sube ni se borra nada y lo avisan /admin y
+`tpv-estado`. Revisa entonces la carpeta del destino (/admin) o el disco elegido.
+
+**Ver las copias:** /admin → Copias de seguridad → **Copias disponibles** (equipo, disco y
+remoto con «Ver copias del destino remoto»): fecha, motivo, tamaño, si está completa y si se
+conserva por ser la previa a una actualización. /admin y `tpv-estado` avisan también si el
+disco del equipo baja del **15 % libre**.
 
 **Cuándo:** justo después de **cada cierre Z**, **al arrancar** el equipo si la
 última copia correcta tiene más de 24 h (para los locales que lo apagan por la
@@ -271,9 +295,10 @@ conectado siempre al mini PC (ext4, exFAT, NTFS o FAT32; mejor uno dedicado).
 2. /admin → **Copias de seguridad** (o el paso 5 de la Puesta en marcha) →
    **Copia en un disco aparte** → elígelo («Buscar discos» si aún no sale) →
    Guardar → **Copiar ahora al disco**.
-3. Desde entonces, en cada cierre Z (y en cada copia) el disco recibe un espejo
-   de las copias: base de datos, claves y archivos, todo cifrado, en
-   `tpv-copias/<local>-<instalación>/` con un `LEEME.txt`.
+3. Desde entonces, en cada cierre Z (y en cada copia) el disco recibe las copias que le
+   falten (base de datos, claves y archivos de cada una, todo cifrado) en
+   `tpv-copias/<local>-<instalación>/`, con su `equipo.json` y un `LEEME.txt`, y aplica
+   la misma retención a lo que tiene.
 
 Si un día no está conectado, las copias quedan pendientes, **/admin avisa** y se
 copian solas en cuanto se vuelve a conectar (cada 15 min). Basta el disco aparte
@@ -281,11 +306,12 @@ para completar el paso de copias; lo ideal es disco aparte **y** destino remoto.
 
 **Restaurar desde el disco en un equipo nuevo:** instala el TPV, conecta el
 disco y, con la clave privada age en un USB:
-`age -d -i clave.txt tpv-claves.env.age` → copia esas claves en `/opt/tpv/.env`
-(sustituyendo las nuevas) y `sudo docker compose -f /opt/tpv/compose.yaml up -d`;
-después `sudo tpv-restore <copia>.dump.age --identity clave.txt`. Si
-`tpv-archivos.tar.age` está en la misma carpeta (o con `--files ruta`), restaura
-también los archivos: logo e imágenes de fondo de las salas. (age: `sudo apt install age`, o en el Mac con Homebrew.)
+`age -d -i clave.txt tpv-…-cierre_z.claves.env.age` (las de la copia que vas a restaurar)
+→ copia esas claves en `/opt/tpv/.env` (sustituyendo las nuevas) y
+`sudo docker compose -f /opt/tpv/compose.yaml up -d`; después
+`sudo tpv-restore <copia>.dump.age --identity clave.txt`. Restaura también los
+**archivos de esa misma copia** (`…archivos.tar.age` al lado; o `--files ruta`). (age:
+`sudo apt install age`, o en el Mac con Homebrew.)
 
 ### Generar las claves (una vez, en tu Mac)
 
@@ -354,10 +380,65 @@ VERI\*FACTU. Después: `docker compose exec app php artisan tpv:verifactu:verify
 los registros posteriores a la copia ya estarían en la AEAT y la cadena local
 quedaría por detrás (avisa al soporte).
 
+### Prueba de restauración (cada 3 meses)
+
+Una copia que nunca se ha restaurado no está probada. **Cada 3 meses**, y siempre que
+cambies algo de las copias, restaura una copia real en el **taller** (o en un PC de
+pruebas), **nunca en el equipo del cliente**. Anótalo en la ficha del cliente.
+
+1. En el taller, haz antes una copia del propio taller (/admin → Copias de seguridad →
+   «Probar copia») para volver a dejarlo como estaba.
+2. Trae una copia del cliente del **destino remoto** o del **disco**: los tres ficheros
+   de una copia (`…dump.age`, `…claves.env.age`, `…archivos.tar.age`). Por ejemplo, con
+   rclone:
+   ```bash
+   rclone copy copias:tpv-copias/bella-napoli/ ./prueba/ --include 'tpv-20261202-163601-cierre_z.*'
+   ```
+3. Trae la **clave privada age** en un USB (no la copies al disco del taller).
+4. Las claves de esa copia en el `.env` del taller (APP_KEY, para leer el certificado y los
+   datos cifrados):
+   ```bash
+   age -d -i /media/usb/tpv-copias-age.txt prueba/tpv-…-cierre_z.claves.env.age
+   ```
+   Sustituye esas líneas en `/opt/tpv/.env` (guarda antes las del taller).
+5. Restaura (base de datos y archivos de esa copia):
+   ```bash
+   sudo tpv-restore prueba/tpv-…-cierre_z.dump.age --identity /media/usb/tpv-copias-age.txt
+   ```
+   Si dice «No encuentro el archivo de clave …», revisa la ruta del USB.
+6. Comprueba:
+   - en /admin, los últimos tickets y el cierre Z de esa fecha;
+   - los datos del local, el logo y los fondos de las salas;
+   - `docker compose exec app php artisan tpv:verifactu:verify` (debe decir «Cadena
+     correcta»).
+7. **No emitas nada con esos datos:** el taller está haciendo de ese cliente.
+8. Devuelve el taller a lo suyo: sus claves en `/opt/tpv/.env` y `tpv-restore` de la copia
+   del paso 1. Quita el USB con la clave privada.
+
+### Riesgo pendiente: un equipo comprometido puede borrar su historial remoto
+
+Hoy cada equipo tiene permiso para **escribir y borrar** en su carpeta remota (la retención
+la hace él). Si alguien toma el control de un equipo, podría borrar sus copias remotas: las
+del disco aparte, si no está conectado, y las de otros equipos (otras carpetas) no se ven
+afectadas, pero el historial remoto de ese equipo sí. **No está resuelto todavía**; opciones
+para más adelante:
+
+- **SFTP con un usuario sin permiso de borrado** (solo puede subir ficheros nuevos; por
+  ejemplo, con `internal-sftp` y una ACL o un `chattr +a`), y la **limpieza del lado del
+  servidor** con un script propio que aplique la misma retención. El equipo dejaría de
+  borrar nada en el remoto.
+- **S3 con Object Lock** (modo *compliance* o *governance*) y una retención mínima (por
+  ejemplo, 30 días): durante ese tiempo nadie, ni el propio equipo, puede borrar ni
+  sobrescribir una copia. La limpieza de lo más antiguo la hace el ciclo de vida del bucket.
+  Hay que elegir un proveedor europeo que lo soporte.
+
+En los dos casos, el equipo usaría `rclone copy` y dejaría de hacer el borrado remoto (la
+retención local y la del disco seguirían igual).
+
 ### Descifrar y restaurar en otro equipo (equipo nuevo, comprobación, inspección)
 
 ```bash
-rclone copy copias:tpv-copias/bella-napoli/tpv-20261104-230000-cierre_z.dump.age .   # o del USB
+rclone copy copias:tpv-copias/bella-napoli/ . --include 'tpv-20261104-230000-cierre_z.*'   # o del USB
 age -d -i tpv-copias-age.txt -o copia.dump tpv-20261104-230000-cierre_z.dump.age
 # a) en un mini PC nuevo, después de install.sh:
 tpv-restore copia.dump

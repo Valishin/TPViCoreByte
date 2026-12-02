@@ -1,12 +1,14 @@
 #!/usr/bin/env bash
 # Restaura una copia de la base de datos del TPV.
 #
-#   tpv-restore copia.dump.age --identity /ruta/clave-privada-age.txt
-#   tpv-restore copia.dump.age --identity clave.txt --files tpv-archivos.tar.age
+#   tpv-restore tpv-20261202-163601-cierre_z.dump.age --identity /ruta/clave-privada-age.txt
+#   tpv-restore copia.dump.age --identity clave.txt --files otra.archivos.tar.age
 #   tpv-restore /opt/tpv/rollback/pre-update.dump       # volcado sin cifrar (vuelta atrás)
 #
-# Los archivos (logo, imágenes de fondo de las salas…) se restauran también si
-# tpv-archivos.tar.age está junto a la copia o se indica con --files.
+# Los archivos (logo, imágenes de fondo de las salas…) se restauran también: los de esa
+# MISMA copia (…cierre_z.archivos.tar.age junto al .dump.age), los indicados con --files o,
+# en copias antiguas, tpv-archivos.tar.age. Las claves de esa copia (…claves.env.age) no se
+# aplican solas: se dice cuál es, para ponerlas en /opt/tpv/.env si se restaura en otro equipo.
 #
 # Para la app (los pedidos en curso se pierden si no se han guardado), vacía la
 # base de datos, restaura y vuelve a arrancar. La clave privada age NO vive en
@@ -28,16 +30,26 @@ done
 [ -n "$FILE" ] && [ -f "$FILE" ] || { echo "Uso: tpv-restore <copia.dump[.age]> [--identity clave.txt] [--yes]" >&2; exit 2; }
 FILE="$(cd "$(dirname "$FILE")" && pwd)/$(basename "$FILE")"
 if [[ "$FILE" == *.age ]]; then
-    [ -n "$IDENTITY" ] && [ -f "$IDENTITY" ] || { echo "La copia está cifrada: indica la clave privada con --identity" >&2; exit 2; }
+    [ -n "$IDENTITY" ] || { echo "La copia está cifrada: indica la clave privada con --identity" >&2; exit 2; }
+    [ -f "$IDENTITY" ] || { echo "No encuentro el archivo de clave $IDENTITY" >&2; exit 2; }
     IDENTITY="$(cd "$(dirname "$IDENTITY")" && pwd)/$(basename "$IDENTITY")"
     # Archivos de la app: los indicados o los que acompañan a la copia.
     if [ "$NO_FILES" != 1 ]; then
-        [ -n "$FILES" ] || { [ -f "$(dirname "$FILE")/tpv-archivos.tar.age" ] && FILES="$(dirname "$FILE")/tpv-archivos.tar.age"; } || true
+        same="${FILE%.dump.age}.archivos.tar.age"
+        if [ -z "$FILES" ]; then
+            if [ -f "$same" ]; then FILES="$same"
+            elif [ -f "$(dirname "$FILE")/tpv-archivos.tar.age" ]; then FILES="$(dirname "$FILE")/tpv-archivos.tar.age"; fi
+        fi
         if [ -n "$FILES" ]; then
             [ -f "$FILES" ] || { echo "No existe $FILES" >&2; exit 2; }
             FILES="$(cd "$(dirname "$FILES")" && pwd)/$(basename "$FILES")"
         fi
     fi
+    KEYS="${FILE%.dump.age}.claves.env.age"
+    [ -f "$KEYS" ] && echo "Claves de esta copia: $KEYS (si restauras en OTRO equipo, ponlas en /opt/tpv/.env antes)."
+fi
+if [ "${TPV_RESTORE_CHECK_ONLY:-}" = 1 ]; then   # pruebas: solo la comprobación de lo que se usaría
+    echo "copia=$FILE"; echo "clave=${IDENTITY:-}"; echo "archivos=${FILES:-}"; exit 0
 fi
 
 cd "$TPV_DIR"
