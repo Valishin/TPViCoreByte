@@ -94,7 +94,8 @@ class BackupDiskTest extends TestCase
         $this->assertSame('ok', $run->status);
         $this->assertSame('copiada', $run->disk_status);
         $this->assertNotNull($run->disk_at);
-        $this->assertSame(['LEEME.txt', $run->file, BackupService::FILES_FILE, BackupService::KEYS_FILE], $this->onDisk());
+        $prefix = substr($run->file, 0, -strlen('.dump.age'));
+        $this->assertSame(['LEEME.txt', 'equipo.json', "{$prefix}.archivos.tar.age", "{$prefix}.claves.env.age", $run->file], $this->onDisk());
         $this->assertStringContainsString('bella-napoli-', BackupDisk::target(), 'Una carpeta por local: un disco puede servir a varios.');
 
         // Las claves (APP_KEY…) van cifradas con age; los archivos, sin impresiones ni exportaciones.
@@ -117,18 +118,33 @@ class BackupDiskTest extends TestCase
         $this->assertSame(['copiada', 'copiada'], BackupRun::query()->orderBy('id')->pluck('disk_status')->all());
         // En el disco, lo mismo que hay en el equipo (la rotación deja una copia por día).
         $local = collect(File::files($this->dir))->map->getFilename()->filter(fn ($n) => str_ends_with($n, '.age'))->sort()->values()->all();
-        $this->assertSame($local, array_values(array_diff($this->onDisk(), ['LEEME.txt'])));
-        $this->assertCount(3, $local, 'Una copia de la base de datos, las claves y los archivos.');
+        $this->assertSame($local, array_values(array_diff($this->onDisk(), ['LEEME.txt', 'equipo.json'])));
+        $this->assertCount(6, $local, 'Las dos copias (del mismo día, dentro de las 48 h), cada una con base de datos, claves y archivos.');
         $this->assertNull(BackupStatus::warning());
     }
 
-    public function test_the_disk_mirrors_the_rotation(): void
+    public function test_the_disk_keeps_its_own_history_and_retention(): void
     {
         $old = app(BackupService::class)->run('diaria');
-        File::delete("{$this->dir}/{$old->file}");   // la rotación la quita del equipo…
+        foreach (File::files($this->dir) as $f) {
+            File::delete($f->getPathname());   // el equipo pierde sus copias (reinstalado, disco cambiado…)
+        }
         app(BackupService::class)->run('cierre_z');
 
-        $this->assertNotContains($old->file, $this->onDisk(), '…y también del disco.');
+        $this->assertContains($old->file, $this->onDisk(), 'No es un espejo: el disco conserva su historial.');
+    }
+
+    public function test_disk_folder_of_another_equipment_is_not_touched(): void
+    {
+        $this->connect();
+        File::ensureDirectoryExists(BackupDisk::target());
+        file_put_contents(BackupDisk::target().'/equipo.json', json_encode(['id' => 'tpv-otroequipo01', 'nombre' => 'Bar Y']));
+
+        $run = app(BackupService::class)->run('cierre_z');
+
+        $this->assertSame('error', $run->disk_status);
+        $this->assertSame(['equipo.json'], $this->onDisk());
+        $this->assertStringContainsString('es del equipo tpv-otroequipo01', BackupService::conflict('disco'));
     }
 
     public function test_without_a_chosen_disk_nothing_changes(): void
