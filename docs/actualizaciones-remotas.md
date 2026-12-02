@@ -8,6 +8,53 @@ separados, y las dudas que conviene resolver antes.
 todas las TPV, o las que se elijan, sin ir local por local ni entrar por SSH en cada una.
 Siempre fuera de servicio, con copia previa, comprobación del arranque y vuelta atrás.
 
+## 0. Decisiones tomadas (2/12/2026)
+
+Prevalecen sobre lo que diga el resto del documento.
+
+- **GitHub:** organización **`icorebyte`** (repositorio y paquetes) con una **cuenta de
+  máquina**. La CI publica con el `GITHUB_TOKEN` del workflow (`packages: write`); la
+  cuenta de máquina solo **lee** paquetes desde los equipos (token `read:packages`).
+  **Se hace en F0**, no con el panel: se retira el token personal de todos los equipos.
+- **Rotar el token** (cada 90 días, o ya si se filtra):
+  1. Crear el token nuevo en la cuenta de máquina.
+  2. `flota token --nuevo` lo guarda en cada equipo en línea (`docker login` en
+     `/root/.docker/config.json`) y comprueba que descarga un manifiesto.
+  3. Los equipos sin conexión quedan como **«token pendiente»** en `flota estado` y se
+     actualizan al volver.
+  4. Cuando todos están al día, se revoca el token anterior.
+
+  Hasta que exista `flota` (F4), se hace igual con un bucle de `tailscale ssh` documentado
+  en F0.
+- **Los scripts del mini PC viajan en cada release:**
+  - Qué son: el agente, `tpv-update`, `tpv-restore`, las unidades systemd y las tareas
+    programadas.
+  - Cómo se instalan: el agente los extrae de la imagen nueva y los instala él mismo, con
+    vuelta atrás si algo falla.
+  - **Nunca más se reinstala para cambiar un script.** Solo hace falta **una última
+    intervención manual** por equipo: instalar el primer agente (en F3, por `tailscale ssh`
+    con un script de arranque).
+- **Siempre se conserva en local la imagen anterior** (la que hay antes de actualizar), además
+  de la actual y de la ya descargada para la siguiente. Así se puede volver atrás sin
+  internet. Antes de descargar, se comprueba el espacio libre.
+- **Ventana:** **03:00–04:15** por defecto, **configurable por cliente en /admin** (los
+  bares de copas cierran más tarde en verano). Manda siempre la condición de caja cerrada y
+  sin pedidos.
+- **Pedidos olvidados:**
+  - **Sin líneas** (también la venta rápida vacía): se **cancelan solos pasadas 6 h** y queda
+    registrado en la auditoría.
+  - **Con líneas:** **nunca** se cancelan solos. Se avisa en /admin y en `flota` y la
+    actualización se pospone.
+- **Sin internet:** se actualiza igualmente si se cumplen las tres condiciones:
+  1. la imagen ya está **descargada y verificada** (digest de la orden y, desde F7, firma);
+  2. la orden tiene **menos de 72 h**;
+  3. se cumplen las condiciones de la ventana.
+- **El diseñador de salas no se publica en clientes** hasta tener F0–F2 y el canal beta.
+  Su migración es «sin vuelta atrás de imagen» (§4.8) y va primero al TPV de pruebas y a
+  beta.
+- **Pendiente:** qué mini PC hace de TPV de pruebas (anillo 0) y qué cliente es beta
+  (anillo 1).
+
 ---
 
 ## 1. Cómo está ahora
@@ -186,10 +233,11 @@ Trabajo = horas tuyas por versión publicada (no de desarrollo).
    sin reconstruir. Se deja de usar `latest`.
 3. **Agente en cada TPV** (`tpv-agente.service` + `.timer`, cada 15 min, en bash como el
    resto de los scripts del host):
-   - **Configuración** en `/opt/tpv/agente.conf`:
-     - `CANAL=beta|estable`, o `FIJAR=1.4.2`;
-     - `VENTANA=03:00-04:15`;
-     - `PAUSADO=no`.
+   - **Configuración:**
+     - En `/opt/tpv/agente.conf` (lo cambia `flota`): `CANAL=beta|estable`, o
+       `FIJAR=1.4.2`, y `PAUSADO=no`.
+     - La **ventana** se configura **en /admin** (por defecto 03:00–04:15) y el agente la
+       lee de la app.
    - **Fuera de la ventana:**
      - Lee la versión del canal (manifiesto de GHCR con la credencial de solo lectura).
      - Si cambia, la **descarga ya** (`docker pull`, con poca prioridad). Así la ventana
@@ -221,9 +269,9 @@ Trabajo = horas tuyas por versión publicada (no de desarrollo).
      las ACL limitan que solo tu dispositivo pueda entrar en ellos.
    - Esto es la opción 2, pero **solo para cambiar la configuración y consultar**. La
      actualización la sigue decidiendo cada equipo en su ventana.
-5. **Credencial de solo lectura:**
-   - Una **cuenta de máquina** de GitHub (p. ej. `icorebyte-tpv-bot`) con acceso de
-     lectura al paquete y un token `read:packages` solo para eso, nunca tu token personal.
+5. **Credencial de solo lectura** (F0):
+   - La **cuenta de máquina** de la organización `icorebyte` con un token
+     `read:packages`, nunca tu token personal. Se rota con `flota token` (§0).
    - Hoy GHCR no permite un token por cliente con permisos finos: la revocación
      individual llegará con el panel (tokens por equipo emitidos por el panel, o un
      registro propio).
@@ -380,48 +428,39 @@ Cada fase está pensada para un prompt separado. Las estimaciones son de trabajo
 
 | Fase | Contenido | Estimación | Requisitos |
 |---|---|---|---|
-| **F0. GitHub listo** | `scripts/github-setup.sh` (nombre real de la imagen), cuenta de máquina y token `read:packages`, protección de `main` y de las etiquetas `v*` | 0,5 día (con tu parte en GitHub) | — |
-| **F1. CI y releases** | Workflow de tests (PHP+PostgreSQL, JS, Pint); workflow de release por etiqueta (amd64, caché, `:X.Y.Z` y `:sha-…`, Release con notas y digest); `CHANGELOG.md`; comprobación de que `VERSION` = etiqueta; dejar `build-image.sh --push` solo para emergencias | 1–1,5 días | F0 |
-| **F2. Migraciones seguras** | Reglas de §4 en `docs/` y en CLAUDE.md; job de CI «esquema N + humo N-1»; marca «sin vuelta atrás de imagen» en la release | 0,5–1 día | F1 |
-| **F3. Agente** | `tpv-agente` + timer; `agente.conf` (canal, fijar, ventana, pausa); descarga anticipada; `flock`; coordinación con las tareas nocturnas; `agente.json`; scripts del host incluidos en la imagen y autoactualización con vuelta atrás; `.env`: añadir variables nuevas sin pisar; registro en auditoría; aviso «actualización pendiente/pospuesta» en /admin y caja; `tpv-update` espera también a reverb, queue y printing; PostgreSQL fijado por digest. El instalador lo deja activo (modo GHCR por defecto) | 2–3 días | F1 |
-| **F4. Canales y flota por Tailscale** | Etiquetas `beta`/`estable` y workflow «Promocionar»; `scripts/flota` (estado, canal, fijar, pausar, ya) con etiquetas y ACL de Tailscale; prueba en el TPV de pruebas | 1 día | F3 |
+| **F0. GitHub y credenciales** | Organización `icorebyte`: repositorio y paquetes; cuenta de máquina con token `read:packages`; `scripts/github-setup.sh` con el nombre real de la imagen; protección de `main` y de las etiquetas `v*`; **cambiar el token personal por el de la cuenta de máquina en los equipos instalados** (bucle por `tailscale ssh`); procedimiento de rotación documentado | 0,5–1 día (con tu parte en GitHub) | — |
+| **F1. CI y releases** | Workflow de tests (PHP+PostgreSQL, JS, Pint); workflow de release por etiqueta (amd64, caché, `:X.Y.Z` y `:sha-…`, Release con notas y digest); `CHANGELOG.md`; comprobación de que `VERSION` = etiqueta; **los scripts del mini PC** (`tpv-update`, `tpv-restore`, agente, unidades y tareas) **dentro de la imagen**, en `/app/host/` con su propia versión; dejar `build-image.sh --push` solo para emergencias | 1–1,5 días | F0 |
+| **F2. Migraciones seguras** | Reglas de §4 en `docs/` y en CLAUDE.md; job de CI «esquema N + humo N-1»; marca «sin vuelta atrás de imagen» en la release (la primera: el diseñador de salas) | 0,5–1 día | F1 |
+| **F3. Agente** | `tpv-agente` + timer; `agente.conf` (canal, fijar, pausa); **ventana en /admin** (03:00–04:15 por defecto); descarga anticipada con comprobación de espacio y digest; **imagen anterior siempre en local**; actualización sin conexión (imagen verificada, orden < 72 h); `flock`; coordinación con las tareas nocturnas; `agente.json`; **autoinstalación de los scripts del host** desde la imagen, con vuelta atrás; añadir variables nuevas a `.env` sin pisar; **cancelar pedidos sin líneas tras 6 h** (auditoría) y avisar de los que tienen líneas; registro en auditoría; aviso «actualización pendiente/pospuesta» en /admin y caja; `tpv-update` espera también a reverb, queue y printing; PostgreSQL fijado por digest; **script de arranque** para poner el primer agente en los equipos ya instalados (la última intervención manual); el instalador lo deja activo | 3–4 días | F1 |
+| **F4. Canales y flota por Tailscale** | Etiquetas `beta`/`estable` y workflow «Promocionar»; `scripts/flota` (estado, canal, fijar, pausar, ya, **token**) con etiquetas y ACL de Tailscale; prueba en el TPV de pruebas; **primera release con el diseñador de salas: solo al canal beta** | 1–1,5 días | F3 |
 | **F5. Declaración por versión** | La CI genera y adjunta la declaración responsable de cada versión; registro de versiones comercializadas; preguntas al asesor | 0,5 día (+ asesor) | F1 |
 | **F6. Panel central** | VPS en la UE; Laravel+Filament; alta de equipos con token por equipo; latido y orden; anillos, fijar, pausar, ventanas; avisos; historial; el agente cambia de fuente (GHCR → panel) con la etiqueta de canal como respaldo | 4–6 días | F3, F4; ~15–20 clientes |
 | **F7. Endurecer** | Firma de imágenes (cosign) y verificación en el agente; panel como proxy del registro (sin token compartido); copia del panel; prueba de recuperación ante desastres | 1–2 días | F6 |
 
 **Orden recomendado:** F0 → F1 → F2 → F3 → F4 → F5 (ya se puede publicar a 5–20
-clientes con seguridad), y F6/F7 cuando el número de clientes lo pida.
+clientes con seguridad; unos 7–9 días en total), y F6/F7 cuando el número de clientes lo
+pida. **El diseñador de salas espera en `main` y no llega a ningún cliente** hasta tener
+F0–F2 y el canal beta (F4).
 
 ---
 
-## 7. Dudas antes de implementar
+## 7. Dudas
 
-1. **Ventana por defecto:** propongo **03:00–04:15**, antes de las tareas de VERI*FACTU
-   (04:30/04:45) y de la copia diaria (05:00). ¿Hay locales que cierren más tarde (bares de
-   copas) y necesiten otra? ¿La configuras tú por cliente o la elige el cliente en
-   /admin?
-2. **Sin internet en la ventana:** si la imagen ya está descargada y la orden es reciente
-   (< 7 días), ¿actualizo igualmente sin conexión? (Propuesta: sí. La copia remota se sube
-   cuando vuelva.)
-3. **Pedidos olvidados que bloquean** (ventas rápidas de barra, pedidos sin líneas): ¿los
-   cancelo automáticamente si están **vacíos** y llevan más de X horas, o solo aviso? Con
-   productos, nunca se tocan.
-4. **TPV de pruebas y beta:** ¿tienes ya un mini PC de pruebas (anillo 0)? ¿Qué clientes
-   serían beta, y lo saben/aceptan?
-5. **Cuenta de GitHub:** ¿cuenta de máquina gratuita para el token de solo lectura, o
-   prefieres una organización (`icorebyte`) con el repositorio y los paquetes? ¿Pagarías
-   un plan si los cupos de Actions/Packages se quedan cortos?
-6. **Panel:** ¿hay ya un servidor o dominio de iCOREBYTE donde alojarlo? ¿Lo quieres
-   también para otras cosas (licencias, soporte)?
-7. **Avisos:** ¿por dónde los quieres (correo, Telegram, WhatsApp vía un servicio)?
-8. **Notas de versión para el cliente:** ¿se muestran en /admin («Novedades de la
-   1.4.0»)? ¿Algún cliente exigirá aprobar las actualizaciones (contrato)?
-9. **Versionado:** ¿semver estricto (MAJOR solo con cambios que exigen intervención)? ¿Qué
-   cuenta como «fiscal» para alargar la beta?
-10. **Firma de la declaración responsable:** ¿la firmas electrónicamente en cada versión o
-    basta un documento fechado? (Pregunta para el asesor.)
-11. **Sistema operativo y Docker:** hoy solo se actualiza automáticamente la seguridad de
-    Debian, sin reinicios. ¿Incluimos en el agente, más adelante, actualizar Docker y
-    reiniciar en la ventana si hace falta?
-12. **Instalaciones en modo build** (imagen construida en el mini PC): ¿las paso a GHCR
-    en la próxima visita o en remoto (el agente puede cambiarlas solo si tienen el token)?
+**Resueltas** (2/12/2026): ventana, pedidos olvidados, sin internet y GitHub (ver §0).
+
+**Pendiente de tu respuesta:**
+
+- **TPV de pruebas y beta:** qué mini PC es el TPV de pruebas (anillo 0) y qué cliente es
+  beta (anillo 1). Sin anillo 0, la primera noche de cada versión la estrena un cliente.
+
+**Por defecto, salvo que digas otra cosa:**
+
+| # | Duda | Por defecto |
+|---|---|---|
+| 1 | **Dónde alojar el panel (F6)** | VPS en la UE a nombre de iCOREBYTE (proveedor europeo, ~5–10 €/mes), subdominio `panel.<dominio de iCOREBYTE>` con HTTPS y copia diaria cifrada. Solo para las TPV al principio; sin licencias ni soporte (se pueden añadir después) |
+| 2 | **Canal de avisos** | Hasta el panel, **correo** desde `flota` (resumen diario) y el aviso en /admin de cada equipo. Con el panel, **correo y Telegram** (bot propio, gratuito): equipo sin latido > 24 h, actualización fallida o vuelta atrás, pospuesta 3 noches, copia > 48 h, certificado VERI*FACTU a < 30 días, disco < 15 %. WhatsApp no (exige un proveedor de pago) |
+| 3 | **Notas de versión y aprobación del cliente** | En /admin, aviso **«Novedades de la X.Y.Z»** tras actualizar (notas para el cliente, aparte de las técnicas). **Sin aprobación previa:** basta una cláusula de actualizaciones automáticas en el contrato. Un cliente que la exija se queda **fijado** y se actualiza cuando él diga |
+| 4 | **Versionado** | **Semver.** PATCH = arreglos; MINOR = funciones y migraciones compatibles; MAJOR = algo que exige intervención (sin vuelta atrás de imagen, cambio en el host, PostgreSQL mayor). Una release es **«fiscal»** si toca tickets, series, rectificativas, VERI*FACTU, cierre Z o exportación fiscal: **≥ 7 días en beta** (≥ 48 h las demás) |
+| 5 | **Firma de la declaración responsable** | La CI genera el **PDF fechado de cada versión**, que se adjunta a la Release y queda en el registro de versiones. **Firma electrónica solo si el asesor lo pide** (la pregunta va a `dudas-asesor.md`). En el TPV, «Acerca de» sigue mostrando la de la versión instalada |
+| 6 | **Sistema operativo y Docker** | Se mantiene: actualizaciones de seguridad de Debian automáticas y **sin reinicios**. El agente **avisa** (en `flota` y en el panel) si el sistema pide reiniciar o si Docker está desfasado; el reinicio, en la ventana y solo si tú lo marcas. Docker y el kernel no se actualizan solos |
+| 7 | **Equipos instalados en modo build** | Se pasan a GHCR **en remoto** con el script de arranque de F3 (por `tailscale ssh`): pone el token de la cuenta de máquina, cambia `TPV_IMAGE` y deja el agente. La siguiente versión ya llega por el canal. El modo build se queda solo para instalar sin internet (y el agente lo pasa a GHCR cuando haya conexión) |
