@@ -10,7 +10,6 @@ use App\Services\Cash\CashSessionService;
 use App\Support\BackupStatus;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Process\PendingProcess;
-use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\File;
 use Illuminate\Support\Facades\Process;
 use Tests\TestCase;
@@ -105,32 +104,18 @@ class BackupTest extends TestCase
         $this->fakeDump(uploadOk: true);
         $this->assertTrue(app(BackupService::class)->upload());
         $this->assertSame('subida', $run->refresh()->remote_status);
-        Process::assertRan(fn (PendingProcess $p) => is_array($p->command) && $p->command[0] === 'rclone' && $p->command[1] === 'sync');
+        Process::assertRan(fn (PendingProcess $p) => is_array($p->command) && $p->command[0] === 'rclone' && $p->command[1] === 'copy');
     }
 
-    public function test_gfs_rotation_keeps_7_daily_4_weekly_6_monthly(): void
+    public function test_each_backup_has_its_own_dated_keys_and_files(): void
     {
-        // Una copia diaria durante 200 días, más dos el último día.
-        $end = Carbon::parse('2026-11-04 05:00:00');
-        foreach (range(0, 199) as $d) {
-            touch("{$this->dir}/tpv-".$end->copy()->subDays($d)->format('Ymd-His').'-diaria.dump.age');
-        }
-        touch("{$this->dir}/tpv-20261104-230000-cierre_z.dump.age");
-        touch("{$this->dir}/otro-fichero.txt"); // no se toca
+        $this->fakeDump();
+        $run = app(BackupService::class)->run('cierre_z');
 
-        app(BackupService::class)->rotate();
-
-        $left = collect(File::files($this->dir))->map->getFilename()->sort()->values();
-        $this->assertContains('otro-fichero.txt', $left->all());
-        $backups = $left->reject(fn ($f) => $f === 'otro-fichero.txt');
-        // 7 días (el último día: la más reciente, la del Z) + semanas y meses anteriores sin repetir.
-        $this->assertContains('tpv-20261104-230000-cierre_z.dump.age', $backups->all());
-        $this->assertNotContains('tpv-20261104-050000-diaria.dump.age', $backups->all());
-        $this->assertLessThanOrEqual(7 + 4 + 6, $backups->count());
-        $this->assertGreaterThanOrEqual(12, $backups->count());
-        // La más antigua que queda es de hace unos 6 meses.
-        $this->assertStringStartsWith('tpv-2026', $backups->first());
-        $this->assertGreaterThanOrEqual('tpv-20260501', $backups->first());
+        $prefix = substr($run->file, 0, -strlen('.dump.age'));
+        $this->assertFileExists("{$this->dir}/{$prefix}.claves.env.age");
+        $this->assertFileExists("{$this->dir}/{$prefix}.archivos.tar.age");
+        $this->assertFileDoesNotExist("{$this->dir}/tpv-claves.env.age", 'Ya no hay claves sin fecha que se sobrescriben.');
     }
 
     public function test_backup_runs_after_closing_z(): void

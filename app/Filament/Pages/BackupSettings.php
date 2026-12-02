@@ -67,7 +67,8 @@ class BackupSettings extends Page
     }
 
     public const FIELDS = ['backup_age_recipient', 'backup_remote_type', 'backup_s3_endpoint', 'backup_s3_region', 'backup_s3_bucket',
-        'backup_s3_access_key', 'backup_sftp_host', 'backup_sftp_port', 'backup_sftp_user', 'backup_path', 'backup_disk_uuid'];
+        'backup_s3_access_key', 'backup_sftp_host', 'backup_sftp_port', 'backup_sftp_user', 'backup_path', 'backup_disk_uuid',
+        'backup_keep_daily', 'backup_keep_weekly', 'backup_keep_monthly'];
 
     public function form(Schema $schema): Schema
     {
@@ -183,6 +184,17 @@ class BackupSettings extends Page
                                     ->body('En unos segundos estará en el disco: el resultado aparece aquí.')->send();
                             }),
                     ])->key('backup-disk'),
+                ]),
+            // La misma en el equipo, el disco aparte y el remoto (App\Services\Backup\BackupSets).
+            Section::make('Cuántas copias se guardan')->columns(3)
+                ->description('Además se guardan todas las de las últimas 48 h y la previa a cada actualización hasta la siguiente actualización correcta. Lo mismo en este equipo, en el disco aparte y en el destino remoto.')
+                ->schema([
+                    TextInput::make('backup_keep_daily')->label('Diarias')->numeric()->integer()->minValue(1)->maxValue(60)->default(7)->required()
+                        ->helperText('La última de cada día.'),
+                    TextInput::make('backup_keep_weekly')->label('Semanales')->numeric()->integer()->minValue(1)->maxValue(52)->default(4)->required()
+                        ->helperText('La última de cada semana.'),
+                    TextInput::make('backup_keep_monthly')->label('Mensuales')->numeric()->integer()->minValue(1)->maxValue(60)->default(12)->required()
+                        ->helperText('La última de cada mes.'),
                 ]),
             Section::make('Comprobar')->schema([
                 TextEntry::make('last_backup')->hiddenLabel()->state(fn () => self::lastRunText()),

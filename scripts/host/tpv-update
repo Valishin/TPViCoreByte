@@ -396,6 +396,9 @@ if [ -z "${ROOT_PREFIX:-}" ] && command -v tailscale >/dev/null 2>&1; then
 fi
 log "✓ Actualizado a $VERSION."
 result ok "actualizado de $PREVIOUS a $VERSION"
+# Última actualización correcta: hasta la siguiente, las copias se conservan desde aquí
+# (la previa a esta actualización no se borra aunque haya cierres Z; ver BackupSets).
+write_json "$STATE_DIR/ultima-ok.json" "{\"version\":\"$VERSION\",\"anterior\":\"$PREVIOUS\",\"inicio\":\"$STARTED\",\"fin\":\"$(now)\"}"
 progress ok "Actualizado."
 rm -f "$STATE_DIR/en-curso.json"
 docker logout ghcr.io >/dev/null 2>&1 || true      # ya sin registro: fuera el token de este equipo
