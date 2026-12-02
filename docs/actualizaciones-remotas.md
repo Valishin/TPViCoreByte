@@ -1,5 +1,7 @@
 # Actualizaciones remotas de todas las TPV
 
+> **Aplazado; de momento se actualiza a mano (ver [actualizar-a-mano.md](actualizar-a-mano.md)).**
+
 Análisis y propuesta (diciembre de 2026). Todavía no hay nada implementado: este
 documento sirve para decidir. Al final están las fases, para lanzarlas como prompts
 separados, y las dudas que conviene resolver antes.
