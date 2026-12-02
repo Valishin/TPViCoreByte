@@ -1,11 +1,12 @@
 <template>
-    <div v-if="url" class="c-lan-address" role="note" :aria-label="`Para conectar un móvil: ${url}`">
+    <div v-if="url" class="c-lan-address" :style="lift ? { bottom: `${lift}px` } : null" role="note" :aria-label="`Para conectar un móvil: ${url}`">
         Móviles: <strong>{{ url }}</strong>
     </div>
 </template>
 
 <script setup>
-import { computed, onBeforeUnmount, onMounted, ref } from 'vue';
+import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue';
+import { useRoute } from 'vue-router';
 
 /**
  * Dirección para conectar los móviles de la misma red, fija abajo a la
@@ -34,10 +35,24 @@ async function load() {
     }
 }
 
+// Abajo en el centro; en la entrada (PIN), justo encima de su pie de «Soporte técnico».
+const route = useRoute();
+const lift = ref(0);
+function place() {
+    const footer = document.querySelector('.v-login__support');
+    lift.value = footer ? Math.max(0, Math.round(window.innerHeight - footer.getBoundingClientRect().top + 8)) : 0;
+}
+watch(() => route?.fullPath, () => nextTick(place));
+
 let timer = null;
 onMounted(() => {
     load();
     timer = setInterval(load, 60000);
+    nextTick(place);
+    window.addEventListener('resize', place);
 });
-onBeforeUnmount(() => clearInterval(timer));
+onBeforeUnmount(() => {
+    clearInterval(timer);
+    window.removeEventListener('resize', place);
+});
 </script>

@@ -207,12 +207,14 @@
     }
 }
 
-// Dirección para conectar los móviles (LanAddress.vue): pequeña y fija abajo a
-// la derecha. No recibe toques (no tapa nada) y se oculta con el teclado.
+// Dirección para conectar los móviles (LanAddress.vue): pequeña y fija abajo en
+// el centro. No recibe toques (no tapa nada) y se oculta con el teclado.
 .c-lan-address {
     position: fixed;
-    right: $space-2;
+    left: 50%;
     bottom: $space-2;
+    transform: translateX(-50%);
+    white-space: nowrap;
     z-index: $z-sheet - 1;
     padding: 2px $space-2;
     border: 1px solid $color-border;
