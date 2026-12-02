@@ -7,6 +7,7 @@ use App\Models\BackupRun;
 use App\Models\Setting;
 use App\Services\Backup\BackupDestination;
 use App\Services\Backup\BackupDisk;
+use App\Support\BackupListing;
 use BackedEnum;
 use Filament\Actions\Action;
 use Filament\Forms\Components\Select;
@@ -195,6 +196,22 @@ class BackupSettings extends Page
                         ->helperText('La última de cada semana.'),
                     TextInput::make('backup_keep_monthly')->label('Mensuales')->numeric()->integer()->minValue(1)->maxValue(60)->default(12)->required()
                         ->helperText('La última de cada mes.'),
+                ]),
+            // Copias disponibles en cada destino (solo en esta página, no en el asistente).
+            Section::make('Copias disponibles')->visible($page instanceof self)->collapsible()
+                ->description('Cada copia: base de datos, claves y archivos de ese momento. La retención es la misma en los tres sitios.')
+                ->schema([
+                    TextEntry::make('copies_local')->label('En este equipo')->html()
+                        ->state(fn () => BackupListing::html(BackupListing::local(), 'Sin copias.')),
+                    TextEntry::make('copies_disk')->label('En el disco aparte')->html()
+                        ->state(fn () => BackupListing::html(BackupListing::disk(), BackupDisk::chosen() ? 'El disco no está conectado.' : 'Sin disco aparte.')),
+                    TextEntry::make('copies_remote')->label('En el destino remoto')->html()
+                        ->state(fn () => BackupListing::remoteHtml()),
+                    Actions::make([
+                        Action::make('listRemote')->label('Ver copias del destino remoto')->icon(Heroicon::OutlinedCloud)->color('gray')
+                            ->visible(fn () => (bool) BackupDestination::remote())
+                            ->action(fn () => BackupListing::refreshRemote()),
+                    ])->key('backup-list'),
                 ]),
             Section::make('Comprobar')->schema([
                 TextEntry::make('last_backup')->hiddenLabel()->state(fn () => self::lastRunText()),

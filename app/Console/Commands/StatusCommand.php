@@ -4,6 +4,7 @@ namespace App\Console\Commands;
 
 use App\Models\BackupRun;
 use App\Services\Updates\UpdateStatus;
+use App\Support\BackupStatus;
 use Illuminate\Console\Attributes\Description;
 use Illuminate\Console\Attributes\Signature;
 use Illuminate\Console\Command;
@@ -32,6 +33,9 @@ class StatusCommand extends Command
             'ultimo_cierre' => $close?->closed_at?->toIso8601String(),
             'ultima_copia' => $backup?->created_at?->toIso8601String(),
             'copia_remota' => $backup?->remote_status,
+            // Aviso de copias (fallo, carpeta de otro equipo, poco espacio…) y % libre del disco.
+            'aviso_copias' => BackupStatus::warning(),
+            'disco_libre_pct' => BackupStatus::freePercent(),
             'pendiente' => $pending ? [
                 'version' => $pending['version'], 'estado' => $pending['estado'], 'motivo' => $pending['motivo'],
                 'depositada' => $pending['depositada']?->toIso8601String(),

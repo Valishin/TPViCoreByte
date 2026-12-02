@@ -3,11 +3,13 @@
 # desde el Mac: scripts/taller/tpv estado).
 #
 #   tpv-estado            tabla: nombre, en línea, versión, origen, caja, pedidos abiertos,
-#                         última copia, actualización pendiente y última actualización
+#                         última copia, disco libre, actualización pendiente y última actualización
+#                         (debajo, los avisos de copias de cada equipo)
 #   tpv-estado "Bar X"    solo esos equipos
 #
 # En rojo: equipo sin conexión, pendiente «fallida» (con el motivo), pendiente de hace más de
-# 7 días, copia de hace más de 48 h o última actualización que volvió atrás.
+# 7 días, copia de hace más de 48 h, disco con menos del 15 % libre, carpeta de copias de otro
+# equipo o última actualización que volvió atrás.
 # «Origen GHCR»: aún descarga con tu token personal; cuando no quede ninguno, se puede revocar.
 set -uo pipefail
 
@@ -33,7 +35,7 @@ echo "pendiente=$(cat estado/pendiente.json 2>/dev/null)"
 echo "ultima=$(cat estado/ultima.json 2>/dev/null)"
 SH
 
-rows=(); ghcr=0; problems=0; unknown=0
+rows=(); ghcr=0; problems=0; unknown=0; notes=()
 filter=("$@")
 while IFS= read -r line; do
     [[ "$line" =~ ^[[:space:]]*(#|$) ]] && continue
@@ -44,15 +46,15 @@ while IFS= read -r line; do
         [ "$match" = 1 ] || continue
     fi
     if ! online "$host"; then
-        rows+=("$name|${RED}sin conexión${OFF}|—|—|—|—|—|—|—"); problems=$((problems + 1)); unknown=$((unknown + 1)); continue
+        rows+=("$name|${RED}sin conexión${OFF}|—|—|—|—|—|—|—|—"); problems=$((problems + 1)); unknown=$((unknown + 1)); continue
     fi
-    out="$("$TS" ssh "root@$host" "bash -s" <<<"$PROBE" 2>/dev/null)" || { rows+=("$name|${RED}sin acceso SSH${OFF}|—|—|—|—|—|—|—"); problems=$((problems + 1)); unknown=$((unknown + 1)); continue; }
+    out="$("$TS" ssh "root@$host" "bash -s" <<<"$PROBE" 2>/dev/null)" || { rows+=("$name|${RED}sin acceso SSH${OFF}|—|—|—|—|—|—|—|—"); problems=$((problems + 1)); unknown=$((unknown + 1)); continue; }
     get() { sed -n "s/^$1=//p" <<<"$out" | head -1; }
     version="$(get version)"; image="$(get imagen)"; st="$(get estado)"; pend="$(get pendiente)"; last="$(get ultima)"
 
     origin=local
     case "$image" in ghcr.io/*) origin="${RED}GHCR${OFF}"; ghcr=$((ghcr + 1)) ;; esac
-    cash="?"; orders="?"; backup="?"
+    cash="?"; orders="?"; backup="?"; disk="?"
     if jq -e . >/dev/null 2>&1 <<<"$st"; then
         cash="$(jq -r 'if .caja_abierta then "abierta" else "cerrada" end' <<<"$st")"
         orders="$(jq -r '"\(.pedidos_con_lineas)" + (if .pedidos_vacios > 0 then " (+\(.pedidos_vacios) vacíos)" else "" end)' <<<"$st")"
@@ -60,6 +62,12 @@ while IFS= read -r line; do
         if [ -z "$b" ]; then backup="${RED}nunca${OFF}"
         elif [ "$(age_h "$b")" -gt 48 ]; then backup="${RED}$(short "$b")${OFF}"; problems=$((problems + 1))
         else backup="$(short "$b")"; fi
+        pct="$(jq -r '.disco_libre_pct // empty' <<<"$st")"
+        if [ -n "$pct" ]; then
+            if [ "$pct" -lt 15 ]; then disk="${RED}${pct} %${OFF}"; problems=$((problems + 1)); else disk="${pct} %"; fi
+        fi
+        warn="$(jq -r '.aviso_copias // empty' <<<"$st")"
+        if [ -n "$warn" ]; then notes+=("$name: $warn"); problems=$((problems + 1)); fi
     else
         cash="${DIM}(versión antigua)${OFF}"
     fi
@@ -85,12 +93,12 @@ while IFS= read -r line; do
             *) result="$r $rv $(short "$rf")" ;;
         esac
     fi
-    rows+=("$name|${GREEN}sí${OFF}|${version:-?}|$origin|$cash|$orders|$backup|$pending|$result")
+    rows+=("$name|${GREEN}sí${OFF}|${version:-?}|$origin|$cash|$orders|$backup|$disk|$pending|$result")
 done < "$EQUIPOS"
 
 # Tabla (los códigos de color no cuentan para el ancho).
 strip() { sed -E 's/\x1b\[[0-9;]*m//g' <<<"$1"; }
-header="Equipo|En línea|Versión|Origen|Caja|Pedidos|Última copia|Actualización pendiente|Última actualización"
+header="Equipo|En línea|Versión|Origen|Caja|Pedidos|Última copia|Disco libre|Actualización pendiente|Última actualización"
 widths=()
 for r in "$header" "${rows[@]}"; do
     IFS='|' read -r -a cols <<<"$r"
@@ -111,6 +119,8 @@ print_row() {
 print_row "$header"
 for r in "${rows[@]}"; do print_row "$r"; done
 echo
+for n in "${notes[@]+"${notes[@]}"}"; do echo "${RED}Copias · $n${OFF}"; done
+[ "${#notes[@]}" -eq 0 ] || echo
 if [ "$ghcr" -gt 0 ]; then
     echo "${RED}Quedan $ghcr equipo(s) con origen GHCR: NO revoques todavía el token personal (pasan a imagen local en su próxima actualización).${OFF}"
 elif [ "$unknown" -gt 0 ] || [ "${#filter[@]}" -gt 0 ]; then

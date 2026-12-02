@@ -255,12 +255,14 @@ check "al cerrar (por defecto): la deja pendiente y vuelve enseguida, sin actual
 check "la pendiente lleva la suma de la imagen" '[ "$(jget $P sha256)" = "$(sha256sum /tmp/taller/releases/1.3.0/tpv-hosteleria-1.3.0.tar.zst | cut -d" " -f1)" ]'
 
 echo "▸ tpv-estado"
-echo '{"version":"1.2.0","caja_abierta":true,"pedidos_con_lineas":2,"pedidos_vacios":1,"ultima_copia":"'"$(date -Iseconds -d '-1 hour')"'"}' > /tmp/eq/tpv-bar-x/fake/estado.json
+echo '{"version":"1.2.0","caja_abierta":true,"pedidos_con_lineas":2,"pedidos_vacios":1,"ultima_copia":"'"$(date -Iseconds -d '-1 hour')"'","disco_libre_pct":9,"aviso_copias":"La carpeta remota (copias:bar) es del equipo tpv-otroequipo01: no se sube ni se borra nada."}' > /tmp/eq/tpv-bar-x/fake/estado.json
 equipo tpv-bar-y ghcr.io/icorebyte/tpv-hosteleria
 printf '{"version":"1.3.0","release":"/opt/tpv/releases/1.3.0","sha256":"x","depositada":"%s","desde":"%s","intentos":1,"estado":"fallida","motivo":"el health check no pasa"}\n' "$(date -Iseconds)" "$(date -Iseconds)" > /tmp/eq/tpv-bar-y/opt/tpv/estado/pendiente.json
 OUT="$(bash "$ESTADO" 2>&1)"; CODE=$?
 check "tabla con versión, caja, pedidos y pendiente" '[ "$CODE" = 0 ] && grep -q "Bar X" <<<"$OUT" && grep -q "abierta" <<<"$OUT" && grep -q "2 (+1 vacíos)" <<<"$OUT" && grep -q "Pendiente: 1.3.0 desde" <<<"$OUT"'
 check "fallida en rojo, con el motivo" 'grep -q "1.3.0 FALLIDA: el health check no pasa" <<<"$OUT"'
+check "disco con menos del 15 % libre, en rojo" 'grep -qE "$(printf "\033")\[31m9 %" <<<"$OUT"'
+check "avisos de copias de cada equipo (carpeta de otro equipo)" 'grep -q "Copias · Bar X: La carpeta remota (copias:bar) es del equipo tpv-otroequipo01" <<<"$OUT"'
 check "equipo apagado: sin conexión" 'grep -q "sin conexión" <<<"$OUT"'
 check "equipos aún en GHCR: no revocar el token todavía" 'grep -q "Quedan 1 equipo(s) con origen GHCR" <<<"$OUT"'
 sed -i -E "s/\"depositada\":\"[^\"]*\"/\"depositada\":\"$(date -Iseconds -d '-8 days')\"/; s/fallida/pendiente/" /tmp/eq/tpv-bar-y/opt/tpv/estado/pendiente.json
