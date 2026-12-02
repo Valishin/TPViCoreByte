@@ -31,6 +31,13 @@
 		file_server
 	}
 
+	# Teléfono de soporte para la pantalla de «no arranca» (TPV_SUPPORT_PHONE del .env).
+	handle /actualizando/soporte {
+		header Content-Type "text/plain; charset=utf-8"
+		header Cache-Control no-store
+		respond "{$TPV_SUPPORT_PHONE:678 758 210}" 200
+	}
+
 	handle /actualizando/* {
 		root * /srv/puerta
 		header Cache-Control no-store
@@ -57,7 +64,7 @@
 		}
 		handle {
 			header Cache-Control no-store
-			redir * /actualizando/?desde={path} 302
+			redir * /actualizando/?desde={path}&{query} 302
 		}
 	}
 

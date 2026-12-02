@@ -31,27 +31,54 @@ fi
 # shellcheck disable=SC2054  # las comas de --disable-features son de Chromium
 flags=(
     --kiosk "$URL"
-    --noerrdialogs --disable-infobars --no-first-run --disable-session-crashed-bubble
-    --disable-translate --disable-features=Translate,TranslateUI,HardwareMediaKeyHandling
+    --noerrdialogs --disable-infobars --no-first-run
+    --disable-session-crashed-bubble --hide-crash-restore-bubble
+    --disable-translate --disable-features=Translate,TranslateUI,HardwareMediaKeyHandling,DbusSecretPortal
     --disable-pinch --overscroll-history-navigation=0 --disable-gesture-typing
     --check-for-update-interval=31536000 --password-store=basic
     --autoplay-policy=no-user-gesture-required
 )
 
-# Espera a que el TPV responda (tras un arranque en frío los contenedores tardan).
+# Llavero del escritorio (GNOME Keyring): con inicio automático no hay contraseña que lo abra y
+# saldría «Choose password for new keyring». Chromium no lo usa (--password-store=basic y sin el
+# portal de secretos); además se deja uno propio sin contraseña como predeterminado, por si lo
+# pide otra aplicación. Solo en la cuenta del kiosko, que no guarda nada en él.
+prepare_keyring() {
+    [ "$(id -un)" = "${TPV_KIOSK_USER:-kiosk}" ] || return 0
+    local dir="$HOME/.local/share/keyrings"
+    mkdir -p "$dir" && chmod 700 "$dir" || return 0
+    [ -f "$dir/tpv.keyring" ] || printf '[keyring]\ndisplay-name=TPV\nctime=0\nmtime=0\nlock-on-idle=false\nlock-after=false\n' > "$dir/tpv.keyring"
+    chmod 600 "$dir/tpv.keyring"
+    printf 'tpv' > "$dir/default"
+}
+
+# Cierre limpio a ojos de Chromium: sin "¿Restaurar páginas?".
+mark_clean_exit() {
+    [ -f "$PROFILE/Default/Preferences" ] || return 0
+    sed -i -E -e 's/"exited_cleanly":[[:space:]]*false/"exited_cleanly":true/' -e 's/"exit_type":[[:space:]]*"[^"]*"/"exit_type":"Normal"/' "$PROFILE/Default/Preferences"
+}
+
+# Espera a «puerta» (la entrada). Con ella basta: si la app aún no ha arrancado, enseña
+# «El TPV está arrancando» y pasa sola a la TPV; si no arranca, dice qué hacer.
+door_up() { curl -fsS -o /dev/null --max-time "${1:-3}" http://localhost/actualizando/salud; }
 wait_tpv() {
     for _ in $(seq 1 90); do
-        curl -fsS -o /dev/null --max-time 3 http://localhost/api/health && return 0
+        door_up && return 0
         sleep 2
     done
 }
 
-# Chromium "colgado": la app deja de responder → se mata y el bucle lo relanza.
+# Las pruebas solo cargan las funciones y las opciones.
+[ "${1:-}" = --funciones ] && return 0 2>/dev/null
+
+# Chromium "colgado" → se mata y el bucle lo relanza. Con la app parada pero «puerta» en marcha
+# no se toca: su pantalla ya informa y vuelve sola (matarlo reiniciaba la espera y dejaba el
+# perfil como «no se cerró bien»).
 watchdog() {
     local fails=0
     while sleep 30; do
-        if curl -fsS -o /dev/null --max-time 5 http://localhost/api/health; then fails=0; else fails=$((fails + 1)); fi
-        # Solo si el TPV responde y Chromium no avanza (proceso parado/zombi) o la app no responde 2 min.
+        if door_up 5; then fails=0; else fails=$((fails + 1)); fi
+        # Chromium no avanza (proceso parado/zombi) o «puerta» no responde en 2 min.
         if [ "$fails" -ge 4 ] || pgrep -r T,Z chromium >/dev/null 2>&1; then
             pkill -KILL -f 'chromium.*--kiosk' ; fails=0
         fi
@@ -61,14 +88,14 @@ watchdog() {
 # Sin escritorio: Wayland de cage. Con escritorio: lo que use la sesión (X11 o Wayland).
 if [ "$DESKTOP" = 1 ]; then flags+=(--ozone-platform-hint=auto); else flags+=(--ozone-platform=wayland); fi
 
+prepare_keyring
 backoff=3
 while [ ! -e /etc/tpv/mantenimiento ]; do
+    # El equipo se está apagando (tpv-energia ha cerrado Chromium): no se relanza.
+    if [ -e /run/tpv-apagando ]; then sleep 1; continue; fi
     started=$(date +%s)
     wait_tpv
-    # Cierre limpio a ojos de Chromium: sin "¿Restaurar páginas?".
-    if [ -f "$PROFILE/Default/Preferences" ]; then
-        sed -i -e 's/"exited_cleanly":false/"exited_cleanly":true/' -e 's/"exit_type":"[^"]*"/"exit_type":"Normal"/' "$PROFILE/Default/Preferences"
-    fi
+    mark_clean_exit
     watchdog & wd=$!
     if [ "$DESKTOP" = 1 ]; then chromium "${flags[@]}"; else cage -s -- chromium "${flags[@]}"; fi
     kill "$wd" 2>/dev/null

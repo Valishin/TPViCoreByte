@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { PHASES, elapsed, safeReturn, view } from '../../docker/production/puerta/actualizando/app.js';
+import { GIVE_UP_MS, PHASES, elapsed, returnUrl, safeReturn, view } from '../../docker/production/puerta/actualizando/app.js';
 import { isUpdateResponse, updateScreenUrl } from '@/utils/updateScreen';
 
 const now = Date.parse('2026-12-02T10:03:05Z');
@@ -32,9 +32,30 @@ describe('Pantalla «Actualizando» (puerta)', () => {
         expect(v.steps[4].state).toBe('failed');
     });
 
-    it('sin actualización: a la TPV si responde; si no, reintenta', () => {
+    it('sin actualización: a la TPV si responde; si no, está arrancando', () => {
         expect(view(null, true, now, start).goHome).toBe(true);
-        expect(view(null, false, now, start).title).toBe('El TPV no responde');
+        expect(view(null, false, now, start).title).toBe('El TPV está arrancando');
+    });
+
+    it('si no arranca en 5 minutos: qué hacer y el teléfono de soporte', () => {
+        expect(view(null, false, start + GIVE_UP_MS - 1, start).kind).toBe('down');
+        const v = view(null, false, start + GIVE_UP_MS, start, start, '600 000 000');
+        expect(v.kind).toBe('stuck');
+        expect(v.warn).toBe('Reinicia el equipo');
+        expect(v.msg).toContain('llama al soporte: 600\u00a0000\u00a0000');
+        // Sigue comprobando: si la app acaba arrancando, entra sola.
+        expect(view(null, true, start + GIVE_UP_MS, start).goHome).toBe(true);
+    });
+
+    it('el resultado de una actualización de hace rato no tapa que no arranca', () => {
+        const ok = { estado: 'ok', version: '1.3.0', actualizado: '2026-12-02T10:00:00Z' };
+        expect(view(ok, false, start + 60_000, start).kind).toBe('ok');
+        expect(view(ok, false, start + 24 * 3600_000, start).kind).toBe('stuck');
+    });
+
+    it('conserva ?kiosk=1 al volver', () => {
+        expect(returnUrl('?desde=/&kiosk=1')).toBe('/?kiosk=1');
+        expect(returnUrl('?desde=%2Fmesas&')).toBe('/mesas');
     });
 
     it('vuelve solo a rutas de este TPV', () => {
