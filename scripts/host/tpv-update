@@ -113,11 +113,12 @@ result() { # result <resultado> <motivo>: ultima.json y la pendiente (si era est
     tries="$(json_get "$pending" intentos)"; tries="${tries:-0}"
     case "$1" in
         ok) rm -f "$pending" ;;
-        # No se cumplían las condiciones: sin contar como intento; espera al próximo cierre Z.
-        cancelada) write_pending pospuesta "$2" "$tries" ;;
-        # Ha fallado: al próximo cierre Z; a los 3 intentos se deja de reintentar sola.
-        *) tries=$((tries + 1))
-           if [ "$tries" -ge 3 ]; then write_pending fallida "$2" "$tries"; else write_pending pospuesta "$2" "$tries"; fi ;;
+        # Aplazamientos (caja abierta, pedidos, posponer, copia que no se pudo hacer) y cortes de
+        # luz: no cuentan como intento; se reintenta en el próximo cierre Z.
+        cancelada|aplazada|interrumpida) write_pending pospuesta "$2" "$tries" ;;
+        # Fallo de la propia versión (migración, health check, «puerta», imagen dañada…): fallida
+        # al primer fallo; no se reintenta hasta desplegarla de nuevo.
+        *) write_pending fallida "$2" "$((tries + 1))" ;;
     esac
 }
 
@@ -206,6 +207,7 @@ restore_db() {
         -c 'SET client_min_messages = warning; DROP SCHEMA public CASCADE; CREATE SCHEMA public;' </dev/null >/dev/null
     compose exec -T pgsql pg_restore --no-owner --no-acl --exit-on-error -U "$DB_USERNAME" -d "$DB_DATABASE" < "$TPV_DIR/rollback/pre-update.dump"
 }
+ROLLBACK_RESULT=vuelta_atras     # tras un corte de luz: «interrumpida» (no es fallo de la versión)
 rollback() { # rollback <motivo>
     local reason="$1"
     log "✗ $reason → vuelta atrás a $PREVIOUS"
@@ -219,7 +221,7 @@ rollback() { # rollback <motivo>
     compose up -d --remove-orphans >/dev/null 2>&1 || true
     if wait_healthy app; then
         log "Vuelta atrás completada: sigue en $PREVIOUS con los datos de antes de actualizar."
-        result vuelta_atras "$reason"
+        result "$ROLLBACK_RESULT" "$reason"
         progress vuelta_atras "$reason"
     else
         log "ATENCIÓN: la versión anterior tampoco arranca. Revisa: docker compose -f $TPV_DIR/compose.yaml logs app"
@@ -248,6 +250,7 @@ if [ "$MODE" = recuperar ]; then
     VERSION="$(json_get "$J" version)"; PREVIOUS="$(json_get "$J" anterior)"
     PREV_IMAGE="$(json_get "$J" imagen_anterior)"; PHASE="$(json_get "$J" fase)"; STARTED="$(json_get "$J" inicio)"
     log "Actualización a $VERSION interrumpida en «$PHASE» (corte de luz o reinicio): recuperando…"
+    ROLLBACK_RESULT=interrumpida
     case "$PHASE" in
         comprobaciones|copia|imagen)
             # La app no se llegó a parar: sigue la versión de antes. Solo faltan los workers.
@@ -316,10 +319,10 @@ compose exec -T app php artisan tpv:avisar-actualizacion "$VERSION" >/dev/null 2
 # el volcado son exactamente lo que habrá si hay que volver atrás. La app sigue (para la copia).
 phase copia "parando las colas y haciendo la copia de seguridad"
 compose stop queue scheduler printing >/dev/null 2>&1 || true
-compose exec -T app php artisan tpv:backup --reason=actualizacion || abort_early error "la copia de seguridad ha fallado"
+compose exec -T app php artisan tpv:backup --reason=actualizacion || abort_early aplazada "la copia de seguridad ha fallado"
 install -d -m 700 "$TPV_DIR/rollback"
 compose exec -T pgsql pg_dump -U "$DB_USERNAME" -d "$DB_DATABASE" -Fc --no-owner --no-acl > "$TPV_DIR/rollback/pre-update.dump.tmp" \
-    || abort_early error "el volcado de la base de datos ha fallado"
+    || abort_early aplazada "el volcado de la base de datos ha fallado"
 mv "$TPV_DIR/rollback/pre-update.dump.tmp" "$TPV_DIR/rollback/pre-update.dump"
 chmod 600 "$TPV_DIR/rollback/pre-update.dump"
 echo "$PREVIOUS" > "$TPV_DIR/rollback/previous-version"
@@ -330,7 +333,7 @@ if [ -n "$ARCHIVE" ]; then
     got="$(sha256sum "$ARCHIVE" | awk '{print $1}')"
     [ "$got" = "$SUM" ] || abort_early error "la suma SHA-256 de $(basename "$ARCHIVE") no coincide (archivo dañado o cambiado)"
     if ! docker image inspect "$LOCAL_IMAGE:$VERSION" >/dev/null 2>&1; then
-        command -v zstd >/dev/null 2>&1 || { apt-get install -y -qq zstd >/dev/null 2>&1 || abort_early error "falta zstd y no se ha podido instalar (¿sin internet?)"; }
+        command -v zstd >/dev/null 2>&1 || { apt-get install -y -qq zstd >/dev/null 2>&1 || abort_early aplazada "falta zstd y no se ha podido instalar (¿sin internet?)"; }
         zstd -dc "$ARCHIVE" | docker load -q >/dev/null || abort_early error "no se ha podido cargar la imagen"
     fi
 fi
@@ -374,6 +377,12 @@ compose up -d --remove-orphans >/dev/null 2>&1 || rollback "no arrancan todos lo
 wait_healthy $(services_in_compose | grep -vx pgsql | tr '\n' ' ') || rollback "algún servicio no está sano en ${HEALTH_TIMEOUT} s"
 
 install_host_files "$NEW_FILES"
+# La actualización automática antigua (cron con «tpv-update latest», de un registro) ya no existe.
+if [ -e "$(dest /etc/cron.d/tpv-update)" ] || grep -qE '^AUTO_UPDATE_AT=' .env; then
+    rm -f "$(dest /etc/cron.d/tpv-update)"
+    sed -i -E '/^AUTO_UPDATE_AT=/d' .env
+    log "  quitada la actualización automática antigua (cron tpv-update latest y AUTO_UPDATE_AT)"
+fi
 log "✓ Actualizado a $VERSION."
 result ok "actualizado de $PREVIOUS a $VERSION"
 progress ok "Actualizado."

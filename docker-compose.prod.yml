@@ -87,6 +87,9 @@ services:
         <<: *app
         # default + email (facturas en PDF; cada job fija sus reintentos)
         command: ['php', 'artisan', 'queue:work', '--queue=default,email,verifactu', '--sleep=1', '--tries=3', '--timeout=90', '--max-time=3600']
+        # Al pararlo (p. ej. al actualizar) termina el envío en curso a la AEAT en vez de cortarlo
+        # (cortado, la respuesta se perdería). pcntl recoge el SIGTERM; --timeout=90 + margen.
+        stop_grace_period: 100s
         mem_limit: 384m
         healthcheck:
             test: ['CMD', 'pgrep', '-f', 'queue:work']
@@ -97,6 +100,8 @@ services:
     printing:
         <<: *app
         command: ['php', 'artisan', 'queue:work', '--queue=printing', '--sleep=1', '--timeout=30', '--max-time=3600']
+        # Al pararlo termina el ticket en curso (USB: hasta 15 s) en vez de cortarlo y reimprimirlo.
+        stop_grace_period: 40s
         mem_limit: 384m
         healthcheck:
             test: ['CMD', 'pgrep', '-f', 'queue:work']

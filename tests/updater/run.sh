@@ -95,23 +95,31 @@ check "versión, compose y base de datos de antes" '[ "$(envv TPV_VERSION)" = 1.
 check "«puerta» (que no existía) retirada" '[ -z "$(running puerta)" ]'
 check "scripts del equipo de antes" 'grep -q viejo "$ROOT_PREFIX/usr/local/bin/tpv-update" && [ ! -f "$ROOT_PREFIX/etc/systemd/system/tpv-recuperar.service" ]'
 check "resultado «vuelta_atras» y la pantalla lo dice" '[ "$(jget $TPV_DIR/estado/ultima.json resultado)" = vuelta_atras ] && [ "$(jget $TPV_DIR/estado/progreso.json estado)" = vuelta_atras ]'
-check "la pendiente sigue, para el próximo cierre (1 intento)" '[ "$(jget $TPV_DIR/estado/pendiente.json estado)" = pospuesta ] && [ "$(jget $TPV_DIR/estado/pendiente.json intentos)" = 1 ]'
+check "fallo de la versión: la pendiente pasa a «fallida» con el motivo (no se reintenta)" '[ "$(jget $TPV_DIR/estado/pendiente.json estado)" = fallida ] && grep -q "health check" $TPV_DIR/estado/pendiente.json'
 check "se puede volver atrás sin enviar nada: las dos imágenes siguen" '[ -f "$FAKE/img/tpv-hosteleria:1.2.0" ] && [ -f "$FAKE/img/tpv-hosteleria:1.3.0" ]'
 
 echo "▸ «puerta» que no arranca tras actualizar: vuelta atrás"
 setup
 FAKE_UNHEALTHY="puerta@1.3.0" update --release "$TPV_DIR/releases/1.3.0"
-check "cuenta como fallo" '[ "$CODE" = 1 ] && [ "$(envv TPV_VERSION)" = 1.2.0 ]'
+check "cuenta como fallo (fallida)" '[ "$CODE" = 1 ] && [ "$(envv TPV_VERSION)" = 1.2.0 ] && [ "$(jget $TPV_DIR/estado/pendiente.json estado)" = fallida ]'
 
 echo "▸ Migración fallida: vuelta atrás"
 setup
 FAKE_MIGRATE_FAIL=1.3.0 update --release "$TPV_DIR/releases/1.3.0"
 check "vuelve a la 1.2.0 con la base de datos de antes" '[ "$CODE" = 1 ] && [ "$(envv TPV_VERSION)" = 1.2.0 ] && [ "$(cat $FAKE/db)" = esquema-1.2.0 ]'
 
-echo "▸ A los 3 intentos fallidos se deja de reintentar"
+echo "▸ La copia no se puede hacer: aplazada, no fallida"
 setup
-for i in 1 2 3; do FAKE_UNHEALTHY="app@1.3.0" update --release "$TPV_DIR/releases/1.3.0"; done
-check "pendiente «fallida»" '[ "$(jget $TPV_DIR/estado/pendiente.json estado)" = fallida ] && [ "$(jget $TPV_DIR/estado/pendiente.json intentos)" = 3 ]'
+mkdir -p /fakebin2; printf '#!/bin/sh\ncase "$*" in *tpv:backup*) exit 1;; esac\nexec /fakebin/docker "$@"\n' > /fakebin2/docker; chmod +x /fakebin2/docker
+OUT="$(PATH="/fakebin2:$PATH" bash "$UPDATE" --release "$TPV_DIR/releases/1.3.0" 2>&1)"; CODE=$?
+check "no actualiza, no cambia nada y la pendiente sigue «pospuesta»" '[ "$CODE" != 0 ] && [ "$(envv TPV_VERSION)" = 1.2.0 ] && [ "$(jget $TPV_DIR/estado/pendiente.json estado)" = pospuesta ]'
+
+echo "▸ Actualización automática antigua (AUTO_UPDATE_AT)"
+setup
+mkdir -p "$ROOT_PREFIX/etc/cron.d"; echo "30 4 * * * root /usr/local/bin/tpv-update latest" > "$ROOT_PREFIX/etc/cron.d/tpv-update"
+echo "AUTO_UPDATE_AT=04:30" >> "$TPV_DIR/.env"
+update --release "$TPV_DIR/releases/1.3.0"
+check "se quitan el cron y la variable, y se registra" '[ "$CODE" = 0 ] && [ ! -e "$ROOT_PREFIX/etc/cron.d/tpv-update" ] && ! grep -q AUTO_UPDATE_AT "$TPV_DIR/.env" && grep -q "actualización automática antigua" "$TPV_DIR/estado/actualizaciones.log"'
 
 echo "▸ Equipo que descargaba de GHCR: pasa a imagen local"
 setup ghcr.io/icorebyte/tpv-hosteleria
@@ -140,7 +148,7 @@ echo "esquema-a-medias" > "$FAKE/db"; rm -f "$FAKE/run/app" "$FAKE/run/queue" "$
 printf '{"version":"1.3.0","anterior":"1.2.0","imagen_anterior":"tpv-hosteleria","fase":"migraciones","inicio":"2026-12-02T03:10:00+01:00","pid":999999}\n' > "$TPV_DIR/estado/en-curso.json"
 update --recuperar
 check "al arrancar: vuelve a la 1.2.0 con los datos de antes" '[ "$(envv TPV_VERSION)" = 1.2.0 ] && [ "$(cat $FAKE/db)" = esquema-1.2.0 ] && [ "$(running app)" = 1.2.0 ] && cmp -s /tmp/compose-original "$TPV_DIR/compose.yaml"'
-check "lo registra y deja la pendiente para el próximo cierre" 'grep -q "interrumpida" "$TPV_DIR/estado/actualizaciones.log" && [ "$(jget $TPV_DIR/estado/pendiente.json estado)" = pospuesta ] && [ ! -f "$TPV_DIR/estado/en-curso.json" ]'
+check "lo registra y deja la pendiente para el próximo cierre (el corte no cuenta como fallo)" 'grep -q "interrumpida" "$TPV_DIR/estado/actualizaciones.log" && [ "$(jget $TPV_DIR/estado/pendiente.json estado)" = pospuesta ] && [ "$(jget $TPV_DIR/estado/ultima.json resultado)" = interrumpida ] && [ ! -f "$TPV_DIR/estado/en-curso.json" ]'
 setup
 rm -f "$FAKE/run/queue" "$FAKE/run/scheduler"
 printf '{"version":"1.3.0","anterior":"1.2.0","imagen_anterior":"tpv-hosteleria","fase":"copia","inicio":"2026-12-02T03:10:00+01:00","pid":999999}\n' > "$TPV_DIR/estado/en-curso.json"
