@@ -6,8 +6,10 @@
         :disabled="!product.available"
         @click="$emit('select', product)"
     >
-        <span v-if="flags" class="c-product-card__flags">{{ flags }}</span>
-        <span class="c-product-card__name">{{ product.name }}</span>
+        <span class="c-product-card__head">
+            <span class="c-product-card__name">{{ product.name }}</span>
+            <span v-if="flags" class="c-product-card__flags">{{ flags }}</span>
+        </span>
         <span class="c-product-card__price">{{ product.available ? priceText : 'Agotado' }}</span>
     </button>
 </template>

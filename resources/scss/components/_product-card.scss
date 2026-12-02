@@ -23,7 +23,17 @@
         background: $color-surface-3;
     }
 
+    // Nombre y etiqueta («Menú», «½», «⋯») en la misma fila: la etiqueta ocupa su sitio y el
+    // nombre baja de línea antes de pisarla.
+    &__head {
+        display: flex;
+        align-items: flex-start;
+        gap: $space-1;
+    }
+
     &__name {
+        flex: 1;
+        min-width: 0;
         font-size: $font-size-base;
         font-weight: $font-weight-bold;
         line-height: 1.15;
@@ -36,9 +46,10 @@
     }
 
     &__flags {
-        position: absolute;
-        top: $space-1;
-        right: $space-2;
+        flex: none;
+        margin-right: -$space-1;
+        padding-top: 2px;
+        overflow-wrap: normal;
         font-size: $font-size-xs;
         color: $color-text-muted;
     }
