@@ -1,0 +1,46 @@
+#!/usr/bin/env bash
+# Prepara el PC del taller (Debian 13) para publicar y desplegar (una vez; se puede repetir
+# para actualizar los scripts del taller). Como root, desde una copia del repositorio:
+#
+#   sudo scripts/taller/preparar-taller git@github.com:<usuario>/TPViCoreByte.git
+#
+# - zstd, jq y git; /srv/tpv/{repo,releases,build} y /srv/tpv/equipos.txt
+# - deploy key de SOLO LECTURA en /root/.ssh/tpv-deploy (la pública se añade en GitHub:
+#   repositorio → Settings → Deploy keys → Add, SIN «Allow write access»)
+# - el repositorio en /srv/tpv/repo (git fetch con esa clave) y los scripts del taller en
+#   /usr/local/bin (tpv-publicar, tpv-desplegar, tpv-estado)
+# El taller es además un TPV normal (/opt/tpv, instalado con install.sh): tpv-publicar lo
+# actualiza primero. Seguridad del taller: docs/actualizar-a-mano.md.
+set -euo pipefail
+[ "$(id -u)" = 0 ] || { echo "Con sudo." >&2; exit 1; }
+HERE="$(cd "$(dirname "$0")" && pwd)"
+URL="${1:-}"
+DIR=/srv/tpv
+KEY=/root/.ssh/tpv-deploy
+
+apt-get install -y -qq zstd jq git >/dev/null
+install -d -m 750 "$DIR" "$DIR/releases" "$DIR/build"
+[ -f "$DIR/equipos.txt" ] || cat > "$DIR/equipos.txt" <<'TXT'
+# Equipos para tpv-desplegar y tpv-estado: nombre (puede llevar espacios) y host de Tailscale.
+# nombre                     host de Tailscale
+Taller                       taller
+TXT
+
+install -d -m 700 /root/.ssh
+if [ ! -f "$KEY" ]; then
+    ssh-keygen -q -t ed25519 -N '' -C "tpv-taller-solo-lectura" -f "$KEY"
+    echo
+    echo "Deploy key nueva. Añádela en GitHub (repositorio → Settings → Deploy keys → Add,"
+    echo "título «Taller (solo lectura)», SIN marcar «Allow write access»):"
+    echo; cat "$KEY.pub"; echo
+    read -r -p "Pulsa Intro cuando esté añadida… " _ </dev/tty || true
+fi
+export GIT_SSH_COMMAND="ssh -i $KEY -o IdentitiesOnly=yes -o StrictHostKeyChecking=accept-new"
+if [ ! -d "$DIR/repo/.git" ]; then
+    [ -n "$URL" ] || { echo "Falta la URL del repositorio (git@github.com:…)." >&2; exit 2; }
+    git clone --quiet "$URL" "$DIR/repo"
+fi
+git -C "$DIR/repo" fetch --quiet --tags origin && echo "✓ El taller lee el repositorio con la deploy key."
+
+for s in tpv-publicar tpv-desplegar tpv-estado; do install -m 755 "$HERE/$s" "/usr/local/bin/$s"; done
+echo "✓ tpv-publicar, tpv-desplegar y tpv-estado en /usr/local/bin. Equipos: $DIR/equipos.txt"

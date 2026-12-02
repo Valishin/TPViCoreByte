@@ -1,0 +1,111 @@
+#!/usr/bin/env bash
+# Publica una versión del TPV en el PC del taller (docs/actualizar-a-mano.md).
+#
+#   tpv-publicar v1.3.0            (la etiqueta la creas tú en el Mac: git tag v1.3.0 && git push --tags)
+#   tpv-publicar v1.3.0 --sin-instalar     publica, pero no actualiza el propio taller
+#
+# 1. git fetch (deploy key de solo lectura) y la etiqueta TIENE que existir; se construye
+#    exactamente ese commit, en una copia limpia (git worktree): da igual lo que haya en la
+#    copia de trabajo. No crea commits ni etiquetas.
+# 2. TODAS las pruebas (sin opción de saltarlas): PHP con PostgreSQL, SPA, formato,
+#    instalador y actualizador. Si algo falla, para.
+# 3. Imagen tpv-hosteleria:X.Y.Z con la versión y el commit dentro (la que ve VERI*FACTU;
+#    nunca «dev» ni «-dirty»).
+# 4. Release en /srv/tpv/releases/X.Y.Z: imagen comprimida (zstd), su tpv-update, el
+#    instalador para equipos nuevos y SHA256SUMS. Se conservan las 5 últimas.
+# 5. Actualiza el propio taller (tpv-update, con las mismas comprobaciones: caja cerrada…).
+set -euo pipefail
+
+TALLER_DIR="${TALLER_DIR:-/srv/tpv}"
+REPO="${TPV_REPO:-$TALLER_DIR/repo}"
+RELEASES="${TPV_RELEASES:-$TALLER_DIR/releases}"
+BUILD_DIR="$TALLER_DIR/build"
+DEPLOY_KEY="${TPV_DEPLOY_KEY:-/root/.ssh/tpv-deploy}"
+KEEP=5
+
+TAG=""; INSTALL=1
+for a in "$@"; do
+    case "$a" in
+        --sin-instalar) INSTALL=0 ;;
+        -h|--help) sed -n '2,19p' "$0"; exit 0 ;;
+        -*) echo "Opción desconocida: $a" >&2; exit 2 ;;
+        *) TAG="$a" ;;
+    esac
+done
+[ -n "$TAG" ] || { sed -n '2,6p' "$0" >&2; exit 2; }
+TAG="v${TAG#v}"
+VERSION="${TAG#v}"
+[[ "$VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]] || { echo "Versión no válida: $TAG (vX.Y.Z)." >&2; exit 2; }
+step() { printf '\n\033[1;34m▸ %s\033[0m\n' "$*"; }
+die() { printf '\n\033[31m✗ %s\033[0m\n' "$*" >&2; exit 1; }
+
+[ -d "$REPO/.git" ] || die "No está el repositorio en $REPO (ver scripts/taller/preparar-taller)."
+[ ! -e "$RELEASES/$VERSION/SHA256SUMS" ] || die "La versión $VERSION ya está publicada ($RELEASES/$VERSION). Una versión publicada no se rehace: sube otra etiqueta."
+
+step "Código de $TAG"
+[ -f "$DEPLOY_KEY" ] && export GIT_SSH_COMMAND="ssh -i $DEPLOY_KEY -o IdentitiesOnly=yes -o StrictHostKeyChecking=accept-new"
+git -C "$REPO" fetch --quiet --tags --force origin
+git -C "$REPO" rev-parse -q --verify "refs/tags/$TAG^{commit}" >/dev/null \
+    || die "La etiqueta $TAG no existe. En el Mac: git tag $TAG && git push --tags"
+COMMIT="$(git -C "$REPO" rev-parse --short "$TAG^{commit}")"
+SRC="$BUILD_DIR/$VERSION"
+git -C "$REPO" worktree prune
+rm -rf "$SRC"; mkdir -p "$BUILD_DIR"
+git -C "$REPO" worktree add --quiet --detach "$SRC" "$TAG"
+cleanup() { git -C "$REPO" worktree remove --force "$SRC" >/dev/null 2>&1 || rm -rf "$SRC"; }
+trap cleanup EXIT
+echo "  $TAG = commit $COMMIT"
+
+step "Pruebas (todas)"
+project="tpv-tests-$VERSION"
+if ! TPV_TEST_SRC="$SRC" docker compose -p "$project" -f "$SRC/docker/test/compose.yaml" run --rm --build tests; then
+    TPV_TEST_SRC="$SRC" docker compose -p "$project" -f "$SRC/docker/test/compose.yaml" down -v >/dev/null 2>&1 || true
+    die "Las pruebas fallan: no se publica $VERSION."
+fi
+TPV_TEST_SRC="$SRC" docker compose -p "$project" -f "$SRC/docker/test/compose.yaml" down -v >/dev/null 2>&1 || true
+(cd "$SRC" && scripts/test-installer.sh) || die "Las pruebas del instalador fallan: no se publica $VERSION."
+(cd "$SRC" && scripts/test-updater.sh) || die "Las pruebas del actualizador fallan: no se publica $VERSION."
+# Lo que generaron las pruebas (vendor, node_modules, .env) no entra en la imagen: copia limpia otra vez.
+git -C "$SRC" clean -fdxq && git -C "$SRC" checkout -q --force "$TAG"
+
+step "Imagen tpv-hosteleria:$VERSION"
+docker build -q -f "$SRC/docker/production/Dockerfile" \
+    --build-arg "APP_VERSION=$VERSION" --build-arg "APP_COMMIT=$COMMIT" \
+    -t "tpv-hosteleria:$VERSION" "$SRC" >/dev/null
+inner="$(docker inspect -f '{{ index .Config.Labels "org.opencontainers.image.version" }}' "tpv-hosteleria:$VERSION")"
+revision="$(docker inspect -f '{{ index .Config.Labels "org.opencontainers.image.revision" }}' "tpv-hosteleria:$VERSION")"
+[ "$inner" = "$VERSION" ] && [ "$revision" = "$COMMIT" ] || die "La imagen dice versión «$inner» y commit «$revision» (se esperaba $VERSION y $COMMIT)."
+docker run --rm --entrypoint php "tpv-hosteleria:$VERSION" -r 'echo getenv("APP_VERSION");' | grep -qx "$VERSION" \
+    || die "APP_VERSION dentro de la imagen no es $VERSION."
+
+step "Release en $RELEASES/$VERSION"
+OUT="$RELEASES/$VERSION"
+rm -rf "$OUT.tmp"; mkdir -p "$OUT.tmp"
+docker save "tpv-hosteleria:$VERSION" | zstd -q -T0 -10 -o "$OUT.tmp/tpv-hosteleria-$VERSION.tar.zst"
+# El tpv-update de ESTA versión (el que la instala en cada equipo) y el instalador para equipos nuevos.
+docker run --rm --entrypoint cat "tpv-hosteleria:$VERSION" /app/scripts/host/tpv-update > "$OUT.tmp/tpv-update"
+chmod 755 "$OUT.tmp/tpv-update"
+docker run --rm --entrypoint tar "tpv-hosteleria:$VERSION" -C /app -cf - install.sh scripts docker-compose.prod.yml docker/production/env.example \
+    | { d="$(mktemp -d)"; mkdir -p "$d/tpv-$VERSION"; tar -x -C "$d/tpv-$VERSION"; echo "$VERSION" > "$d/tpv-$VERSION/.tpv-version"
+        tar -C "$d" -czf - "tpv-$VERSION"; rm -rf "$d"; } > "$OUT.tmp/tpv-instalador-$VERSION.tar.gz"
+(cd "$OUT.tmp" && sha256sum "tpv-hosteleria-$VERSION.tar.zst" tpv-update "tpv-instalador-$VERSION.tar.gz" > SHA256SUMS)
+printf 'version=%s\ncommit=%s\netiqueta=%s\npublicada=%s\n' "$VERSION" "$COMMIT" "$TAG" "$(date -Iseconds)" > "$OUT.tmp/release.txt"
+mv "$OUT.tmp" "$OUT"
+du -h "$OUT/tpv-hosteleria-$VERSION.tar.zst" | awk '{print "  imagen comprimida: "$1}'
+# Las 5 últimas (las imágenes de las borradas, fuera también).
+for old in $(ls -1 "$RELEASES" | grep -E '^[0-9]+\.[0-9]+\.[0-9]+$' | sort -V | head -n -"$KEEP"); do
+    rm -rf "${RELEASES:?}/$old"; echo "  borrada la release antigua $old"
+done
+
+if [ "$INSTALL" = 1 ] && [ -f /opt/tpv/.env ]; then
+    step "Actualizando el propio taller"
+    if "$OUT/tpv-update" --release "$OUT"; then
+        echo "✓ Taller en $VERSION. Pruébalo con las dos impresoras antes de desplegar."
+    else
+        code=$?
+        [ "$code" = 4 ] && echo "El taller no se ha actualizado (ver el motivo arriba). Cuando se pueda: sudo $OUT/tpv-update --release $OUT"
+        exit "$code"
+    fi
+fi
+echo
+echo "✓ Publicada $VERSION ($COMMIT). Siguiente: tpv-desplegar <equipo> $VERSION"

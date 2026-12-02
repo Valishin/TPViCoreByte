@@ -187,6 +187,93 @@ setup; echo '{"fase":"migraciones","pid":1}' > "$TPV_DIR/estado/en-curso.json"; 
 FAKE_VIGILAR='instalar' vigil
 check "con una actualización en curso: no hace nada" '[ ! -s "$FAKE/llamadas" ] && [ "$(envv TPV_VERSION)" = 1.2.0 ]'
 
+echo "▸ Taller: tpv-desplegar y tpv-estado (Tailscale simulado)"
+command -v jq >/dev/null || { apt-get update -qq >/dev/null 2>&1; apt-get install -y -qq jq >/dev/null 2>&1; }
+cp "$SRC/tests/updater/fake-tailscale" /fakebin/tailscale; chmod +x /fakebin/tailscale
+export TALLER_DIR=/tmp/taller FAKE_TS_STATUS=/tmp/ts-status
+DESPLEGAR="$SRC/scripts/taller/tpv-desplegar"; ESTADO="$SRC/scripts/taller/tpv-estado"
+equipo() { # equipo <host> [imagen]: un equipo en 1.2.0 sin release ni pendiente
+    local e="/tmp/eq/$1"
+    TPV_DIR="$e/opt/tpv" FAKE="$e/fake" ROOT_PREFIX="$e/raiz" setup "${2:-tpv-hosteleria}"
+    rm -rf "$e/opt/tpv/releases/1.3.0" "$e/opt/tpv/estado/pendiente.json"
+    : > "$e/env"
+}
+taller() {
+    rm -rf /tmp/taller /tmp/eq; mkdir -p /tmp/taller/releases/1.3.0
+    local r=/tmp/taller/releases/1.3.0
+    echo "IMAGEN tpv-hosteleria:1.3.0 1.3.0" > "$r/tpv-hosteleria-1.3.0.tar.zst"
+    cp "$UPDATE" "$r/tpv-update"; chmod 755 "$r/tpv-update"; echo instalador > "$r/tpv-instalador-1.3.0.tar.gz"
+    (cd "$r" && sha256sum tpv-hosteleria-1.3.0.tar.zst tpv-update tpv-instalador-1.3.0.tar.gz > SHA256SUMS)
+    printf '# nombre  host\nBar X          tpv-bar-x\nBar Y          tpv-bar-y\nApagado        tpv-off\n' > /tmp/taller/equipos.txt
+    printf '100.64.0.2  tpv-bar-x  tagged-devices linux  -\n100.64.0.3  tpv-bar-y  tagged-devices linux  idle\n100.64.0.4  tpv-off  tagged-devices linux  offline, last seen 2d ago\n' > /tmp/ts-status
+    equipo tpv-bar-x; equipo tpv-bar-y; mkdir -p /tmp/eq/tpv-off
+}
+desplegar() { OUT="$(bash "$DESPLEGAR" "$@" 2>&1)"; CODE=$?; }
+eqv() { grep -E "^TPV_VERSION=" "/tmp/eq/$1/opt/tpv/.env" | cut -d= -f2-; }
+
+taller
+desplegar "Bar X" 1.3.0 --ahora
+check "--ahora: envía la release, comprueba la suma y actualiza" '[ "$CODE" = 0 ] && [ "$(eqv tpv-bar-x)" = 1.3.0 ] && grep -q "suma comprobada" <<<"$OUT" && grep -q "actualizado a 1.3.0" <<<"$OUT"'
+check "…y enseña el resultado que deja el equipo" 'grep -q "\"resultado\":\"ok\"" <<<"$OUT"'
+desplegar tpv-bar-x 1.3.0 --ahora
+check "otra vez: ya está en esa versión, no envía nada" '[ "$CODE" = 0 ] && grep -q "ya está en 1.3.0" <<<"$OUT" && ! grep -q enviando <<<"$OUT"'
+taller; mkdir -p /tmp/eq/tpv-bar-x/opt/tpv/releases/1.3.0; cp /tmp/taller/releases/1.3.0/{tpv-hosteleria-1.3.0.tar.zst,tpv-update} /tmp/eq/tpv-bar-x/opt/tpv/releases/1.3.0/
+grep -v instalador /tmp/taller/releases/1.3.0/SHA256SUMS > /tmp/eq/tpv-bar-x/opt/tpv/releases/1.3.0/SHA256SUMS
+desplegar "Bar X" 1.3.0 --ahora
+check "release ya enviada (y buena): no la reenvía" '[ "$CODE" = 0 ] && grep -q "ya tiene la release" <<<"$OUT" && ! grep -q enviando <<<"$OUT" && [ "$(eqv tpv-bar-x)" = 1.3.0 ]'
+
+taller
+FAKE_CORRUPT=1 desplegar "Bar X" 1.3.0 --ahora
+check "suma que no coincide: no deja nada y lo dice" '[ "$CODE" != 0 ] && grep -q "La suma no coincide" <<<"$OUT" && [ ! -d /tmp/eq/tpv-bar-x/opt/tpv/releases/1.3.0 ] && [ ! -d /tmp/eq/tpv-bar-x/opt/tpv/releases/1.3.0.tmp ] && [ "$(eqv tpv-bar-x)" = 1.2.0 ]'
+
+taller
+echo 'export FAKE_CHECK_FAIL="La caja está abierta: haz el cierre Z."' > /tmp/eq/tpv-bar-x/env
+desplegar "Bar X" 1.3.0 --ahora
+check "caja abierta: no actualiza y dice por qué" '[ "$CODE" != 0 ] && grep -q "La caja está abierta" <<<"$OUT" && grep -q "no se cumplen las condiciones" <<<"$OUT" && [ "$(eqv tpv-bar-x)" = 1.2.0 ]'
+
+taller
+echo 'export FAKE_UNHEALTHY="app@1.3.0"' > /tmp/eq/tpv-bar-x/env
+desplegar "Bar X" 1.3.0 --ahora
+check "health check fallido: vuelta atrás y lo dice" '[ "$CODE" != 0 ] && grep -q "vuelta atrás" <<<"$OUT" && [ "$(eqv tpv-bar-x)" = 1.2.0 ]'
+
+taller
+desplegar Apagado 1.3.0
+check "equipo apagado: lo dice y no envía nada" '[ "$CODE" != 0 ] && grep -q "apagado o sin conexión" <<<"$OUT"'
+desplegar "Bar X" Apagado "Bar Y" 1.3.0 --ahora
+check "varios: uno detrás de otro, para en el que falla" '[ "$CODE" != 0 ] && [ "$(eqv tpv-bar-x)" = 1.3.0 ] && [ "$(eqv tpv-bar-y)" = 1.2.0 ] && grep -q "Paro aquí" <<<"$OUT"'
+desplegar "Bar Z" 1.3.0
+check "equipo que no está en la lista" '[ "$CODE" != 0 ] && grep -q "no está en" <<<"$OUT"'
+
+taller
+desplegar "Bar X" 1.3.0
+check "al cerrar, en un equipo sin el aviso del cierre Z: pide --ahora esta primera vez" '[ "$CODE" != 0 ] && grep -q "con --ahora" <<<"$OUT" && [ ! -f /tmp/eq/tpv-bar-x/opt/tpv/estado/pendiente.json ]'
+echo 'export FAKE_HAS_VIGILAR=1' > /tmp/eq/tpv-bar-x/env
+mkdir -p /tmp/eq/tpv-bar-x/raiz/usr/local/sbin; cp "$SRC/scripts/host/tpv-vigilante" /tmp/eq/tpv-bar-x/raiz/usr/local/sbin/; chmod +x /tmp/eq/tpv-bar-x/raiz/usr/local/sbin/tpv-vigilante
+desplegar "Bar X" 1.3.0
+P=/tmp/eq/tpv-bar-x/opt/tpv/estado/pendiente.json
+check "al cerrar (por defecto): la deja pendiente y vuelve enseguida, sin actualizar" '[ "$CODE" = 0 ] && [ "$(jget $P version)" = 1.3.0 ] && [ "$(jget $P estado)" = pendiente ] && grep -q "/opt/tpv/releases/1.3.0" $P && [ "$(eqv tpv-bar-x)" = 1.2.0 ] && grep -q "tras el próximo cierre Z" <<<"$OUT"'
+check "la pendiente lleva la suma de la imagen" '[ "$(jget $P sha256)" = "$(sha256sum /tmp/taller/releases/1.3.0/tpv-hosteleria-1.3.0.tar.zst | cut -d" " -f1)" ]'
+
+echo "▸ tpv-estado"
+echo '{"version":"1.2.0","caja_abierta":true,"pedidos_con_lineas":2,"pedidos_vacios":1,"ultima_copia":"'"$(date -Iseconds -d '-1 hour')"'"}' > /tmp/eq/tpv-bar-x/fake/estado.json
+equipo tpv-bar-y ghcr.io/icorebyte/tpv-hosteleria
+printf '{"version":"1.3.0","release":"/opt/tpv/releases/1.3.0","sha256":"x","depositada":"%s","desde":"%s","intentos":1,"estado":"fallida","motivo":"el health check no pasa"}\n' "$(date -Iseconds)" "$(date -Iseconds)" > /tmp/eq/tpv-bar-y/opt/tpv/estado/pendiente.json
+OUT="$(bash "$ESTADO" 2>&1)"; CODE=$?
+check "tabla con versión, caja, pedidos y pendiente" '[ "$CODE" = 0 ] && grep -q "Bar X" <<<"$OUT" && grep -q "abierta" <<<"$OUT" && grep -q "2 (+1 vacíos)" <<<"$OUT" && grep -q "Pendiente: 1.3.0 desde" <<<"$OUT"'
+check "fallida en rojo, con el motivo" 'grep -q "1.3.0 FALLIDA: el health check no pasa" <<<"$OUT"'
+check "equipo apagado: sin conexión" 'grep -q "sin conexión" <<<"$OUT"'
+check "equipos aún en GHCR: no revocar el token todavía" 'grep -q "Quedan 1 equipo(s) con origen GHCR" <<<"$OUT"'
+sed -i -E "s/\"depositada\":\"[^\"]*\"/\"depositada\":\"$(date -Iseconds -d '-8 days')\"/; s/fallida/pendiente/" /tmp/eq/tpv-bar-y/opt/tpv/estado/pendiente.json
+OUT="$(bash "$ESTADO" "Bar Y" 2>&1)"
+check "pendiente de hace más de 7 días: en rojo" 'grep -qE "$(printf "\033")\[31mPendiente: 1.3.0" <<<"$OUT"'
+
+taller
+echo 'export FAKE_HAS_VIGILAR=1' > /tmp/eq/tpv-bar-x/env
+mkdir -p /tmp/eq/tpv-bar-x/raiz/usr/local/sbin; cp "$SRC/scripts/host/tpv-vigilante" /tmp/eq/tpv-bar-x/raiz/usr/local/sbin/; chmod +x /tmp/eq/tpv-bar-x/raiz/usr/local/sbin/tpv-vigilante
+desplegar "Bar X" 1.3.0
+desplegar --cancelar "Bar X"
+check "--cancelar: quita la pendiente" '[ "$CODE" = 0 ] && [ ! -f /tmp/eq/tpv-bar-x/opt/tpv/estado/pendiente.json ]'
+
 echo
 echo "Resultado: $PASS correctas, $FAIL fallidas"
 [ "$FAIL" = 0 ]

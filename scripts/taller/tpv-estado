@@ -1,0 +1,122 @@
+#!/usr/bin/env bash
+# Estado de todos los equipos de /srv/tpv/equipos.txt, por Tailscale SSH (desde el taller;
+# desde el Mac: scripts/taller/tpv estado).
+#
+#   tpv-estado            tabla: nombre, en línea, versión, origen, caja, pedidos abiertos,
+#                         última copia, actualización pendiente y última actualización
+#   tpv-estado "Bar X"    solo esos equipos
+#
+# En rojo: equipo sin conexión, pendiente «fallida» (con el motivo), pendiente de hace más de
+# 7 días, copia de hace más de 48 h o última actualización que volvió atrás.
+# «Origen GHCR»: aún descarga con tu token personal; cuando no quede ninguno, se puede revocar.
+set -uo pipefail
+
+TALLER_DIR="${TALLER_DIR:-/srv/tpv}"
+EQUIPOS="${TPV_EQUIPOS:-$TALLER_DIR/equipos.txt}"
+TS="${TAILSCALE:-tailscale}"
+command -v jq >/dev/null || { echo "Falta jq (sudo apt install jq)." >&2; exit 1; }
+[ -f "$EQUIPOS" ] || { echo "Falta $EQUIPOS (nombre y host de Tailscale por línea)." >&2; exit 1; }
+
+RED=$'\033[31m'; GREEN=$'\033[32m'; DIM=$'\033[2m'; OFF=$'\033[0m'
+NOW="$(date +%s)"
+online() { "$TS" status 2>/dev/null | awk -v h="$1" '$2 == h && $0 !~ /offline/ { found = 1 } END { exit !found }'; }
+age_h() { local t; t="$(date -d "$1" +%s 2>/dev/null)" || { echo 999999; return; }; echo $(( (NOW - t) / 3600 )); }
+short() { date -d "$1" '+%d/%m %H:%M' 2>/dev/null || echo "—"; }
+
+# Lo que se lee del equipo, en una sola conexión (sin jq ni nada instalado allí).
+read -r -d '' PROBE <<'SH'
+cd /opt/tpv 2>/dev/null || exit 3
+echo "version=$(grep -E '^TPV_VERSION=' .env | tail -1 | cut -d= -f2-)"
+echo "imagen=$(grep -E '^TPV_IMAGE=' .env | tail -1 | cut -d= -f2-)"
+echo "estado=$(docker compose exec -T app php artisan tpv:estado --json 2>/dev/null | tail -1)"
+echo "pendiente=$(cat estado/pendiente.json 2>/dev/null)"
+echo "ultima=$(cat estado/ultima.json 2>/dev/null)"
+SH
+
+rows=(); ghcr=0; problems=0; unknown=0
+filter=("$@")
+while IFS= read -r line; do
+    [[ "$line" =~ ^[[:space:]]*(#|$) ]] && continue
+    host="$(awk '{print $NF}' <<<"$line")"
+    name="$(sed -E 's/[[:space:]]+[^[:space:]]+[[:space:]]*$//; s/^[[:space:]]+//' <<<"$line")"
+    if [ "${#filter[@]}" -gt 0 ]; then
+        match=0; for f in "${filter[@]}"; do [ "${f,,}" = "${name,,}" ] || [ "${f,,}" = "${host,,}" ] && match=1; done
+        [ "$match" = 1 ] || continue
+    fi
+    if ! online "$host"; then
+        rows+=("$name|${RED}sin conexión${OFF}|—|—|—|—|—|—|—"); problems=$((problems + 1)); unknown=$((unknown + 1)); continue
+    fi
+    out="$("$TS" ssh "root@$host" "bash -s" <<<"$PROBE" 2>/dev/null)" || { rows+=("$name|${RED}sin acceso SSH${OFF}|—|—|—|—|—|—|—"); problems=$((problems + 1)); unknown=$((unknown + 1)); continue; }
+    get() { sed -n "s/^$1=//p" <<<"$out" | head -1; }
+    version="$(get version)"; image="$(get imagen)"; st="$(get estado)"; pend="$(get pendiente)"; last="$(get ultima)"
+
+    origin=local
+    case "$image" in ghcr.io/*) origin="${RED}GHCR${OFF}"; ghcr=$((ghcr + 1)) ;; esac
+    cash="?"; orders="?"; backup="?"
+    if jq -e . >/dev/null 2>&1 <<<"$st"; then
+        cash="$(jq -r 'if .caja_abierta then "abierta" else "cerrada" end' <<<"$st")"
+        orders="$(jq -r '"\(.pedidos_con_lineas)" + (if .pedidos_vacios > 0 then " (+\(.pedidos_vacios) vacíos)" else "" end)' <<<"$st")"
+        b="$(jq -r '.ultima_copia // empty' <<<"$st")"
+        if [ -z "$b" ]; then backup="${RED}nunca${OFF}"
+        elif [ "$(age_h "$b")" -gt 48 ]; then backup="${RED}$(short "$b")${OFF}"; problems=$((problems + 1))
+        else backup="$(short "$b")"; fi
+    else
+        cash="${DIM}(versión antigua)${OFF}"
+    fi
+
+    pending="—"
+    if jq -e .version >/dev/null 2>&1 <<<"$pend"; then
+        pv="$(jq -r .version <<<"$pend")"; ps="$(jq -r '.estado // "pendiente"' <<<"$pend")"
+        pdep="$(jq -r '.depositada // empty' <<<"$pend")"; pmot="$(jq -r '.motivo // ""' <<<"$pend")"
+        case "$ps" in
+            fallida) pending="${RED}$pv FALLIDA: $pmot${OFF}"; problems=$((problems + 1)) ;;
+            *) pending="Pendiente: $pv desde $(short "$pdep")"
+               [ "$ps" = pospuesta ] && [ -n "$pmot" ] && pending="$pending (pospuesta: $pmot)"
+               if [ "$(age_h "$pdep")" -gt $((7 * 24)) ]; then pending="${RED}$pending${OFF}"; problems=$((problems + 1)); fi ;;
+        esac
+    fi
+
+    result="—"
+    if jq -e .resultado >/dev/null 2>&1 <<<"$last"; then
+        r="$(jq -r .resultado <<<"$last")"; rv="$(jq -r '.version // ""' <<<"$last")"; rf="$(jq -r '.fin // ""' <<<"$last")"
+        case "$r" in
+            ok) result="${GREEN}ok${OFF} $rv $(short "$rf")" ;;
+            vuelta_atras|error) result="${RED}$r $rv $(short "$rf")${OFF}" ;;
+            *) result="$r $rv $(short "$rf")" ;;
+        esac
+    fi
+    rows+=("$name|${GREEN}sí${OFF}|${version:-?}|$origin|$cash|$orders|$backup|$pending|$result")
+done < "$EQUIPOS"
+
+# Tabla (los códigos de color no cuentan para el ancho).
+strip() { sed -E 's/\x1b\[[0-9;]*m//g' <<<"$1"; }
+header="Equipo|En línea|Versión|Origen|Caja|Pedidos|Última copia|Actualización pendiente|Última actualización"
+widths=()
+for r in "$header" "${rows[@]}"; do
+    IFS='|' read -r -a cols <<<"$r"
+    for i in "${!cols[@]}"; do
+        len="$(strip "${cols[$i]}" | wc -m)"; len=$((len - 1))
+        [ "${widths[$i]:-0}" -ge "$len" ] || widths[$i]=$len
+    done
+done
+print_row() {
+    IFS='|' read -r -a cols <<<"$1"
+    for i in "${!cols[@]}"; do
+        local text="${cols[$i]}" pad
+        pad=$(( widths[i] - $(strip "$text" | wc -m) + 1 ))
+        printf '%s%*s  ' "$text" "$pad" ''
+    done
+    echo
+}
+print_row "$header"
+for r in "${rows[@]}"; do print_row "$r"; done
+echo
+if [ "$ghcr" -gt 0 ]; then
+    echo "${RED}Quedan $ghcr equipo(s) con origen GHCR: NO revoques todavía el token personal (pasan a imagen local en su próxima actualización).${OFF}"
+elif [ "$unknown" -gt 0 ] || [ "${#filter[@]}" -gt 0 ]; then
+    echo "Ninguno de los consultados descarga de GHCR, pero no se ha visto a todos: aún no revoques el token personal."
+else
+    echo "Ningún equipo descarga de GHCR: ya puedes revocar el token personal de GitHub."
+fi
+[ "$problems" = 0 ] || echo "${RED}$problems aviso(s) en rojo.${OFF}"
+exit 0

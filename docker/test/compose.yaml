@@ -1,0 +1,33 @@
+# Tests completos del TPV en contenedores (los usa tpv-publicar en el taller):
+#   docker compose -f docker/test/compose.yaml run --rm tests
+# El código a probar se monta en /src (TPV_TEST_SRC; por defecto, la carpeta actual).
+services:
+    pgsql:
+        image: 'postgres:18-alpine'
+        environment:
+            POSTGRES_DB: testing
+            POSTGRES_USER: tpv
+            POSTGRES_PASSWORD: tpv
+        tmpfs: ['/var/lib/postgresql']
+        healthcheck:
+            test: ['CMD-SHELL', 'pg_isready -U tpv -d testing']
+            interval: 2s
+            timeout: 3s
+            retries: 30
+
+    tests:
+        build:
+            context: .
+            dockerfile: Dockerfile
+        volumes:
+            - '${TPV_TEST_SRC:-../..}:/src'
+        environment:
+            DB_CONNECTION: pgsql
+            DB_HOST: pgsql
+            DB_PORT: '5432'
+            DB_USERNAME: tpv
+            DB_PASSWORD: tpv
+        depends_on:
+            pgsql:
+                condition: service_healthy
+        entrypoint: ['bash', '/src/docker/test/run-tests.sh']
