@@ -1,0 +1,24 @@
+<!doctype html>
+<html lang="es">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Actualizando el TPV</title>
+    <link rel="stylesheet" href="/actualizando/estilo.css">
+</head>
+<body>
+    <!-- La sirve «puerta» mientras la app está parada: sin dependencias, sin red externa. -->
+    <main id="tpv-actualizando" class="u" aria-live="polite">
+        <h1 class="u__title" data-title>Actualizando el TPV</h1>
+        <p class="u__warn" data-warn>No apagues el equipo</p>
+        <ol class="u__steps" data-steps></ol>
+        <div class="u__bar" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" data-bar>
+            <span class="u__fill" data-fill></span>
+        </div>
+        <p class="u__msg" data-msg>Preparando…</p>
+        <p class="u__time" data-time></p>
+        <button type="button" class="u__btn" data-back hidden>Volver a la TPV</button>
+    </main>
+    <script type="module" src="/actualizando/app.js"></script>
+</body>
+</html>

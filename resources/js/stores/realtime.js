@@ -1,3 +1,4 @@
+import { goToUpdateScreen } from '@/utils/updateScreen';
 import { defineStore } from 'pinia';
 import echo from '@/services/echo';
 import { useFloorStore } from './floor';
@@ -38,6 +39,9 @@ export const useRealtimeStore = defineStore('realtime', {
             const notices = useNoticesStore();
             const catalog = useCatalogStore();
             const takeaway = useTakeawayStore();
+
+            // El equipo se va a actualizar: todas las pantallas a «Actualizando» (también repartidores).
+            echo.private('pos').listen('.update.starting', () => goToUpdateScreen());
 
             // Repartidor: solo le interesan sus repartos ("Mis repartos" vigila takeaway.version).
             if (useSessionStore().isCourier) {

@@ -58,6 +58,9 @@ RUN set -eux; \
 
 COPY docker/production/php.ini /usr/local/etc/php/conf.d/zz-tpv.ini
 COPY docker/production/Caddyfile /etc/frankenphp/Caddyfile
+COPY docker/production/Caddyfile.puerta /etc/frankenphp/Caddyfile.puerta
+# Pantalla «Actualizando» (la sirve «puerta» con la app parada).
+COPY docker/production/puerta /srv/puerta
 COPY docker/production/entrypoint.sh /usr/local/bin/tpv-entrypoint
 
 WORKDIR /app

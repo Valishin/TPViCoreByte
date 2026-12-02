@@ -1,0 +1,69 @@
+# «puerta»: la entrada del TPV en el puerto 80. Siempre encendida (restart: always),
+# también mientras la app está parada por una actualización. Usa la misma imagen
+# (FrankenPHP lleva Caddy dentro), sin PHP: solo reparte.
+#
+#   - Todo va a la app (app:80), que a su vez pasa /app y /apps a Reverb.
+#   - /actualizando/ es una página estática que sigue el progreso de tpv-update
+#     (/actualizando/progreso.json, que el equipo escribe en /opt/tpv/estado).
+#   - Si la app no responde: las páginas van a /actualizando/ y la API contesta 503
+#     con la cabecera X-TPV-Actualizando (la SPA se va a esa página).
+{
+	auto_https off
+	admin off
+	servers {
+		trusted_proxies static private_ranges
+	}
+}
+
+:80 {
+	encode zstd gzip
+
+	# Salud de la propia puerta (healthcheck del compose).
+	handle /actualizando/salud {
+		header Cache-Control no-store
+		respond "ok" 200
+	}
+
+	handle /actualizando/progreso.json {
+		root * /var/tpv/estado
+		rewrite * /progreso.json
+		header Cache-Control no-store
+		file_server
+	}
+
+	handle /actualizando/* {
+		root * /srv/puerta
+		header Cache-Control no-store
+		file_server
+	}
+
+	handle {
+		reverse_proxy app:80 {
+			# Respuesta rápida si la app está parada: a la página de actualización.
+			lb_try_duration 0s
+			transport http {
+				dial_timeout 2s
+			}
+		}
+	}
+
+	handle_errors 502 503 504 {
+		@api path /api/* /app/* /apps/* /broadcasting/* /livewire/* /sanctum/*
+		handle @api {
+			header X-TPV-Actualizando 1
+			header Content-Type application/json
+			header Cache-Control no-store
+			respond `{"message":"El TPV se está actualizando o no responde. Vuelve a intentarlo en unos minutos."}` 503
+		}
+		handle {
+			header Cache-Control no-store
+			redir * /actualizando/?desde={path} 302
+		}
+	}
+
+	log {
+		output stderr
+		format console
+		level WARN
+	}
+}

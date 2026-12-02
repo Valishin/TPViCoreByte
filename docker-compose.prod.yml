@@ -6,8 +6,10 @@
 #
 #   docker compose up -d          docker compose ps          docker compose logs -f app
 #
-# Un solo puerto (80): FrankenPHP sirve la app y pasa /app y /apps a Reverb
-# (websockets). Sin Vite: los assets van compilados dentro de la imagen.
+# Un solo puerto (80), el de «puerta»: siempre encendida, reparte a la app y,
+# mientras la app está parada por una actualización, sirve la pantalla
+# «Actualizando» (/actualizando/). La app (FrankenPHP) pasa /app y /apps a
+# Reverb (websockets). Sin Vite: los assets van compilados dentro de la imagen.
 
 x-logging: &logging
     driver: local            # comprimido y con rotación
@@ -27,6 +29,8 @@ x-app: &app
         - '/opt/tpv/host/tailscale:/var/tpv/host/tailscale'
         # Discos USB para las copias (los monta el equipo, tpv-disco): rslave para ver los que se conectan después.
         - '/opt/tpv/host/discos:/var/tpv/discos:rslave'
+        # Estado de las actualizaciones (pendiente, progreso, última): lo escribe el equipo; la app solo lo lee.
+        - '/opt/tpv/estado:/var/tpv/estado:ro'
     networks: [tpv]
     depends_on:
         pgsql:
@@ -40,10 +44,28 @@ x-worker-health: &worker-health
     start_period: 30s
 
 services:
-    app:
-        <<: *app
+    # Entrada del TPV: la misma imagen, solo Caddy (sin PHP ni base de datos), para que
+    # responda también con la app parada. Si no arranca tras actualizar, tpv-update vuelve atrás.
+    puerta:
+        image: '${TPV_IMAGE:-ghcr.io/icorebyte/tpv-hosteleria}:${TPV_VERSION:-latest}'
+        restart: always
+        entrypoint: ['frankenphp', 'run', '--config', '/etc/frankenphp/Caddyfile.puerta']
         ports:
             - '${APP_HTTP_PORT:-80}:80'
+        volumes:
+            - '/opt/tpv/estado:/var/tpv/estado:ro'
+        networks: [tpv]
+        logging: *logging
+        mem_limit: 96m
+        healthcheck:
+            test: ['CMD', 'curl', '-fsS', '-o', '/dev/null', 'http://localhost/actualizando/salud']
+            interval: 10s
+            timeout: 3s
+            retries: 3
+            start_period: 5s
+
+    app:
+        <<: *app
         mem_limit: 768m
         healthcheck:
             test: ['CMD', 'curl', '-fsS', '-o', '/dev/null', 'http://localhost/api/health']

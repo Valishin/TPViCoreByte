@@ -1,4 +1,5 @@
 import axios from 'axios';
+import { goToUpdateScreen, isUpdateResponse } from '@/utils/updateScreen';
 
 /**
  * Cliente HTTP de la SPA.
@@ -15,6 +16,12 @@ const api = axios.create({
         Accept: 'application/json',
         'X-Requested-With': 'XMLHttpRequest',
     },
+});
+
+// La app está parada por una actualización («puerta» contesta 503 + X-TPV-Actualizando).
+api.interceptors.response.use(undefined, (error) => {
+    if (isUpdateResponse(error?.response)) goToUpdateScreen();
+    return Promise.reject(error);
 });
 
 /** Pide la cookie CSRF antes de un login u otra petición con estado. */

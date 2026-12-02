@@ -1,0 +1,56 @@
+import { describe, expect, it } from 'vitest';
+import { PHASES, elapsed, safeReturn, view } from '../../docker/production/puerta/actualizando/app.js';
+import { isUpdateResponse, updateScreenUrl } from '@/utils/updateScreen';
+
+const now = Date.parse('2026-12-02T10:03:05Z');
+const start = Date.parse('2026-12-02T10:00:00Z');
+
+describe('Pantalla «Actualizando» (puerta)', () => {
+    it('en curso: versión, «no apagues», fase actual y tiempo', () => {
+        const v = view({ estado: 'en_curso', version: '1.3.0', fase: 'migraciones', inicio: '2026-12-02T10:00:00Z' }, false, now, now);
+        expect(v.title).toBe('Actualizando a la versión 1.3.0');
+        expect(v.warn).toBe('No apagues el equipo');
+        expect(v.steps.map((s) => s.state)).toEqual(['done', 'done', 'current', 'pending', 'pending']);
+        expect(v.msg).toBe('Migraciones…');
+        expect(v.time).toBe('Tiempo: 3:05');
+        expect(v.percent).toBe(50);
+        expect(v.goHome).toBe(false);
+    });
+
+    it('terminada: vuelve a la TPV cuando la app responde', () => {
+        expect(view({ estado: 'ok', version: '1.3.0' }, false, now, start).goHome).toBe(false);
+        const v = view({ estado: 'ok', version: '1.3.0' }, true, now, start);
+        expect(v.goHome).toBe(true);
+        expect(v.steps.every((s) => s.state === 'done')).toBe(true);
+    });
+
+    it('vuelta atrás: sigue la versión anterior', () => {
+        const v = view({ estado: 'vuelta_atras', version: '1.3.0', version_anterior: '1.2.0', fase: 'comprobacion' }, true, now, start);
+        expect(v.title).toBe('No se ha podido actualizar');
+        expect(v.msg).toBe('No se ha podido actualizar; sigue funcionando la versión anterior (1.2.0).');
+        expect(v.showBack).toBe(true);
+        expect(v.steps[4].state).toBe('failed');
+    });
+
+    it('sin actualización: a la TPV si responde; si no, reintenta', () => {
+        expect(view(null, true, now, start).goHome).toBe(true);
+        expect(view(null, false, now, start).title).toBe('El TPV no responde');
+    });
+
+    it('vuelve solo a rutas de este TPV', () => {
+        expect(safeReturn('/mesas/pedido/3')).toBe('/mesas/pedido/3');
+        expect(safeReturn('//otra.web')).toBe('/');
+        expect(safeReturn('https://otra.web')).toBe('/');
+        expect(safeReturn('/actualizando/')).toBe('/');
+        expect(elapsed(61000)).toBe('1:01');
+        expect(PHASES).toHaveLength(5);
+    });
+});
+
+describe('La SPA se va a «Actualizando»', () => {
+    it('con el 503 de «puerta» (y no con cualquier 503)', () => {
+        expect(isUpdateResponse({ status: 503, headers: { 'x-tpv-actualizando': '1' } })).toBe(true);
+        expect(isUpdateResponse({ status: 503, headers: {} })).toBe(false);
+        expect(updateScreenUrl('/mesas/pedido/3')).toBe('/actualizando/?desde=%2Fmesas%2Fpedido%2F3');
+    });
+});
