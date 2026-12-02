@@ -1,47 +1,43 @@
 #!/usr/bin/env bash
-# Repositorio privado en GitHub y nombre real de la imagen en GHCR.
+# Nombre real de la imagen en GHCR (organización icorebyte) y del repositorio del código.
 #
-#   scripts/github-setup.sh <usuario-de-github> [nombre-del-repo]
+#   scripts/github-setup.sh icorebyte TPViCoreByte
+#   scripts/github-setup.sh <organización> <repo> [nombre-de-la-imagen]   (imagen: tpv-hosteleria)
 #
-# 1. Cambia ghcr.io/CAMBIAR/… por ghcr.io/<usuario>/… (en minúsculas, como exige
-#    GHCR) en el compose, la plantilla del .env, el instalador y build-image.sh,
-#    y hace commit.
-# 2. Con GitHub CLI (gh auth login hecho): crea el repositorio PRIVADO y sube
-#    todas las ramas y etiquetas con su historial. Sin gh, dice qué hacer.
+# Cambia ghcr.io/<lo que haya>/tpv-hosteleria por ghcr.io/<organización>/<imagen> (en
+# minúsculas, como exige GHCR) y el enlace al código en el compose, la plantilla del .env,
+# el instalador y build-image.sh, y hace commit. No crea ni mueve repositorios: eso se hace
+# en GitHub (ver docs/github-y-credenciales.md, «Transferir el repositorio»).
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
-USER_NAME="${1:-}"; REPO="${2:-tpv-hosteleria}"
-[[ "$USER_NAME" =~ ^[A-Za-z0-9-]+$ ]] || { echo "Uso: scripts/github-setup.sh <usuario-de-github> [repo]" >&2; exit 2; }
-OWNER="$(echo "$USER_NAME" | tr '[:upper:]' '[:lower:]')"
+OWNER_ARG="${1:-}"; REPO="${2:-}"; IMAGE_NAME="${3:-tpv-hosteleria}"
+[[ "$OWNER_ARG" =~ ^[A-Za-z0-9-]+$ && "$REPO" =~ ^[A-Za-z0-9._-]+$ ]] || { sed -n '2,10p' "$0" >&2; exit 2; }
+OWNER="$(echo "$OWNER_ARG" | tr '[:upper:]' '[:lower:]')"
+IMAGE_NAME="$(echo "$IMAGE_NAME" | tr '[:upper:]' '[:lower:]')"
 
 files=(docker-compose.prod.yml docker/production/env.example scripts/install/install.sh
        scripts/install/tpv-install.conf.example scripts/build-image.sh)
-sed -i.bak -e "s|ghcr.io/CAMBIAR/tpv-hosteleria|ghcr.io/${OWNER}/${REPO}|g" \
-    -e "s|https://github.com/CAMBIAR/tpv-hosteleria|https://github.com/${USER_NAME}/${REPO}|g" "${files[@]}"
+sed -i.bak -E \
+    -e "s#ghcr\.io/[A-Za-z0-9-]+/tpv-hosteleria#ghcr.io/${OWNER}/${IMAGE_NAME}#g" \
+    -e "s#https://github\.com/[A-Za-z0-9-]+/(tpv-hosteleria|TPViCoreByte)#https://github.com/${OWNER_ARG}/${REPO}#g" "${files[@]}"
 for f in "${files[@]}"; do rm -f "$f.bak"; done
-if ! git diff --quiet -- "${files[@]}"; then
-    git add "${files[@]}"
-    git commit -q -m "Imagen en ghcr.io/${OWNER}/${REPO}"
-    echo "✓ TPV_IMAGE=ghcr.io/${OWNER}/${REPO} (commit hecho)"
-fi
 
-if command -v gh >/dev/null 2>&1 && gh auth status >/dev/null 2>&1; then
-    if gh repo view "${USER_NAME}/${REPO}" >/dev/null 2>&1; then
-        git remote get-url origin >/dev/null 2>&1 || git remote add origin "https://github.com/${USER_NAME}/${REPO}.git"
-    else
-        gh repo create "${USER_NAME}/${REPO}" --private --source . --remote origin \
-            --description "TPV de hostelería local-first (Laravel, Filament, Vue)"
-    fi
-    git push -u origin --all
-    git push origin --tags
-    echo "✓ https://github.com/${USER_NAME}/${REPO} (privado)"
+if git diff --quiet -- "${files[@]}"; then
+    echo "Ya estaba: ghcr.io/${OWNER}/${IMAGE_NAME}"
 else
-    cat <<MSG
-Sin GitHub CLI: crea el repositorio vacío y PRIVADO en https://github.com/new
-(nombre ${REPO}, sin README ni .gitignore) y después:
-
-  git remote add origin https://github.com/${USER_NAME}/${REPO}.git
-  git push -u origin --all && git push origin --tags
-MSG
+    git add "${files[@]}"
+    git commit -q -m "Imagen en ghcr.io/${OWNER}/${IMAGE_NAME} (organización ${OWNER_ARG})"
+    echo "✓ TPV_IMAGE=ghcr.io/${OWNER}/${IMAGE_NAME} · código: https://github.com/${OWNER_ARG}/${REPO} (commit hecho)"
 fi
+
+origin="$(git remote get-url origin 2>/dev/null || true)"
+case "$origin" in
+    *"github.com/${OWNER_ARG}/${REPO}"*|*"github.com:${OWNER_ARG}/${REPO}"*) ;;
+    *) cat <<MSG
+
+El remoto «origin» es ${origin:-(ninguno)}. Cuando el repositorio esté en la organización:
+  git remote set-url origin https://github.com/${OWNER_ARG}/${REPO}.git
+MSG
+    ;;
+esac

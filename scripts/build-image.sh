@@ -12,9 +12,9 @@ cd "$(dirname "$0")/.."
 VERSION="$(tr -d '[:space:]' < VERSION)"
 COMMIT="$(git rev-parse --short HEAD 2>/dev/null || echo unknown)"
 DIRTY="$(git diff --quiet 2>/dev/null || echo '-dirty')"
-IMAGE="${TPV_IMAGE:-ghcr.io/CAMBIAR/tpv-hosteleria}"
+IMAGE="${TPV_IMAGE:-ghcr.io/icorebyte/tpv-hosteleria}"
 # Repositorio del código: GHCR enlaza el paquete a él (hereda su visibilidad y acceso).
-SOURCE="${TPV_SOURCE:-https://github.com/CAMBIAR/tpv-hosteleria}"
+SOURCE="${TPV_SOURCE:-https://github.com/icorebyte/TPViCoreByte}"
 MODE="${1:---load}"
 
 echo "→ ${IMAGE}:${VERSION} (commit ${COMMIT}${DIRTY}) para linux/amd64"
