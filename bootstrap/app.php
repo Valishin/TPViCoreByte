@@ -9,6 +9,7 @@ use App\Exceptions\OpenOrdersException;
 use App\Exceptions\TableUnavailableException;
 use App\Exceptions\VerifactuRequiredException;
 use App\Http\Middleware\EnsurePosStaff;
+use App\Services\Updates\UpdateInProgressException;
 use Illuminate\Foundation\Application;
 use Illuminate\Foundation\Configuration\Exceptions;
 use Illuminate\Foundation\Configuration\Middleware;
@@ -83,6 +84,12 @@ return Application::configure(basePath: dirname(__DIR__))
         $exceptions->render(function (TableUnavailableException $e, Request $request) {
             if ($request->is('api/*')) {
                 return response()->json(['message' => $e->getMessage()], 409);
+            }
+        });
+        // Actualización ya pedida o en marcha: el aviso no acepta nada más (venga de la pantalla que venga).
+        $exceptions->render(function (UpdateInProgressException $e, Request $request) {
+            if ($request->is('api/*')) {
+                return response()->json(['message' => $e->getMessage(), 'code' => 'update_in_progress'], 409);
             }
         });
         $exceptions->render(function (LogicException $e, Request $request) {

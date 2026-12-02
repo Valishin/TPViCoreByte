@@ -25,6 +25,12 @@
         color: $color-text;
     }
 
+    &__error {
+        margin-top: $space-2;
+        color: $color-danger;
+        font-weight: $font-weight-bold;
+    }
+
     &__note {
         margin-top: $space-2;
         color: $color-text-muted;

@@ -7,6 +7,7 @@ use App\Models\BackupRun;
 use App\Models\Setting;
 use App\Services\Backup\BackupDestination;
 use App\Services\Backup\BackupDisk;
+use App\Services\Updates\UpdateStatus;
 use App\Support\BackupListing;
 use BackedEnum;
 use Filament\Actions\Action;
@@ -180,6 +181,11 @@ class BackupSettings extends Page
 
                                     return;
                                 }
+                                if (app(UpdateStatus::class)->inProgress()) {
+                                    Notification::make()->danger()->title(UpdateStatus::IN_PROGRESS_MESSAGE)->body('Haz la copia cuando termine.')->send();
+
+                                    return;
+                                }
                                 RunBackup::dispatch('manual');
                                 Notification::make()->success()->title('Copia en marcha')
                                     ->body('En unos segundos estará en el disco: el resultado aparece aquí.')->send();
@@ -221,6 +227,11 @@ class BackupSettings extends Page
                             $page->saveBackups();
                             if (! BackupDestination::configured() && ! (BackupDestination::recipient() && BackupDisk::chosen())) {
                                 Notification::make()->warning()->title('Guarda primero la clave age y un destino: remoto (en SFTP, también la huella del servidor) o un disco aparte.')->send();
+
+                                return;
+                            }
+                            if (app(UpdateStatus::class)->inProgress()) {
+                                Notification::make()->danger()->title(UpdateStatus::IN_PROGRESS_MESSAGE)->body('Haz la copia cuando termine.')->send();
 
                                 return;
                             }

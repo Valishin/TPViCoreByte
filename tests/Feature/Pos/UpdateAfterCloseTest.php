@@ -6,10 +6,13 @@ use App\Enums\CashSessionStatus;
 use App\Enums\OrderStatus;
 use App\Enums\UserRole;
 use App\Models\AuditLog;
+use App\Models\BackupRun;
 use App\Models\CashSession;
 use App\Models\Order;
 use App\Models\Table;
 use App\Models\User;
+use App\Services\Backup\BackupService;
+use App\Services\Updates\UpdateInProgressException;
 use App\Services\Updates\UpdateStatus;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Artisan;
@@ -183,5 +186,54 @@ class UpdateAfterCloseTest extends PosTestCase
         $this->assertSame('1.3.0', $json['pendiente']['version']);
         $this->assertFalse($json['caja_abierta']);
         $this->assertArrayHasKey('ultima_copia', $json);
+    }
+
+    public function test_once_requested_nothing_else_is_accepted_from_any_screen(): void
+    {
+        $this->pending();
+        $this->closeZ();
+        Carbon::setTestNow('2026-12-02 23:30:10');
+        $this->asWaiter()->postJson('/api/actualizacion/instalar')->assertOk();
+
+        // Otra pantalla (o un doble toque): ni otra vez, ni cancelar vacíos, ni posponer.
+        $this->asWaiter()->postJson('/api/actualizacion/instalar')
+            ->assertStatus(409)->assertJson(['code' => 'update_in_progress', 'message' => 'La actualización ya está en marcha.']);
+        $this->asWaiter()->postJson('/api/actualizacion/instalar', ['cancelar_vacios' => true])->assertStatus(409);
+        $manager = User::factory()->role(UserRole::Manager)->withPin('5678')->create();
+        $this->asPos($manager)->postJson('/api/actualizacion/posponer')
+            ->assertStatus(409)->assertJson(['message' => 'La actualización ya está en marcha.']);
+        $this->assertFalse(AuditLog::query()->where('action', 'actualizacion.posponer')->exists());
+        $this->assertTrue($this->asWaiter()->getJson('/api/actualizacion')->json('data.in_progress'));
+    }
+
+    public function test_while_tpv_update_is_running_postpone_and_manual_backups_are_rejected(): void
+    {
+        $this->pending();
+        $this->closeZ();
+        File::put("{$this->state}/en-curso.json", json_encode(['version' => '1.3.0', 'fase' => 'copia']));
+        $table = Table::factory()->create(['name' => '9']);
+        $empty = $this->openTable($table);
+
+        $manager = User::factory()->role(UserRole::Manager)->withPin('5678')->create();
+        $this->asPos($manager)->postJson('/api/actualizacion/posponer')->assertStatus(409);
+        $this->asWaiter()->postJson('/api/actualizacion/instalar', ['cancelar_vacios' => true])->assertStatus(409);
+        $this->assertSame(OrderStatus::Open, Order::find($empty['id'])->status, 'No se cancela nada.');
+
+        // Copia a mano (/admin, tpv:backup --reason=manual): no; la de la propia actualización, sí.
+        $this->artisan('tpv:backup', ['--reason' => 'manual'])->expectsOutputToContain('La actualización ya está en marcha.')->assertFailed();
+        $this->assertSame(0, BackupRun::query()->count());
+        $this->expectException(UpdateInProgressException::class);
+        app(BackupService::class)->run('prueba');
+    }
+
+    public function test_the_backup_of_the_update_itself_is_never_blocked(): void
+    {
+        File::put("{$this->state}/en-curso.json", json_encode(['version' => '1.3.0', 'fase' => 'copia']));
+        config(['backup.path' => storage_path('framework/testing/copias-'.uniqid()), 'backup.age_recipient' => null]);
+
+        $run = app(BackupService::class)->run('actualizacion');   // tpv-update --reason=actualizacion
+
+        $this->assertNotNull($run->id, 'Se intenta (aquí falla por la clave age, no por la actualización).');
+        $this->assertStringNotContainsString('en marcha', (string) $run->error);
     }
 }

@@ -36,6 +36,7 @@ class UpdateController extends Controller
     {
         $data = $request->validate(['authorization_token' => ['nullable', 'string']]);
         abort_unless($this->status->pending(), 409, 'No hay ninguna actualización pendiente.');
+        $this->status->assertNotInProgress();   // antes de gastar la autorización del encargado
         $manager = $authorization->require(AuthorizationAction::PostponeUpdate, $request->user(), $data['authorization_token'] ?? null, $this->status->lastClose());
         $this->status->requestPostpone($request->user(), $manager);
 

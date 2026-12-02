@@ -5,8 +5,8 @@ import { tap, topLayer } from './layers';
 
 vi.mock('@/services/pos', () => ({
     default: { installUpdate: vi.fn(() => Promise.resolve({ vacios_cancelados: 2 })), postponeUpdate: vi.fn(() => Promise.resolve({})) },
-    errorCode: () => null,
-    errorMessage: () => 'error',
+    errorCode: (e) => e?.response?.data?.code ?? null,
+    errorMessage: (e) => e?.response?.data?.message ?? e?.message ?? 'error',
 }));
 
 import pos from '@/services/pos';
@@ -84,5 +84,66 @@ describe('Aviso de actualización tras el cierre Z', () => {
     it('fallida: no se ofrece', async () => {
         await mountIt({ ...status(), pending: { version: '1.3.0', estado: 'fallida' } });
         expect(text()).not.toContain('Hay una actualización');
+    });
+
+    const buttons = () => [...(topLayer()?.querySelectorAll('button.c-button') ?? [])];
+    const byText = (t) => buttons().find((b) => b.textContent.trim().startsWith(t));
+
+    it('al pulsar «Instalar ahora»: todos los botones deshabilitados y carga en «Instalar ahora»', async () => {
+        let resolve;
+        pos.installUpdate.mockImplementationOnce(() => new Promise((r) => (resolve = r)));
+        await mountIt(status());
+        byText('Instalar ahora').click();
+        await flushPromises();
+
+        expect(buttons().length).toBeGreaterThan(1);
+        expect(buttons().every((b) => b.disabled)).toBe(true);
+        expect(byText('Instalar ahora').querySelector('.c-button__spinner')).not.toBeNull();
+        expect(text()).toContain('Preparando la actualización…');
+
+        byText('Instalar ahora').click();   // no se pulsa dos veces
+        byText('Posponer hasta el próximo cierre').click();
+        expect(pos.installUpdate).toHaveBeenCalledTimes(1);
+        expect(pos.postponeUpdate).not.toHaveBeenCalled();
+
+        resolve({});
+        await flushPromises();
+        expect(buttons().every((b) => b.disabled)).toBe(true);   // sigue: la actualización está en marcha
+    });
+
+    it('si la petición falla antes de empezar: se vuelven a habilitar y se ve el error', async () => {
+        pos.installUpdate.mockImplementationOnce(() => Promise.reject(new Error('Network Error')));
+        await mountIt(status());
+        byText('Instalar ahora').click();
+        await flushPromises();
+
+        expect(buttons().every((b) => !b.disabled)).toBe(true);
+        expect(text()).toContain('No se ha podido pedir la actualización: Network Error');
+        expect(byText('Instalar ahora').querySelector('.c-button__spinner')).toBeNull();
+    });
+
+    it('ya pedida desde otra pantalla (409): sigue deshabilitado con el mensaje', async () => {
+        pos.installUpdate.mockImplementationOnce(() => Promise.reject({ response: { data: { code: 'update_in_progress', message: 'La actualización ya está en marcha.' } } }));
+        await mountIt(status());
+        byText('Instalar ahora').click();
+        await flushPromises();
+
+        expect(buttons().every((b) => b.disabled)).toBe(true);
+        expect(text()).toContain('La actualización ya está en marcha.');
+    });
+
+    it('al terminar la cuenta atrás: deshabilitado (la instala el equipo)', async () => {
+        await mountIt({ ...status(), seconds_left: 2 });
+        vi.advanceTimersByTime(2000);
+        await flushPromises();
+
+        expect(buttons().every((b) => b.disabled)).toBe(true);
+        expect(text()).toContain('Preparando la actualización…');
+        expect(pos.installUpdate).not.toHaveBeenCalled();
+    });
+
+    it('abierto con la actualización ya en marcha: deshabilitado desde el principio', async () => {
+        await mountIt({ ...status(), in_progress: true });
+        expect(buttons().every((b) => b.disabled)).toBe(true);
     });
 });

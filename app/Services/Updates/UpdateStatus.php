@@ -33,6 +33,8 @@ class UpdateStatus
 
     public const NOTHING = 'nada';
 
+    public const IN_PROGRESS_MESSAGE = 'La actualización ya está en marcha.';
+
     public function __construct(private OrderService $orders) {}
 
     private function stateDir(): string
@@ -153,7 +155,41 @@ class UpdateStatus
             'seconds_left' => $left,
             'close' => $close ? ['id' => $close->id, 'closed_at' => $close->closed_at->toIso8601String()] : null,
             'blockers' => $pending ? $this->blockers() : null,
+            'in_progress' => $pending ? $this->inProgress() : false,
         ];
+    }
+
+    /**
+     * ¿La actualización ya está pedida («Instalar ahora» sin recoger aún) o en curso
+     * (tpv-update trabajando: en-curso.json, o progreso «en_curso» reciente)?
+     * Entonces no se acepta nada más del aviso (posponer, cancelar vacíos, otra copia…),
+     * venga de la pantalla que venga.
+     */
+    public function inProgress(): bool
+    {
+        $dir = $this->stateDir();
+        if (is_file("{$dir}/en-curso.json")) {
+            return true;
+        }
+        $progress = $this->readJson("{$dir}/progreso.json");
+        if (($progress['estado'] ?? null) === 'en_curso') {
+            $at = $this->date($progress['actualizado'] ?? $progress['inicio'] ?? null);
+            if ($at && $at->greaterThan(now()->subMinutes(30))) {
+                return true;
+            }
+        }
+        $pending = $this->pending();
+        $request = $this->readRequest('instalar.json');
+
+        return $pending && $request && ($request['version'] ?? null) === $pending['version'];
+    }
+
+    /** Lanza si la actualización ya está pedida o en curso (409 en la API). */
+    public function assertNotInProgress(): void
+    {
+        if ($this->inProgress()) {
+            throw new UpdateInProgressException(self::IN_PROGRESS_MESSAGE);
+        }
     }
 
     // --- peticiones de la caja al equipo -------------------------------------------------
@@ -180,6 +216,7 @@ class UpdateStatus
     public function requestInstall(User $by, bool $cancelEmpty = false): int
     {
         $pending = $this->pending() ?? throw new \LogicException('No hay ninguna actualización pendiente.');
+        $this->assertNotInProgress();   // pulsado dos veces, o ya pedida desde otra pantalla
         $cancelled = $cancelEmpty ? $this->cancelEmptyOrders($by) : 0;
         $this->writeRequest('instalar.json', ['version' => $pending['version'], 'por' => $by->name, 'at' => now()->toIso8601String()]);
         AuditLog::record('actualizacion.instalar_ahora', $by, null, null, ['version' => $pending['version'], 'pedidos_vacios_cancelados' => $cancelled]);
@@ -191,6 +228,7 @@ class UpdateStatus
     public function requestPostpone(User $by, User $authorizedBy): void
     {
         $pending = $this->pending() ?? throw new \LogicException('No hay ninguna actualización pendiente.');
+        $this->assertNotInProgress();
         $close = $this->lastClose();
         $this->writeRequest('posponer.json', [
             'version' => $pending['version'], 'cierre_id' => $close?->id, 'por' => $authorizedBy->name, 'at' => now()->toIso8601String(),

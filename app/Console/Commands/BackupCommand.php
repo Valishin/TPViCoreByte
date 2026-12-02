@@ -3,6 +3,7 @@
 namespace App\Console\Commands;
 
 use App\Services\Backup\BackupService;
+use App\Services\Updates\UpdateInProgressException;
 use Illuminate\Console\Attributes\Description;
 use Illuminate\Console\Attributes\Signature;
 use Illuminate\Console\Command;
@@ -42,7 +43,13 @@ class BackupCommand extends Command
             return self::SUCCESS;
         }
 
-        $run = $backups->run($this->option('reason'));
+        try {
+            $run = $backups->run($this->option('reason'));
+        } catch (UpdateInProgressException $e) {
+            $this->error($e->getMessage().' Haz la copia cuando termine.');
+
+            return self::FAILURE;
+        }
         if ($run->status !== 'ok') {
             $this->error("Copia fallida: {$run->error}");
 

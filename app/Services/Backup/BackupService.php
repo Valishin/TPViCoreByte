@@ -3,6 +3,7 @@
 namespace App\Services\Backup;
 
 use App\Models\BackupRun;
+use App\Services\Updates\UpdateStatus;
 use App\Support\EquipmentId;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\File;
@@ -29,8 +30,14 @@ class BackupService
     /** Lo que va al disco aparte y al destino remoto: copias de la base de datos, claves y archivos. */
     public const ALL_PATTERN = '/^tpv-.+\.age$/';
 
+    /** Copias a mano (/admin, tpv:backup --reason=manual|prueba): no con una actualización pedida o en marcha. */
+    public const MANUAL_REASONS = ['manual', 'prueba'];
+
     public function run(string $reason): BackupRun
     {
+        if (in_array($reason, self::MANUAL_REASONS, true)) {
+            app(UpdateStatus::class)->assertNotInProgress();
+        }
         $recipient = BackupDestination::recipient();
         $dir = config('backup.path');
         $prefix = 'tpv-'.now()->format('Ymd-His')."-{$reason}";
