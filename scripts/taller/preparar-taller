@@ -2,7 +2,9 @@
 # Prepara el PC del taller (Debian 13) para publicar y desplegar (una vez; se puede repetir
 # para actualizar los scripts del taller). Como root, desde una copia del repositorio:
 #
-#   sudo scripts/taller/preparar-taller git@github.com:<usuario>/TPViCoreByte.git
+#   sudo scripts/taller/preparar-taller git@github.com:<usuario>/TPViCoreByte.git   (la primera vez)
+#   sudo /srv/tpv/repo/scripts/taller/preparar-taller                               (para actualizar
+#        los scripts del taller: trae main con la deploy key y se vuelve a lanzar ya actualizado)
 #
 # - zstd, jq y git; /srv/tpv/{repo,releases,build} y /srv/tpv/equipos.txt
 # - deploy key de SOLO LECTURA en /root/.ssh/tpv-deploy (la pública se añade en GitHub:
@@ -14,7 +16,8 @@
 set -euo pipefail
 [ "$(id -u)" = 0 ] || { echo "Con sudo." >&2; exit 1; }
 HERE="$(cd "$(dirname "$0")" && pwd)"
-URL="${1:-}"
+URL=""; PULLED=0
+for a in "$@"; do case "$a" in --ya-actualizado) PULLED=1 ;; *) URL="$a" ;; esac; done
 DIR=/srv/tpv
 KEY=/root/.ssh/tpv-deploy
 
@@ -42,5 +45,15 @@ if [ ! -d "$DIR/repo/.git" ]; then
 fi
 git -C "$DIR/repo" fetch --quiet --tags origin && echo "✓ El taller lee el repositorio con la deploy key."
 
-for s in tpv-publicar tpv-desplegar tpv-estado; do install -m 755 "$HERE/$s" "/usr/local/bin/$s"; done
+# Los scripts del taller salen de main (no de una etiqueta): se trae main y, si este script
+# ha cambiado, se relanza su versión nueva antes de instalar nada.
+if [ "$PULLED" = 0 ]; then
+    branch="$(git -C "$DIR/repo" symbolic-ref --short refs/remotes/origin/HEAD 2>/dev/null | sed 's#^origin/##')"
+    git -C "$DIR/repo" checkout --quiet "${branch:-main}"
+    git -C "$DIR/repo" merge --quiet --ff-only "origin/${branch:-main}" \
+        || { echo "✗ /srv/tpv/repo tiene cambios propios: no se actualiza (no se programa en el taller)." >&2; exit 1; }
+    exec "$DIR/repo/scripts/taller/preparar-taller" --ya-actualizado
+fi
+
+for s in tpv-publicar tpv-desplegar tpv-estado; do install -m 755 "$DIR/repo/scripts/taller/$s" "/usr/local/bin/$s"; done
 echo "✓ tpv-publicar, tpv-desplegar y tpv-estado en /usr/local/bin. Equipos: $DIR/equipos.txt"

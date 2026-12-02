@@ -274,6 +274,24 @@ desplegar "Bar X" 1.3.0
 desplegar --cancelar "Bar X"
 check "--cancelar: quita la pendiente" '[ "$CODE" = 0 ] && [ ! -f /tmp/eq/tpv-bar-x/opt/tpv/estado/pendiente.json ]'
 
+echo "▸ tpv-publicar con una versión con puntos (1.1.0)"
+mkdir -p /fakepub; cp "$SRC/tests/updater/fake-publicar-docker" /fakepub/docker; cp "$SRC/tests/updater/fake-git" /fakepub/git
+printf '#!/bin/sh\n# zstd -q -T0 -10 -o FICHERO (stdin)\nfor a; do [ "$p" = -o ] && out="$a"; p="$a"; done\ncat > "$out"\n' > /fakepub/zstd
+chmod +x /fakepub/*
+publicar() { # publicar <args…>: en un taller de prueba vacío
+    rm -rf /tmp/pub /tmp/fakepub; mkdir -p /tmp/pub/repo/.git /tmp/pub/releases
+    OUT="$(PATH="/fakepub:$PATH" FAKE=/tmp/fakepub TALLER_DIR=/tmp/pub FAKE_TAGS="v1.1.0" bash "$SRC/scripts/taller/tpv-publicar" "$@" 2>&1)"; CODE=$?
+}
+publicar v1.1.0 --sin-instalar
+check "proyecto de compose válido, sin puntos (tpv-tests-1-1-0)" '[ "$(sort -u /tmp/fakepub/proyectos)" = tpv-tests-1-1-0 ] && ! grep -q "invalid project name" <<<"$OUT"'
+check "publica la release 1.1.0 con su imagen, su tpv-update, el instalador y las sumas" '[ "$CODE" = 0 ] && (cd /tmp/pub/releases/1.1.0 && sha256sum -c --quiet SHA256SUMS) && [ -x /tmp/pub/releases/1.1.0/tpv-update ] && [ -f /tmp/pub/releases/1.1.0/tpv-instalador-1.1.0.tar.gz ]'
+check "la imagen lleva la versión 1.1.0 y el commit de la etiqueta" 'grep -q "APP_VERSION=1.1.0" /tmp/fakepub/llamadas && grep -q "APP_COMMIT=abc1234" /tmp/fakepub/llamadas'
+check "sin la copia de trabajo de la etiqueta al acabar" '[ ! -d /tmp/pub/build/1.1.0 ]'
+FAKE_TESTS_RC=1 publicar v1.1.0
+check "si las pruebas fallan, no publica" '[ "$CODE" != 0 ] && grep -q "Las pruebas fallan" <<<"$OUT" && [ ! -d /tmp/pub/releases/1.1.0 ]'
+publicar v1.2.0
+check "etiqueta que no existe: para y dice cómo crearla" '[ "$CODE" != 0 ] && grep -q "La etiqueta v1.2.0 no existe" <<<"$OUT"'
+
 echo
 echo "Resultado: $PASS correctas, $FAIL fallidas"
 [ "$FAIL" = 0 ]

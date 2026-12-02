@@ -247,8 +247,17 @@ El taller puede entrar como root en todos los TPV: hay que tratarlo como una lla
    `tpv-desplegar` y `tpv-estado` en `/usr/local/bin`.
 4. Rellenar `/srv/tpv/equipos.txt` con los equipos (nombre y host de Tailscale).
 
-Para actualizar los scripts del taller, se vuelve a lanzar `preparar-taller` desde el
-repositorio actualizado.
+**Los scripts del taller** (`tpv-publicar`, `tpv-desplegar`, `tpv-estado`) se ejecutan
+desde `/usr/local/bin` y salen de **`main`**, no de la etiqueta que se publica. La etiqueta
+solo decide qué código se prueba y se construye. Para actualizarlos, tras subir el cambio
+a `main` desde el Mac:
+
+```bash
+sudo /srv/tpv/repo/scripts/taller/preparar-taller   # trae main con la deploy key y reinstala los scripts
+```
+
+Si `tpv-publicar` falla por un error de los scripts del taller antes de dejar la release,
+basta con actualizarlos así y repetir **la misma etiqueta**: no hace falta otra versión.
 
 ## 10. Equipos que aún descargan de GHCR (con tu token personal)
 

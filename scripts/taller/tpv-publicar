@@ -57,7 +57,9 @@ trap cleanup EXIT
 echo "  $TAG = commit $COMMIT"
 
 step "Pruebas (todas)"
-project="tpv-tests-$VERSION"
+# Nombre de proyecto de compose (y de su red y volúmenes): solo minúsculas, cifras, «-» y «_»,
+# así que sin los puntos de la versión (1.1.0 → tpv-tests-1-1-0).
+project="tpv-tests-${VERSION//./-}"
 if ! TPV_TEST_SRC="$SRC" docker compose -p "$project" -f "$SRC/docker/test/compose.yaml" run --rm --build tests; then
     TPV_TEST_SRC="$SRC" docker compose -p "$project" -f "$SRC/docker/test/compose.yaml" down -v >/dev/null 2>&1 || true
     die "Las pruebas fallan: no se publica $VERSION."

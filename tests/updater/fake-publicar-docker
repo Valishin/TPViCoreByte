@@ -1,0 +1,39 @@
+#!/usr/bin/env bash
+# docker simulado para tpv-publicar: aplica la MISMA regla que docker compose a los nombres de
+# proyecto (minúsculas, cifras, «-» y «_», empezando por letra o cifra) y simula los tests, la
+# construcción y la imagen (etiquetas OCI con la versión y el commit del --build-arg).
+set -u
+F="${FAKE:?}"; mkdir -p "$F"
+echo "docker $*" >> "$F/llamadas"
+if [ "$1" = compose ]; then
+    shift
+    if [ "${1:-}" = -p ]; then
+        if ! [[ "$2" =~ ^[a-z0-9][a-z0-9_-]*$ ]]; then
+            echo "invalid project name \"$2\": must consist only of lowercase alphanumeric characters, hyphens, and underscores as well as start with a letter or number" >&2
+            exit 1
+        fi
+        echo "$2" >> "$F/proyectos"; shift 2
+    fi
+    case "$*" in *" run "*|run\ *) exit "${FAKE_TESTS_RC:-0}" ;; esac
+    exit 0
+fi
+case "$1" in
+    build)
+        v=""; c=""; prev=""
+        for a in "$@"; do
+            case "$prev" in --build-arg) case "$a" in APP_VERSION=*) v="${a#*=}" ;; APP_COMMIT=*) c="${a#*=}" ;; esac ;; esac
+            prev="$a"
+        done
+        printf '%s %s\n' "$v" "$c" > "$F/imagen"; exit 0 ;;
+    inspect)
+        case "$*" in *image.version*) cut -d' ' -f1 "$F/imagen" ;; *image.revision*) cut -d' ' -f2 "$F/imagen" ;; esac; exit 0 ;;
+    save) echo "IMAGEN tpv-hosteleria:$(cut -d' ' -f1 "$F/imagen")"; exit 0 ;;
+    run)
+        case "$*" in
+            *"--entrypoint php"*) cut -d' ' -f1 "$F/imagen"; exit 0 ;;
+            *"--entrypoint cat"*) cat "${SRC:-/src}/scripts/host/tpv-update"; exit 0 ;;
+            *"--entrypoint tar"*) tar -C "${SRC:-/src}" -cf - install.sh scripts docker-compose.prod.yml docker/production/env.example; exit 0 ;;
+        esac
+        exit 0 ;;   # las pruebas del instalador y del actualizador (docker run debian:13 …)
+esac
+exit 0

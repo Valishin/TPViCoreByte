@@ -1,0 +1,19 @@
+#!/usr/bin/env bash
+# git simulado para tpv-publicar: el «repositorio» es /src; las etiquetas, $FAKE_TAGS.
+set -u
+[ "$1" = -C ] && { dir="$2"; shift 2; }
+case "$1" in
+    fetch) exit 0 ;;
+    rev-parse)
+        ref="${*: -1}"; tag="${ref%^\{commit\}}"; tag="${tag#refs/tags/}"
+        case " ${FAKE_TAGS:-} " in *" $tag "*) ;; *) exit 1 ;; esac
+        [[ "$*" == *--short* ]] && echo abc1234
+        exit 0 ;;
+    worktree)
+        case "$2" in
+            add) dest="${*: -2:1}"; mkdir -p "$dest"; cp -r /src/scripts /src/docker /src/install.sh /src/docker-compose.prod.yml "$dest/"; exit 0 ;;
+            remove) rm -rf "${*: -1}"; exit 0 ;;
+        esac
+        exit 0 ;;
+esac
+exit 0
