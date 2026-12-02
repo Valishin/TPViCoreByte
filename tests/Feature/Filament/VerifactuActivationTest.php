@@ -89,7 +89,11 @@ class VerifactuActivationTest extends FilamentTestCase
         $this->certificate(days: 200);
         $text = SetupWizard::certificateText();
         $this->assertStringContainsString('NIF B12345674', $text);
-        $this->assertStringContainsString('válido hasta el '.now()->addDays(200)->format('d/m/Y'), $text);
+        // El certificado de prueba lo genera OpenSSL con la fecha REAL (no la del travelTo del setUp):
+        // se compara con su caducidad guardada, que es la que enseña el texto.
+        $validTo = Setting::current()->verifactu_certificate_valid_to;
+        $this->assertEqualsWithDelta(200, Carbon::now()->toImmutable()->setTimestamp(time())->diffInDays($validTo), 1);
+        $this->assertStringContainsString('válido hasta el '.$validTo->timezone('Europe/Madrid')->format('d/m/Y'), $text);
     }
 
     public function test_demo_cannot_activate(): void
