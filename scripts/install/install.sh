@@ -3,7 +3,8 @@
 #
 #   sudo bash install.sh                      cliente real, imagen construida con este código
 #   sudo bash install.sh --demo[=DATOS]       demo con datos de ejemplo (bar | pizzeria | pizzeria_mixta)
-#   sudo bash install.sh --ghcr               descarga la imagen de GHCR (pide el token de solo lectura)
+#   sudo bash install.sh --archivo tpv-hosteleria-1.3.0.tar.zst   con la release del taller (lo normal)
+#   sudo bash install.sh --ghcr               descarga la imagen de GHCR (pide el token de solo lectura; aplazado)
 #   sudo bash install.sh --ghcr-token-file F  …con el token en un fichero (o «-» = entrada estándar)
 #   sudo bash install.sh --config FICHERO     valores desde un fichero (instalaciones automáticas)
 #   sudo bash install.sh --dry-run            solo muestra lo que haría
@@ -24,6 +25,7 @@ DEMO_DATASET_ARG=""
 GHCR_TOKEN_ARG=""
 GHCR_TOKEN_IN_ARGS=0
 GHCR_TOKEN_FILE=""
+ARCHIVE=""
 ROOT="${ROOT_PREFIX:-}"                     # pruebas: escribir los ficheros bajo otra raíz
 TPV_DIR="${ROOT}/opt/tpv"
 KIOSK_USER=kiosk
@@ -41,6 +43,8 @@ while [ $# -gt 0 ]; do
             else GHCR_TOKEN_ARG="__pedir__"; shift; fi ;;
         --ghcr=*) GHCR_TOKEN_ARG="${1#*=}"; GHCR_TOKEN_IN_ARGS=1; shift ;;
         --ghcr-token-file) GHCR_TOKEN_FILE="${2:-}"; shift 2 ;;
+        # Release del taller (tpv-publicar): imagen ya construida, sin compilar ni registro.
+        --archivo) ARCHIVE="${2:-}"; shift 2 ;;
         --config) CONFIG="${2:-}"; shift 2 ;;
         --dry-run) DRY_RUN=1; shift ;;
         -h|--help) usage; exit 0 ;;
@@ -139,11 +143,25 @@ GHCR_TOKEN="$(printf '%s' "${GHCR_TOKEN_ARG:-${GHCR_TOKEN:-}}" | tr -d '[:space:
 GHCR_USER="${GHCR_USER:-icorebyte-tpv}"
 SOURCE=build
 [ -n "$GHCR_TOKEN" ] && SOURCE=ghcr
+if [ -n "$ARCHIVE" ]; then
+    SOURCE=archivo
+    [ -f "$ARCHIVE" ] || die "No existe $ARCHIVE."
+    ARCHIVE="$(cd "$(dirname "$ARCHIVE")" && pwd)/$(basename "$ARCHIVE")"
+    TPV_VERSION="$(basename "$ARCHIVE" | sed -nE 's/^tpv-hosteleria-([0-9]+\.[0-9]+\.[0-9]+)\.tar\.zst$/\1/p')"
+    [ -n "$TPV_VERSION" ] || die "Nombre inesperado: $(basename "$ARCHIVE") (tpv-hosteleria-X.Y.Z.tar.zst, de tpv-publicar)."
+    # La suma, de SHA256SUMS junto al archivo (la deja tpv-publicar): un archivo dañado no se instala.
+    SUMS="$(dirname "$ARCHIVE")/SHA256SUMS"
+    [ -f "$SUMS" ] || die "Falta SHA256SUMS junto a $(basename "$ARCHIVE") (cópialo de la release del taller)."
+    (cd "$(dirname "$ARCHIVE")" && grep -E " \*?$(basename "$ARCHIVE")\$" SHA256SUMS | sha256sum -c --quiet -) \
+        || die "La suma SHA-256 de $(basename "$ARCHIVE") no coincide: archivo dañado."
+fi
 # Versión: la de la etiqueta git del código copiado (sin ella, dev-<commit>: solo desarrollo).
 # shellcheck disable=SC1091
 . "$REPO/scripts/lib/version.sh"
 TPV_VERSION="${TPV_VERSION:-$(cd "$REPO" && tpv_version)}"
-if [ "$SOURCE" = build ]; then
+if [ "$SOURCE" = archivo ]; then
+    TPV_IMAGE=tpv-hosteleria
+elif [ "$SOURCE" = build ]; then
     TPV_IMAGE="${TPV_IMAGE_LOCAL:-tpv-hosteleria}"
     [ -f "$REPO/docker/production/Dockerfile" ] || die "No está el código del proyecto junto al instalador ($REPO). Copia la carpeta entera o usa --ghcr TOKEN."
 else
@@ -270,7 +288,7 @@ case "${TPV_DESKTOP:-auto}" in
 esac
 if [ -n "$KIOSK_DM" ] || [ "${TPV_DESKTOP:-auto}" = si ]; then KIOSK_MODE=desktop; else KIOSK_MODE=console; fi
 
-echo "TPV · instalación «$MODE»$([ "$MODE" = demo ] && echo " (datos: $DEMO_DATASET)") · IP $LAN_IP · imagen $([ "$SOURCE" = build ] && echo "construida aquí" || echo "de GHCR") $TPV_IMAGE:$TPV_VERSION"
+echo "TPV · instalación «$MODE»$([ "$MODE" = demo ] && echo " (datos: $DEMO_DATASET)") · IP $LAN_IP · imagen $(case "$SOURCE" in build) echo "construida aquí" ;; archivo) echo "de la release del taller" ;; *) echo "de GHCR" ;; esac) $TPV_IMAGE:$TPV_VERSION"
 echo "Kiosko: $([ "$KIOSK_MODE" = desktop ] && echo "escritorio ${KIOSK_DE:-?} con ${KIOSK_DM:-?}" || echo "sin escritorio (cage en tty1)")"
 
 # --- 1. Sistema -----------------------------------------------------------------------------
@@ -482,7 +500,7 @@ run systemctl enable --now tpv-tailscale.path tpv-tailscale-status.timer
 ok "Carpeta /opt/tpv/host/tailscale (700) y servicio que recoge la clave de /admin"
 
 # --- 7. TPV ---------------------------------------------------------------------------------
-step "TPV en /opt/tpv ($([ "$SOURCE" = build ] && echo "construyendo la imagen" || echo "descargando la imagen"))"
+step "TPV en /opt/tpv ($(case "$SOURCE" in build) echo "construyendo la imagen" ;; archivo) echo "cargando la imagen de la release" ;; *) echo "descargando la imagen" ;; esac))"
 run mkdir -p "$TPV_DIR"
 install_file "$REPO/docker-compose.prod.yml" /opt/tpv/compose.yaml 644
 install_file "$REPO/scripts/host/tpv-update" /usr/local/bin/tpv-update 755
@@ -553,7 +571,13 @@ if [ "$DRY_RUN" = 1 ]; then
         echo "  [dry-run] imagen, base de datos, migraciones y $([ "$MODE" = demo ] && echo "datos de demo ($DEMO_DATASET)" || echo "ajustes por rellenar"): omitido"
     fi
 else
-    if [ "$SOURCE" = build ]; then
+    if [ "$SOURCE" = archivo ]; then
+        command -v zstd >/dev/null 2>&1 || apt-get install -y -qq zstd >/dev/null
+        zstd -dc "$ARCHIVE" | docker load -q >/dev/null
+        [ "$(docker inspect -f '{{ index .Config.Labels "org.opencontainers.image.version" }}' "$TPV_IMAGE:$TPV_VERSION")" = "$TPV_VERSION" ] \
+            || die "La imagen del archivo no es la versión $TPV_VERSION."
+        ok "Imagen cargada de la release: $TPV_IMAGE:$TPV_VERSION"
+    elif [ "$SOURCE" = build ]; then
         docker build -q -f "$REPO/docker/production/Dockerfile" \
             --build-arg "APP_VERSION=$TPV_VERSION" --build-arg "APP_COMMIT=$(git -C "$REPO" rev-parse --short HEAD 2>/dev/null || echo local)" \
             -t "$TPV_IMAGE:$TPV_VERSION" "$REPO" >/dev/null

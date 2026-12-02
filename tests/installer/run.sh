@@ -122,6 +122,12 @@ check "tpv-ghcr-login instalado (rotar el token sin reinstalar)" '[ -x /tmp/r-gh
 printf 'ghp_desde_fichero\n' > /tmp/token.txt
 install /tmp/r-ghcr2 --ghcr-token-file /tmp/token.txt
 check "--ghcr-token-file: GHCR sin token en la orden ni aviso" 'grep -q "de GHCR" <<<"$OUT" && ! grep -q "queda en el historial" <<<"$OUT"'
+mkdir -p /tmp/rel; echo imagen > /tmp/rel/tpv-hosteleria-1.3.0.tar.zst; (cd /tmp/rel && sha256sum tpv-hosteleria-1.3.0.tar.zst > SHA256SUMS)
+install /tmp/r-archivo --archivo /tmp/rel/tpv-hosteleria-1.3.0.tar.zst
+check "--archivo: la release del taller (imagen local, versión del archivo)" '[ "$CODE" = 0 ] && grep -q "de la release del taller" <<<"$OUT" && grep -q "^TPV_IMAGE=tpv-hosteleria$" /tmp/r-archivo/opt/tpv/.env && grep -q "^TPV_VERSION=1.3.0$" /tmp/r-archivo/opt/tpv/.env'
+echo dañado >> /tmp/rel/tpv-hosteleria-1.3.0.tar.zst
+install /tmp/r-archivo2 --archivo /tmp/rel/tpv-hosteleria-1.3.0.tar.zst
+check "--archivo dañado: no instala" '[ "$CODE" != 0 ] && grep -q "no coincide" <<<"$OUT"'
 install /tmp/r-ghcr3 --ghcr
 check "--ghcr sin token y sin terminal: lo explica y no sigue" '[ "$CODE" != 0 ] && grep -q "ghcr-token-file" <<<"$OUT"'
 
