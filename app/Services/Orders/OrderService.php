@@ -542,18 +542,18 @@ class OrderService
      *
      * @return int productos sin enviar descartados
      */
-    public function releaseOpenedByMistake(Order $order, User $by): int
+    public function releaseOpenedByMistake(Order $order, User $by, string $reason = 'Abierta por error'): int
     {
-        return DB::transaction(function () use ($order, $by) {
+        return DB::transaction(function () use ($order, $by, $reason) {
             $order = Order::query()->whereKey($order->id)->lockForUpdate()->firstOrFail();
-            if ($reason = $this->releaseBlocker($order)) {
-                throw new LogicException($reason);
+            if ($blocker = $this->releaseBlocker($order)) {
+                throw new LogicException($blocker);
             }
             $discarded = (int) $order->lines()->whereNull('parent_line_id')->whereNull('voided_at')->count();
             $tables = $this->lockGroupTables($order);
             $order->update([
                 'status' => OrderStatus::Cancelled, 'closed_at' => now(),
-                'cancelled_at' => now(), 'cancelled_by' => $by->id, 'cancel_reason' => 'Abierta por error',
+                'cancelled_at' => now(), 'cancelled_by' => $by->id, 'cancel_reason' => $reason,
             ]);
             $tables->each(fn (Table $t) => $this->freeIfEmpty($t));
 

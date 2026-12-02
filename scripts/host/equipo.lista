@@ -3,12 +3,13 @@
 # falla, vuelven los anteriores. El instalador instala los mismos.
 #
 # origen (en /app)                              destino                                        modo  opciones
-#   activar   = systemctl enable --now tras instalarla (unidades de systemd)
+#   activar   = systemctl enable (y --now si es .timer o .path) tras instalarla
 #   si-existe = solo se actualiza si ya está instalado (p. ej. el kiosko de escritorio)
 docker-compose.prod.yml                         /opt/tpv/compose.yaml                          644
 scripts/host/tpv-update                         /usr/local/bin/tpv-update                      755
 scripts/host/tpv-restore                        /usr/local/bin/tpv-restore                     755
 scripts/host/tpv-ghcr-login                     /usr/local/sbin/tpv-ghcr-login                 755
+scripts/host/tpv-vigilante                      /usr/local/sbin/tpv-vigilante                  755
 scripts/install/tpv-kiosk                       /usr/local/bin/tpv-kiosk                       755
 scripts/install/host/tpv-kiosk-session          /usr/local/bin/tpv-kiosk-session               755   si-existe
 scripts/install/host/tpv-mantenimiento          /usr/local/sbin/tpv-mantenimiento              755
@@ -21,3 +22,5 @@ scripts/install/systemd/tpv-tailscale.service   /etc/systemd/system/tpv-tailscal
 scripts/install/systemd/tpv-tailscale-status.service /etc/systemd/system/tpv-tailscale-status.service 644
 scripts/install/systemd/tpv-tailscale-status.timer   /etc/systemd/system/tpv-tailscale-status.timer   644   activar
 scripts/install/systemd/tpv-recuperar.service   /etc/systemd/system/tpv-recuperar.service      644   activar
+scripts/install/systemd/tpv-vigilante.service   /etc/systemd/system/tpv-vigilante.service      644
+scripts/install/systemd/tpv-vigilante.timer     /etc/systemd/system/tpv-vigilante.timer        644   activar

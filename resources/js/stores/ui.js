@@ -15,6 +15,8 @@ function stored() {
 export const useUiStore = defineStore('ui', {
     state: () => ({
         theme: stored() ?? (layout.value === 'pos' ? 'dark' : 'light'),
+        // Aviso de actualización tras el cierre Z abierto (oculta la franja de UpdateBanner).
+        updateDialogOpen: false,
     }),
     getters: {
         layout: () => layout.value,

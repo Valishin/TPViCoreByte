@@ -492,8 +492,14 @@ install_file "$REPO/scripts/host/tpv-ghcr-login" /usr/local/sbin/tpv-ghcr-login 
 run install -d -m 755 "${ROOT}/opt/tpv/estado" "${ROOT}/opt/tpv/releases"
 # Si una actualización se corta (luz), al arrancar se termina de forma segura.
 install_file "$HERE/systemd/tpv-recuperar.service" /etc/systemd/system/tpv-recuperar.service 644
+# Actualización pendiente: se instala tras el cierre Z (la caja pide «Instalar ahora» o «Posponer» por esta carpeta).
+run install -d -m 700 -o "$APP_UID" -g "$APP_UID" "${ROOT}/opt/tpv/host/actualizacion"
+install_file "$REPO/scripts/host/tpv-vigilante" /usr/local/sbin/tpv-vigilante 755
+install_file "$HERE/systemd/tpv-vigilante.service" /etc/systemd/system/tpv-vigilante.service 644
+install_file "$HERE/systemd/tpv-vigilante.timer" /etc/systemd/system/tpv-vigilante.timer 644
 run systemctl daemon-reload
 run systemctl enable tpv-recuperar.service
+run systemctl enable --now tpv-vigilante.timer
 # Impresoras USB para el worker de impresión (solo usblp, major 180; en caliente).
 put /opt/tpv/compose.override.yaml 644 <<CONF
 # Generado por install.sh: impresoras USB para el worker de impresión.

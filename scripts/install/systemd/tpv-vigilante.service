@@ -1,0 +1,11 @@
+# Actualización pendiente «al cerrar caja»: la instala tras el cierre Z (ver tpv-vigilante).
+[Unit]
+Description=TPV: instalar la actualización pendiente tras el cierre Z
+After=docker.service
+Requires=docker.service
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/sbin/tpv-vigilante
+# Una actualización tarda unos minutos (copia, migraciones, arranque).
+TimeoutStartSec=infinity

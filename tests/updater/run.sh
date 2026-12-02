@@ -165,6 +165,28 @@ update --release "$TPV_DIR/releases/1.3.0"
 check "otra en marcha: no empieza" '[ "$CODE" = 3 ] && grep -q "Ya hay una actualización" <<<"$OUT"'
 exec 8>&-
 
+echo "▸ Vigilante (tras el cierre Z)"
+VIGIL="$SRC/scripts/host/tpv-vigilante"
+vigil() { OUT="$(bash "$VIGIL" 2>&1)"; CODE=$?; }
+setup; rm -f "$TPV_DIR/estado/pendiente.json"; : > "$FAKE/llamadas"
+vigil
+check "sin pendiente: no pregunta nada" '[ "$CODE" = 0 ] && [ ! -s "$FAKE/llamadas" ]'
+setup; sed -i 's/"estado":"pendiente"/"estado":"fallida"/' "$TPV_DIR/estado/pendiente.json"; : > "$FAKE/llamadas"
+vigil
+check "pendiente «fallida»: no se reintenta sola" '[ ! -s "$FAKE/llamadas" ]'
+setup; cp "$TPV_DIR/estado/pendiente.json" /tmp/p0
+FAKE_VIGILAR=nada vigil
+check "«nada» (antes del cierre Z o en la cuenta atrás): no cambia nada" 'cmp -s /tmp/p0 "$TPV_DIR/estado/pendiente.json" && [ "$(envv TPV_VERSION)" = 1.2.0 ]'
+setup
+FAKE_VIGILAR='pospuesta\thay 1 pedido(s) abierto(s) con productos (Mesa 4 · 23,50 €): al próximo cierre' vigil
+check "pedidos abiertos: pospuesta al próximo cierre, con el motivo y registrada" '[ "$(jget $TPV_DIR/estado/pendiente.json estado)" = pospuesta ] && grep -q "Mesa 4" "$TPV_DIR/estado/pendiente.json" && [ "$(jget $TPV_DIR/estado/pendiente.json intentos)" = 0 ] && grep -q "Vigilante: 1.3.0 pospuesta" "$TPV_DIR/estado/actualizaciones.log" && [ "$(envv TPV_VERSION)" = 1.2.0 ]'
+setup; cp "$SRC/scripts/host/tpv-update" "$TPV_DIR/releases/1.3.0/tpv-update"; chmod +x "$TPV_DIR/releases/1.3.0/tpv-update"
+FAKE_VIGILAR='instalar\tcierre Z' vigil
+check "«instalar»: el tpv-update de la release la instala" '[ "$CODE" = 0 ] && [ "$(envv TPV_VERSION)" = 1.3.0 ] && [ ! -f "$TPV_DIR/estado/pendiente.json" ] && grep -q "Vigilante: instalar 1.3.0" "$TPV_DIR/estado/actualizaciones.log"'
+setup; echo '{"fase":"migraciones","pid":1}' > "$TPV_DIR/estado/en-curso.json"; : > "$FAKE/llamadas"
+FAKE_VIGILAR='instalar' vigil
+check "con una actualización en curso: no hace nada" '[ ! -s "$FAKE/llamadas" ] && [ "$(envv TPV_VERSION)" = 1.2.0 ]'
+
 echo
 echo "Resultado: $PASS correctas, $FAIL fallidas"
 [ "$FAIL" = 0 ]

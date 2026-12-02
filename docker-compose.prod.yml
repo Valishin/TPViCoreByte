@@ -31,6 +31,8 @@ x-app: &app
         - '/opt/tpv/host/discos:/var/tpv/discos:rslave'
         # Estado de las actualizaciones (pendiente, progreso, última): lo escribe el equipo; la app solo lo lee.
         - '/opt/tpv/estado:/var/tpv/estado:ro'
+        # Peticiones de la caja al equipo («Instalar ahora», «Posponer»): las recoge tpv-vigilante.
+        - '/opt/tpv/host/actualizacion:/var/tpv/host/actualizacion'
     networks: [tpv]
     depends_on:
         pgsql:

@@ -16,6 +16,7 @@ use App\Http\Controllers\Pos\PrintController;
 use App\Http\Controllers\Pos\RoomController;
 use App\Http\Controllers\Pos\TakeawayOrderController;
 use App\Http\Controllers\Pos\TicketController;
+use App\Http\Controllers\Pos\UpdateController;
 use App\Http\Controllers\Pos\VerifactuController;
 use Illuminate\Support\Facades\Route;
 
@@ -50,6 +51,11 @@ Route::middleware(['auth:sanctum', 'pos.staff:courier'])->prefix('my-deliveries'
 Route::middleware(['auth:sanctum', 'pos.staff'])->group(function () {
 
     Route::get('/catalog', CatalogController::class)->name('pos.catalog');
+
+    // Actualización pendiente (aviso tras el cierre Z).
+    Route::get('/actualizacion', [UpdateController::class, 'show'])->name('pos.update.show');
+    Route::post('/actualizacion/instalar', [UpdateController::class, 'install'])->name('pos.update.install');
+    Route::post('/actualizacion/posponer', [UpdateController::class, 'postpone'])->name('pos.update.postpone');
     Route::get('/rooms', RoomController::class)->name('pos.rooms');
 
     Route::post('/tables/{table}/open', [OrderController::class, 'openTable'])->name('pos.tables.open');

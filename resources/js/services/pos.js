@@ -54,6 +54,10 @@ const pos = {
     cashSession: () => api.get('/cash-session').then((r) => r.data.data),
     openCash: (payload) => api.post('/cash-session/open', payload).then((r) => r.data.data),
     closeCash: (payload) => api.post('/cash-session/close', payload).then((r) => r.data.data),
+    // Actualización pendiente (aviso tras el cierre Z).
+    updateStatus: () => api.get('/actualizacion').then((r) => r.data.data),
+    installUpdate: (cancelEmpty = false) => api.post('/actualizacion/instalar', { cancelar_vacios: cancelEmpty }).then((r) => r.data.data),
+    postponeUpdate: (payload = {}) => api.post('/actualizacion/posponer', payload).then((r) => r.data.data),
     printX: () => api.post('/cash-session/print-x'),
     openDrawer: (payload) => api.post('/drawer/open', payload),
     tickets: () => api.get('/tickets').then((r) => r.data.data),

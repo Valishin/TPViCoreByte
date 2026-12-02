@@ -4,6 +4,7 @@
         <PrintAlerts v-if="!session.isCourier" />
         <VerifactuAlerts v-if="!session.isCourier" />
         <TimeAlerts v-if="!session.isCourier && session.settings?.time_alerts?.enabled" />
+        <UpdateBanner v-if="session.user" />
     </template>
     <RouterView />
     <AuthorizeModal />
@@ -25,6 +26,7 @@ import OnScreenKeyboard from '@/components/OnScreenKeyboard.vue';
 import PrintAlerts from '@/components/PrintAlerts.vue';
 import VerifactuAlerts from '@/components/VerifactuAlerts.vue';
 import TimeAlerts from '@/components/TimeAlerts.vue';
+import UpdateBanner from '@/components/UpdateBanner.vue';
 import ToastHost from '@/components/ToastHost.vue';
 import TopBar from '@/components/TopBar.vue';
 import { useInactivity } from '@/composables/useInactivity';

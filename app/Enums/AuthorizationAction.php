@@ -17,6 +17,7 @@ enum AuthorizationAction: string implements HasLabel
     case MinimumOrder = 'pedido_minimo';
     case CancelOrder = 'cancelar_pedido';
     case FailedDelivery = 'no_entregado';
+    case PostponeUpdate = 'posponer_actualizacion';
 
     public function label(): string
     {
@@ -31,6 +32,7 @@ enum AuthorizationAction: string implements HasLabel
             self::MinimumOrder => 'Enviar sin llegar al pedido mínimo',
             self::CancelOrder => 'Cancelar un pedido ya enviado a cocina',
             self::FailedDelivery => 'Pedido no entregado (rectificativo)',
+            self::PostponeUpdate => 'Posponer la actualización hasta el próximo cierre',
         };
     }
 

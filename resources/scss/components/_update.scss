@@ -1,0 +1,44 @@
+@use '../tokens' as *;
+
+// Aviso de actualización tras el cierre Z y franja en las demás pantallas.
+.c-update {
+    &__lead {
+        margin-bottom: $space-2;
+        font-size: $font-size-lg;
+    }
+
+    &__count {
+        font-variant-numeric: tabular-nums;
+    }
+
+    &__warn {
+        margin-bottom: $space-3;
+        color: $color-warning;
+        font-size: $font-size-lg;
+        font-weight: $font-weight-bold;
+    }
+
+    &__blocked {
+        padding: $space-3;
+        border: 2px solid $color-danger;
+        border-radius: $radius-md;
+        color: $color-text;
+    }
+
+    &__note {
+        margin-top: $space-2;
+        color: $color-text-muted;
+    }
+}
+
+.c-update-banner {
+    position: sticky;
+    top: 0;
+    z-index: 30;
+    margin: 0;
+    padding: $space-2 $space-4;
+    background: $color-warning;
+    color: #111;
+    font-weight: $font-weight-bold;
+    text-align: center;
+}

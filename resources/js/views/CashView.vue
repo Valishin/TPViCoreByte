@@ -116,6 +116,9 @@
             </template>
         </ModalDialog>
         <PdfViewer :url="pdf?.url" :title="pdf?.title" @close="pdf = null" />
+
+        <!-- Tras el cierre Z: actualización pendiente (se instala a los 60 s) -->
+        <UpdateAfterZ :status="update" @close="update = null" />
     </main>
 </template>
 
@@ -128,6 +131,7 @@ import AnnulSheet from '@/components/AnnulSheet.vue';
 import InvoiceRecipientSheet from '@/components/InvoiceRecipientSheet.vue';
 import ModalDialog from '@/components/ModalDialog.vue';
 import OpenCashDialog from '@/components/OpenCashDialog.vue';
+import UpdateAfterZ from '@/components/UpdateAfterZ.vue';
 import PdfViewer from '@/components/PdfViewer.vue';
 import TextField from '@/components/TextField.vue';
 import TpvButton from '@/components/TpvButton.vue';
@@ -136,6 +140,7 @@ import pos, { errorCode, errorMessage } from '@/services/pos';
 import { useSessionStore } from '@/stores/session';
 import { useAmountGuardStore } from '@/stores/amountGuard';
 import { isCancelled, useAuthorizeStore } from '@/stores/authorize';
+import { useUiStore } from '@/stores/ui';
 import { useNoticesStore } from '@/stores/notices';
 import { useRealtimeStore } from '@/stores/realtime';
 import { emailStatus, money, time } from '@/utils/format';
@@ -144,6 +149,7 @@ const router = useRouter();
 const session = useSessionStore();
 const notices = useNoticesStore();
 const authorize = useAuthorizeStore();
+const ui = useUiStore();
 const guard = useAmountGuardStore();
 const realtime = useRealtimeStore();
 
@@ -265,6 +271,18 @@ function goToOrder(item) {
     closeOpen.value = false;
     router.push(item.path);
 }
+// Actualización pendiente que toca tras este cierre Z (el aviso, encima del resumen del Z).
+const update = ref(null);
+watch(update, (u) => (ui.updateDialogOpen = Boolean(u?.due)));
+async function checkUpdate() {
+    try {
+        const s = await pos.updateStatus();
+        update.value = s?.due ? s : null;
+    } catch {
+        // Sin respuesta, el equipo la instala igual a los 60 s (si no hay pedidos abiertos).
+    }
+}
+
 async function closeCash(force) {
     // El arqueo se fija al pulsar: lo que pase después (autorización) no lo cambia.
     const payload = {
@@ -278,6 +296,7 @@ async function closeCash(force) {
     try {
         closed.value = await authorize.withAuthorization('cerrar_caja', (token) => pos.closeCash({ ...payload, authorization_token: token }));
         cash.value = null;
+        checkUpdate();
     } catch (e) {
         if (errorCode(e) === 'open_orders') {
             const data = e.response.data;

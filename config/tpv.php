@@ -15,6 +15,16 @@ return [
     // Carpeta compartida con el equipo para unirlo a Tailscale (App\Support\TailscaleBridge).
     'tailscale_bridge' => env('TPV_TAILSCALE_BRIDGE', '/var/tpv/host/tailscale'),
 
+    // Actualizaciones (docs/actualizar-a-mano.md): el equipo deja aquí la pendiente y el
+    // progreso (solo lectura para la app) y recoge las peticiones de la caja («Instalar
+    // ahora», «Posponer») de la otra carpeta (la vigila tpv-vigilante cada minuto).
+    'updates' => [
+        'state_dir' => env('TPV_UPDATE_STATE_DIR', '/var/tpv/estado'),
+        'requests_dir' => env('TPV_UPDATE_REQUESTS_DIR', '/var/tpv/host/actualizacion'),
+        // Tras el cierre Z, segundos antes de instalarse sola.
+        'countdown' => 60,
+    ],
+
     'install_mode' => env('TPV_INSTALL_MODE', 'cliente') === 'demo' ? 'demo' : 'cliente',
 
     // Soporte técnico (iCOREBYTE): sale abajo en la entrada de la TPV y de /admin, y en «Acerca de».

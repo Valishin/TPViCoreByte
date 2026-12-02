@@ -162,7 +162,12 @@ install_host_files() {
     done < "$src/scripts/host/equipo.lista"
     if [ "$reload" = 1 ] && command -v systemctl >/dev/null 2>&1 && [ -z "${ROOT_PREFIX:-}" ]; then
         systemctl daemon-reload || true
-        [ "${#enable[@]}" -eq 0 ] || systemctl enable "${enable[@]}" >/dev/null 2>&1 || true
+        local unit
+        for unit in "${enable[@]}"; do
+            # Temporizadores y rutas: ya en marcha. Servicios (tpv-recuperar): solo al arrancar el equipo.
+            case "$unit" in *.timer|*.path) systemctl enable --now "$unit" >/dev/null 2>&1 || true ;;
+                *) systemctl enable "$unit" >/dev/null 2>&1 || true ;; esac
+        done
     fi
 }
 # Copia de lo instalado ahora (para la vuelta atrás). Solo lo que figura en la lista nueva.
@@ -353,6 +358,8 @@ save_host_files "$NEW_FILES"
 phase migraciones "parando la app y migrando la base de datos"
 envset TPV_IMAGE "$LOCAL_IMAGE"
 envset TPV_VERSION "$VERSION"
+# Carpetas que monta el compose nuevo (peticiones de la caja: la escribe la app, uid 1000).
+install -d -m 700 -o 1000 -g 1000 "$TPV_DIR/host/actualizacion" 2>/dev/null || install -d -m 700 "$TPV_DIR/host/actualizacion"
 # El compose nuevo (p. ej. con «puerta») antes de arrancar nada con él.
 install -m 644 "$NEW_FILES/docker-compose.prod.yml" "$TPV_DIR/compose.yaml.nuevo" && mv -f "$TPV_DIR/compose.yaml.nuevo" "$TPV_DIR/compose.yaml"
 compose stop app reverb >/dev/null 2>&1 || true

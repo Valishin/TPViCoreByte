@@ -25,7 +25,7 @@ class PrintDuringUpdateTest extends PosTestCase
 
             return [];
         });
-        $work = fn () => $this->artisan('queue:work', ['connection' => 'database', '--queue' => 'printing', '--stop-when-empty' => true])->assertSuccessful();
+        $work = fn () => $this->artisan('queue:work', ['connection' => 'database', '--queue' => 'printing', '--stop-when-empty' => true, '--memory' => 2048])->assertSuccessful();
 
         // Worker parado: se envía la comanda y el trabajo espera en la cola (y entra en el volcado).
         $order = $this->openTable();

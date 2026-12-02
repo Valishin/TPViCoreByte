@@ -1,0 +1,52 @@
+#!/usr/bin/env bash
+# Vigilante de la actualización pendiente (tpv-vigilante.timer, cada minuto; servicio del
+# sistema, no de la app). Pregunta a la app qué toca (php artisan tpv:vigilar, que decide:
+# cierre Z posterior a la pendiente, 60 s de aviso o «Instalar ahora», sin pedidos abiertos,
+# «Posponer») y obedece:
+#   instalar   → el tpv-update de la release pendiente (/opt/tpv/releases/X.Y.Z/tpv-update)
+#   pospuesta  → la pendiente queda para el próximo cierre Z, con el motivo
+#   nada       → nada
+# Sin pendiente, con la pendiente «fallida», con una actualización en curso o con la app
+# parada, no hace nada. Funciona en cualquier PC con Debian 13 (TPV en /opt/tpv o TPV_DIR).
+set -euo pipefail
+
+TPV_DIR="${TPV_DIR:-/opt/tpv}"
+STATE_DIR="$TPV_DIR/estado"
+PENDING="$STATE_DIR/pendiente.json"
+LOG="$STATE_DIR/actualizaciones.log"
+
+[ -f "$PENDING" ] || exit 0
+[ -f "$STATE_DIR/en-curso.json" ] && exit 0
+cd "$TPV_DIR"
+compose() { docker compose ${COMPOSE_PROJECT_NAME:+-p "$COMPOSE_PROJECT_NAME"} "$@"; }
+json_get() { sed -nE "s/.*\"$2\"[[:space:]]*:[[:space:]]*\"?([^\",}]*)\"?.*/\1/p" "$1" 2>/dev/null | head -1; }
+json_str() { printf '%s' "$1" | sed -e 's/\\/\\\\/g' -e 's/"/\\"/g' | tr '\n' ' '; }
+log() { echo "[$(date '+%F %T')] $*" >> "$LOG"; }
+
+case "$(json_get "$PENDING" estado)" in pendiente|pospuesta|"") ;; *) exit 0 ;; esac
+VERSION="$(json_get "$PENDING" version)"
+RELEASE="$(json_get "$PENDING" release)"
+
+out="$(compose exec -T app php artisan tpv:vigilar 2>/dev/null | tail -1)" || exit 0   # app parada: nada
+action="${out%%$'\t'*}"
+reason=""; [ "$out" = "$action" ] || reason="${out#*$'\t'}"
+
+case "$action" in
+    instalar)
+        log "Vigilante: instalar $VERSION ($reason)"
+        updater="$RELEASE/tpv-update"
+        [ -x "$updater" ] || updater=/usr/local/bin/tpv-update
+        exec "$updater" --release "$RELEASE"
+        ;;
+    pospuesta)
+        # Al próximo cierre Z (no cuenta como intento). Solo se registra si cambia el motivo.
+        [ "$(json_get "$PENDING" motivo)" = "$reason" ] || log "Vigilante: $VERSION pospuesta: $reason"
+        tmp="$PENDING.tmp"
+        printf '{"version":"%s","release":"%s","sha256":"%s","depositada":"%s","desde":"%s","intentos":%s,"estado":"pospuesta","motivo":"%s"}\n' \
+            "$VERSION" "$RELEASE" "$(json_get "$PENDING" sha256)" "$(json_get "$PENDING" depositada)" "$(date -Iseconds)" \
+            "$(json_get "$PENDING" intentos || true)" "$(json_str "$reason")" > "$tmp"
+        sed -i -E 's/"intentos":,/"intentos":0,/' "$tmp"
+        chmod 644 "$tmp" && mv "$tmp" "$PENDING"
+        ;;
+esac
+exit 0
