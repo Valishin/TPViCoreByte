@@ -452,10 +452,14 @@ para cada cliente. SAI: [docs/sai-nut.md](docs/sai-nut.md).
   VERI\*FACTU apagado). Pruebas del instalador: `scripts/test-installer.sh`
   (debian:13, con y sin escritorio) y `scripts/test-systemd-units.sh` (servicio
   de Tailscale con systemd y tailscale reales).
-- **Servicios** (`docker-compose.prod.yml`): app (puerto 80; FrankenPHP pasa
-  `/app` a Reverb), reverb, queue, printing, scheduler y postgres 18.
-- **En el mini PC**: `install.sh`, `tpv-update <versión>` (con vuelta atrás
-  automática), `tpv-restore <copia>`, `tpv-mantenimiento on|off` (salir del kiosko).
+- **Servicios** (`docker-compose.prod.yml`): puerta (puerto 80, siempre encendida:
+  reparte a la app y enseña «Actualizando»), app (FrankenPHP pasa `/app` a Reverb),
+  reverb, queue, printing, scheduler y postgres 18.
+- **Actualizar**: desde el taller, `tpv-publicar` → `tpv-desplegar` (pendiente tras el
+  cierre Z o `--ahora`) → `tpv-estado`; en cada equipo, `tpv-update` con copia, health
+  check y vuelta atrás. Ver **[docs/actualizar-a-mano.md](docs/actualizar-a-mano.md)**.
+- **En el mini PC**: `install.sh` (solo instala), `tpv-update`, `tpv-restore <copia>`,
+  `tpv-mantenimiento on|off` (salir del kiosko).
 - **Copias**: `tpv:backup` cifrado con age, tras cada Z, al arrancar si hace
   más de 24 h de la última y a las 05:00; rotación 7/4/6 y subida con rclone.
 

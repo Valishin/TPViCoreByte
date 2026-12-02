@@ -46,4 +46,10 @@ README.md y docs/.
 - Tests contra PostgreSQL (`./vendor/bin/sail test`) y de componentes de la SPA
   (`npm run test:js`); toda la suite debe pasar.
   Formato con `./vendor/bin/sail bin pint`.
+- **Migraciones compatibles hacia atrás** (la versión anterior funciona con el esquema
+  nuevo): añadir primero, borrar o renombrar dos versiones después; nunca tocar datos
+  fiscales. Ver docs/actualizaciones-remotas.md §4.
+- **Actualizar los equipos**: desde el taller con `tpv-publicar` y `tpv-desplegar`
+  (docs/actualizar-a-mano.md); nunca con `install.sh`. Los scripts del equipo viajan
+  en la imagen (`scripts/host/equipo.lista`).
 - Commits pequeños por bloques, en español.

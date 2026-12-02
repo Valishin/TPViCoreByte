@@ -100,21 +100,26 @@ la usan):
 
 ## 4. Lanzar el instalador
 
-Copia la carpeta al mini PC (pendrive o `scp dist/tpv-1.0.0.tar.gz soporte@192.168.1.10:`) y:
+Lo normal: con la **release del taller** (`/srv/tpv/releases/X.Y.Z/`, de
+`tpv-publicar`; ver [actualizar-a-mano.md](actualizar-a-mano.md)). Copia al equipo
+`tpv-instalador-X.Y.Z.tar.gz`, `tpv-hosteleria-X.Y.Z.tar.zst` y `SHA256SUMS` (pendrive o
+`scp` por Tailscale) y:
 
 ```bash
 ssh soporte@192.168.1.10          # o en el propio equipo
-tar xzf tpv-1.0.0.tar.gz && cd tpv-1.0.0
-sudo bash install.sh              # funciona aunque haya perdido el permiso de ejecución
+tar xzf tpv-instalador-1.3.0.tar.gz && cd tpv-1.3.0
+sudo bash install.sh --archivo ../tpv-hosteleria-1.3.0.tar.zst   # SHA256SUMS junto al archivo
 ```
 
-**Sin preguntas.** Por defecto: cliente real, imagen construida con el código
-copiado, IP detectada y kiosko detectado. Opciones:
+**Sin preguntas.** Imagen ya construida y comprobada (suma SHA-256), sin compilar en el
+equipo ni registro; IP y kiosko detectados. Sin `--archivo`, construye la imagen con el
+código copiado (solo para desarrollo: la versión sería `dev-…`). Opciones:
 
 | Opción | Para qué |
 |---|---|
 | `--demo[=bar\|pizzeria\|pizzeria_mixta]` | demo con datos de ejemplo (por defecto `pizzeria_mixta`); VERI\*FACTU apagado |
-| `--ghcr` | descargar la imagen de GHCR en vez de construirla (pide el token de solo lectura, sin eco) |
+| `--archivo FICHERO` | la imagen de la release del taller (`tpv-hosteleria-X.Y.Z.tar.zst`, con su `SHA256SUMS` al lado) |
+| `--ghcr` | (aplazado) descargar la imagen de GHCR (pide el token de solo lectura, sin eco) |
 | `--ghcr-token-file FICHERO` | lo mismo con el token en un fichero (`-` = entrada estándar) |
 | `--config FICHERO` | valores de un fichero (instalaciones automáticas; ver `scripts/install/tpv-install.conf.example`: IP, nombre provisional, horario de pantalla, actualización automática…) |
 | `--dry-run` | solo enseña lo que haría |
@@ -139,8 +144,9 @@ Qué hace (se puede volver a lanzar sin perder datos ni cambiar claves):
 5. **Tailscale** instalado (sin unir) y el servicio que recoge la clave desde /admin.
 6. **TPV** en `/opt/tpv`: `.env` con claves nuevas (APP_KEY, base de datos,
    Reverb, número de instalación de VERI\*FACTU), imagen, migraciones y ajustes
-   por rellenar (o los datos de demo). Una **versión nueva** sobre una instalación
-   con datos pasa por `tpv-update` (copia y vuelta atrás automática).
+   por rellenar (o los datos de demo). **`install.sh` no actualiza nunca:** con otra
+   versión ya instalada se niega y remite a `tpv-desplegar` / `tpv-update`
+   ([actualizar-a-mano.md](actualizar-a-mano.md)).
 7. **Credenciales** en `/root/tpv-credenciales.txt` (600): APP_KEY, claves de la
    base de datos y de Reverb y número de instalación. Se escriben en cuanto se
    crea el `.env`, antes de construir o arrancar nada (si algo falla después,
@@ -225,15 +231,16 @@ Sin abrir puertos en el router del cliente.
 - **Unir el equipo**: /admin → Puesta en marcha → Acceso remoto → pega una clave
   de un solo uso. La app la deja en `/opt/tpv/host/tailscale` (700, solo el
   usuario de la app y root); un servicio de root la recoge, **la borra** (también
-  si falla), ejecuta `tailscale up --ssh=false` y /admin muestra «Conectado como …».
+  si falla), ejecuta `tailscale up --ssh=true` y /admin muestra «Conectado como …».
   Root solo ejecuta `tailscale`; lo que toca la carpeta compartida lo hace como el
   usuario de la app, y la clave nunca va en la línea de órdenes.
-- **SSH**: por defecto, el SSH normal del equipo (tu usuario y su contraseña o
-  clave) por la IP de Tailscale: `ssh soporte@tpv-<local>`. El **SSH de Tailscale**
-  (`tailscale ssh`, sin contraseña del equipo, según las ACL de tu red Tailscale)
-  está **desactivado**: solo se activa a mano en /admin → Acceso remoto → «Permitir
-  acceso SSH por Tailscale», con un aviso de lo que implica y marcando «Entiendo lo
-  que implica». Quítalo con «Quitar acceso SSH por Tailscale» cuando no haga falta.
+- **SSH de Tailscale siempre activado** (acceso remoto de soporte y actualizaciones desde
+  el taller; va en las condiciones de soporte del contrato). Quién entra lo limita la
+  **ACL** de tu red Tailscale: tus dispositivos (con `check`) y el taller (`tag:taller`);
+  los TPV (`tag:tpv`), a nada. ACL completa en
+  [actualizar-a-mano.md](actualizar-a-mano.md#7-tailscale-etiquetas-y-acl). /admin enseña
+  «Acceso remoto de soporte: activo». El SSH normal del equipo (`ssh soporte@tpv-<local>`)
+  sigue igual.
 - **/admin con HTTPS** (solo por Tailscale; en la red local es HTTP):
   `sudo tailscale serve --bg http://localhost:80` → `https://tpv-<local>.<tu-tailnet>.ts.net/admin`.
 - En la consola de Tailscale, desactiva la caducidad de la clave del equipo
@@ -360,23 +367,18 @@ createdb tpv_copia && pg_restore --no-owner --no-acl -d tpv_copia copia.dump
 
 ## 10. Actualizar
 
-Fuera del horario del local, con la caja cerrada (cierre Z hecho), sin pedidos
-abiertos ni domicilios pendientes de liquidar (si los hay, no hace nada):
+Desde el **taller**, nunca con `install.sh`: `tpv-publicar` y `tpv-desplegar` (por
+defecto, la versión queda pendiente y se instala tras el cierre Z, con aviso en la caja).
+Todo en **[actualizar-a-mano.md](actualizar-a-mano.md)**: publicar, probar en el taller,
+desplegar, volver atrás, equipo apagado y corte de luz.
+
+En el propio equipo, solo para soporte:
 
 ```bash
-# Imagen construida en el equipo: copia la carpeta de la versión nueva y
-sudo bash install.sh                      # construye la imagen y pasa por tpv-update
-# Imagen de GHCR:
-sudo tpv-update 1.1.0
-sudo tpv-update --tar tpv-1.1.0.tar.gz    # imagen copiada a mano (scp por Tailscale)
+sudo tpv-update --release /opt/tpv/releases/1.3.0   # la release que dejó tpv-desplegar
+sudo tpv-update --local 1.2.0                        # volver a la anterior (sin enviar nada)
+sudo tpv-update --estado                             # resultado de la última
 ```
-
-Hace copia cifrada + volcado de vuelta atrás, cambia de imagen, migra y espera
-al healthcheck; **si algo falla, vuelve a la versión anterior y a los datos de
-antes** automáticamente. Registro: `/var/log/tpv-update.log` (si es automática).
-
-Actualización automática (opcional, solo con GHCR): `AUTO_UPDATE_AT="04:30"` en el
-fichero de `--config` y volver a lanzar `install.sh`.
 
 ## 11. Comandos útiles
 
