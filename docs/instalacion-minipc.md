@@ -477,6 +477,21 @@ sudo tpv-update --local 1.2.0                        # volver a la anterior (sin
 sudo tpv-update --estado                             # resultado de la última
 ```
 
+### Apagar o reiniciar desde la caja
+
+En la caja del propio equipo, **⚙ Ajustes → Apagar TPV** (o **Reiniciar TPV**), al final.
+Encargado o admin (un camarero, con el PIN del encargado). Si hay caja o pedidos abiertos lo
+avisa, pero deja apagar: no se pierde nada y siguen así al encender. Con una actualización en
+marcha no apaga.
+- El equipo espera a que terminen la cola y la impresión (como mucho 60 s), para los
+  contenedores y se apaga o reinicia (`tpv-energia`). Los móviles ven «La TPV se está
+  apagando». Queda en la auditoría quién lo hizo.
+- Solo sale y solo funciona en el propio equipo (entrando por `http://localhost`); desde un
+  móvil o por la red, no. Si en un equipo concreto dijera «Solo se puede apagar… desde la caja
+  del propio equipo» estando en la caja, abre `http://localhost/api/equipo/energia` (con la
+  sesión de la caja): `diagnostico` enseña la IP vista y la puerta de enlace; pon esa IP en
+  `TPV_HOST_GATEWAY` en `/opt/tpv/.env` y reinicia la app.
+
 ## 11. Comandos útiles
 
 ```bash

@@ -17,6 +17,8 @@ export const useUiStore = defineStore('ui', {
         theme: stored() ?? (layout.value === 'pos' ? 'dark' : 'light'),
         // Aviso de actualización tras el cierre Z abierto (oculta la franja de UpdateBanner).
         updateDialogOpen: false,
+        // El equipo se apaga o reinicia (lo avisa el servidor): 'apagar' | 'reiniciar' | null.
+        powerOff: null,
     }),
     getters: {
         layout: () => layout.value,

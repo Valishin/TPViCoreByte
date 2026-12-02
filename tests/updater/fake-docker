@@ -43,6 +43,10 @@ if [ "$1" = compose ]; then
                 *tpv:avisar-actualizacion*) echo "aviso ${*: -1}" >> "$F/avisos"; exit 0 ;;
                 *tpv:estado*) cat "$F/estado.json" 2>/dev/null || echo '{}'; exit 0 ;;
                 *"list --raw"*) [ -n "${FAKE_HAS_VIGILAR:-}" ] && echo "tpv:vigilar   ¿Toca instalar?"; exit 0 ;;
+                *tpv:cola-pendiente*)
+                    # FAKE_COLA: trabajos pendientes en cada consulta («2 1 0»); el último se repite.
+                    n=$(cat "$F/cola-i" 2>/dev/null || echo 1); set -- ${FAKE_COLA:-0}
+                    v=$(eval echo \${$n:-\${$#}}); echo $((n + 1)) > "$F/cola-i"; echo "$v"; exit 0 ;;
                 *tpv:vigilar*) printf '%b\n' "${FAKE_VIGILAR:-nada}"; exit 0 ;;
                 *pg_dump*) printf 'DUMP:%s' "$(cat "$F/db")"; exit 0 ;;
                 *psql*) exit 0 ;;

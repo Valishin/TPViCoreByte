@@ -1,0 +1,64 @@
+#!/usr/bin/env bash
+# «Apagar TPV» / «Reiniciar TPV» desde la caja del propio equipo. La app deja la orden en
+# /opt/tpv/host/actualizacion/energia.json y systemd lanza esto (tpv-energia.path).
+#
+#   1. Recoge la orden (como la carpeta es de la app: solo un fichero normal, máx. 4 KB) y la borra.
+#   2. Con una actualización en marcha, no hace nada (lo deja en estado/energia.json).
+#   3. Espera a que terminen la cola y la impresión (máx. TPV_ENERGIA_ESPERA s, 60 por defecto).
+#   4. docker compose stop (los workers terminan el trabajo en curso) y systemctl poweroff/reboot.
+# Funciona en cualquier PC con Debian 13 (TPV en /opt/tpv o TPV_DIR).
+set -uo pipefail
+
+TPV_DIR="${TPV_DIR:-/opt/tpv}"
+DIR="$TPV_DIR/host/actualizacion"
+STATE="$TPV_DIR/estado/energia.json"
+LOG="$TPV_DIR/estado/actualizaciones.log"
+WAIT="${TPV_ENERGIA_ESPERA:-60}"
+POLL="${TPV_ENERGIA_POLL:-3}"
+SYSTEMCTL="${SYSTEMCTL:-systemctl}"
+
+log() { echo "[$(date '+%F %T')] $*" >> "$LOG"; }
+state() { # state <estado> <accion> <motivo>
+    mkdir -p "$(dirname "$STATE")"
+    printf '{"estado":"%s","accion":"%s","motivo":"%s","at":"%s"}\n' "$1" "$2" "$3" "$(date -Iseconds)" > "$STATE.tmp"
+    chmod 644 "$STATE.tmp" && mv "$STATE.tmp" "$STATE"
+}
+
+f="$DIR/energia.json"
+[ -f "$f" ] && [ ! -L "$f" ] || { rm -f "$f" 2>/dev/null; exit 0; }
+request="$(head -c 4096 "$f")"
+rm -f "$f"
+action="$(printf '%s' "$request" | sed -nE 's/.*"accion"[[:space:]]*:[[:space:]]*"(apagar|reiniciar)".*/\1/p')"
+who="$(printf '%s' "$request" | sed -nE 's/.*"por"[[:space:]]*:[[:space:]]*"([^"]{0,80})".*/\1/p')"
+[ -n "$action" ] || { log "Energía: orden no válida, ignorada."; exit 0; }
+
+mkdir -p "$TPV_DIR/estado"
+# Con una actualización en marcha, no (la app ya lo comprueba; esto es por si acaso).
+if [ -f "$TPV_DIR/estado/en-curso.json" ] || ! (exec 9>"$TPV_DIR/estado/.lock"; flock -n 9); then
+    log "Energía: «$action» pedido por ${who:-?}, pero hay una actualización en marcha: no se hace."
+    state rechazada "$action" "Hay una actualización en marcha; espera a que termine."
+    exit 0
+fi
+
+state en_curso "$action" ""
+log "Energía: ${action} pedido por ${who:-?} desde la caja."
+cd "$TPV_DIR" || exit 1
+compose() { docker compose ${COMPOSE_PROJECT_NAME:+-p "$COMPOSE_PROJECT_NAME"} "$@"; }
+
+# Que terminen la cola y la impresión (sin esperar para siempre).
+waited=0
+while [ "$waited" -lt "$WAIT" ]; do
+    pending="$(compose exec -T app php artisan tpv:cola-pendiente 2>/dev/null | tail -1 | tr -dc '0-9')"
+    [ -z "$pending" ] || [ "$pending" = 0 ] && break
+    sleep "$POLL"; waited=$((waited + POLL))
+done
+[ "$waited" -lt "$WAIT" ] || log "Energía: quedan trabajos en la cola tras ${WAIT} s; se guardan y siguen al encender."
+
+compose stop >/dev/null 2>&1 || log "Energía: docker compose stop ha fallado; se apaga igualmente."
+if [ "$action" = reiniciar ]; then
+    log "Energía: reiniciando."
+    "$SYSTEMCTL" reboot
+else
+    log "Energía: apagando."
+    "$SYSTEMCTL" poweroff
+fi

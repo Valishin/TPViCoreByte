@@ -25,6 +25,10 @@ return [
         'countdown' => 60,
     ],
 
+    // IP del anfitrión vista desde el contenedor (vacío = la puerta de enlace por defecto):
+    // «Apagar TPV» solo se acepta desde la caja del propio equipo (App\Support\LocalRequest).
+    'host_gateway' => env('TPV_HOST_GATEWAY'),
+
     'install_mode' => env('TPV_INSTALL_MODE', 'cliente') === 'demo' ? 'demo' : 'cliente',
 
     // Soporte técnico (iCOREBYTE): sale abajo en la entrada de la TPV y de /admin, y en «Acerca de».

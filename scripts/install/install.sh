@@ -524,6 +524,12 @@ install_file "$HERE/systemd/tpv-red.service" /etc/systemd/system/tpv-red.service
 install_file "$HERE/systemd/tpv-red.timer" /etc/systemd/system/tpv-red.timer 644
 run systemctl daemon-reload
 run systemctl enable --now tpv-red.timer
+# «Apagar TPV» / «Reiniciar TPV» desde la caja del propio equipo (orden en la misma carpeta).
+install_file "$REPO/scripts/host/tpv-energia" /usr/local/sbin/tpv-energia 755
+install_file "$HERE/systemd/tpv-energia.service" /etc/systemd/system/tpv-energia.service 644
+install_file "$HERE/systemd/tpv-energia.path" /etc/systemd/system/tpv-energia.path 644
+run systemctl daemon-reload
+run systemctl enable --now tpv-energia.path
 # Impresoras USB para el worker de impresión (solo usblp, major 180; en caliente).
 put /opt/tpv/compose.override.yaml 644 <<CONF
 # Generado por install.sh: impresoras USB para el worker de impresión.

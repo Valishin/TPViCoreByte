@@ -13,6 +13,7 @@
     <OnScreenKeyboard />
     <LanAddress v-if="ui.isPos" />
     <CashPrompt v-if="ui.isPos" />
+    <PowerOffNotice />
 </template>
 
 <script setup>
@@ -21,6 +22,7 @@ import { useRoute, useRouter } from 'vue-router';
 import AmountConfirmModal from '@/components/AmountConfirmModal.vue';
 import AuthorizeModal from '@/components/AuthorizeModal.vue';
 import CashPrompt from '@/components/CashPrompt.vue';
+import PowerOffNotice from '@/components/PowerOffNotice.vue';
 import LanAddress from '@/components/LanAddress.vue';
 import OnScreenKeyboard from '@/components/OnScreenKeyboard.vue';
 import PrintAlerts from '@/components/PrintAlerts.vue';

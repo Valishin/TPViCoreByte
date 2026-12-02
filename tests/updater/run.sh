@@ -352,6 +352,39 @@ check "el router la cambia: la nueva, y la anterior y cuándo (para el aviso de 
 FAKE_IP_ROUTES='' FAKE_IP_ADDRS='3: tailscale0    inet 100.65.142.57/32 scope global tailscale0\n' IP_BIN=/fakebin/ip TPV_DIR=/tmp/red bash "$RED"
 check "cable desconectado un momento: se queda la última conocida" 'grep -q "\"ip\":\"192.168.1.36\"" /tmp/red/estado/red.json'
 
+echo "▸ tpv-energia: apagar o reiniciar desde la caja"
+ENERGIA="$SRC/scripts/host/tpv-energia"
+printf '#!/bin/sh\necho "$*" >> /tmp/systemctl-llamadas\n' > /fakebin/systemctl; chmod +x /fakebin/systemctl
+energia() { # energia <json de la orden>
+    rm -f /tmp/systemctl-llamadas
+    mkdir -p "$TPV_DIR/host/actualizacion"; [ -n "$1" ] && printf '%s' "$1" > "$TPV_DIR/host/actualizacion/energia.json"
+    OUT="$(SYSTEMCTL=/fakebin/systemctl TPV_ENERGIA_POLL=1 TPV_ENERGIA_ESPERA="${ESPERA:-5}" bash "$ENERGIA" 2>&1)"; CODE=$?
+}
+setup; : > "$FAKE/llamadas"
+FAKE_COLA="2 1 0" energia '{"accion":"apagar","por":"Marta","at":"x"}'
+check "apagar: espera a la cola, para los contenedores y apaga" 'grep -qx poweroff /tmp/systemctl-llamadas && grep -q "compose stop" "$FAKE/llamadas" && [ "$(grep -c tpv:cola-pendiente "$FAKE/llamadas")" = 3 ]'
+check "…en orden: primero la cola, después parar, después apagar" 'awk "/cola-pendiente/{c=NR} /compose stop/{s=NR} END{exit !(c && s && c<s)}" "$FAKE/llamadas"'
+check "la orden se recoge (se borra) y se registra quién" '[ ! -e "$TPV_DIR/host/actualizacion/energia.json" ] && grep -q "apagar pedido por Marta" "$TPV_DIR/estado/actualizaciones.log"'
+setup; rm -f "$FAKE/cola-i"
+energia '{"accion":"reiniciar","por":"Marta"}'
+check "reiniciar: systemctl reboot" 'grep -qx reboot /tmp/systemctl-llamadas'
+setup; rm -f "$FAKE/cola-i"
+FAKE_COLA="3" ESPERA=2 energia '{"accion":"apagar","por":"Marta"}'
+check "cola que no se vacía: no espera para siempre (y lo registra)" 'grep -qx poweroff /tmp/systemctl-llamadas && grep -q "quedan trabajos en la cola" "$TPV_DIR/estado/actualizaciones.log"'
+setup; echo '{"fase":"migraciones","pid":1}' > "$TPV_DIR/estado/en-curso.json"
+energia '{"accion":"apagar","por":"Marta"}'
+check "con una actualización en marcha: no apaga y lo dice" '[ ! -e /tmp/systemctl-llamadas ] && grep -q "actualización en marcha" "$TPV_DIR/estado/energia.json"'
+setup; exec 8>"$TPV_DIR/estado/.lock"; flock 8
+energia '{"accion":"apagar","por":"Marta"}'
+check "…también si tpv-update tiene el bloqueo" '[ ! -e /tmp/systemctl-llamadas ]'
+exec 8>&-
+setup
+energia '{"accion":"formatear","por":"x"}'
+check "orden no válida: no hace nada" '[ ! -e /tmp/systemctl-llamadas ] && [ ! -e "$TPV_DIR/host/actualizacion/energia.json" ]'
+setup; mkdir -p "$TPV_DIR/host/actualizacion"; ln -sf /etc/shadow "$TPV_DIR/host/actualizacion/energia.json"
+energia ''
+check "un enlace en vez de la orden: no se lee ni se sigue" '[ ! -e /tmp/systemctl-llamadas ] && [ ! -L "$TPV_DIR/host/actualizacion/energia.json" ]'
+
 echo "▸ tpv-restore: la clave y los archivos de la misma copia"
 R=/tmp/rest; rm -rf "$R"; mkdir -p "$R"
 for f in tpv-20261202-162300-actualizacion tpv-20261202-163601-cierre_z; do

@@ -7,6 +7,7 @@ import { useNoticesStore } from './notices';
 import { useCatalogStore } from './catalog';
 import { useTakeawayStore } from './takeaway';
 import { useSessionStore } from './session';
+import { useUiStore } from './ui';
 
 /**
  * Tiempo real: canal privado `pos`. Al (re)conectar recarga el estado
@@ -42,6 +43,8 @@ export const useRealtimeStore = defineStore('realtime', {
 
             // El equipo se va a actualizar: todas las pantallas a «Actualizando» (también repartidores).
             echo.private('pos').listen('.update.starting', () => goToUpdateScreen());
+            // El equipo se apaga o reinicia: todas las pantallas lo dicen (después dejará de responder).
+            echo.private('pos').listen('.equipo.apagando', (e) => (useUiStore().powerOff = e.accion === 'reiniciar' ? 'reiniciar' : 'apagar'));
 
             // Repartidor: solo le interesan sus repartos ("Mis repartos" vigila takeaway.version).
             if (useSessionStore().isCourier) {

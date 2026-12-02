@@ -56,6 +56,9 @@ const pos = {
     closeCash: (payload) => api.post('/cash-session/close', payload).then((r) => r.data.data),
     // Actualización pendiente (aviso tras el cierre Z).
     updateStatus: () => api.get('/actualizacion').then((r) => r.data.data),
+    // Apagar o reiniciar el equipo (solo desde la caja del propio equipo).
+    powerStatus: () => api.get('/equipo/energia').then((r) => r.data.data),
+    powerOff: (payload) => api.post('/equipo/energia', payload).then((r) => r.data.data),
     installUpdate: (cancelEmpty = false) => api.post('/actualizacion/instalar', { cancelar_vacios: cancelEmpty }).then((r) => r.data.data),
     postponeUpdate: (payload = {}) => api.post('/actualizacion/posponer', payload).then((r) => r.data.data),
     printX: () => api.post('/cash-session/print-x'),

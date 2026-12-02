@@ -7,12 +7,12 @@
 #     (/actualizando/progreso.json, que el equipo escribe en /opt/tpv/estado).
 #   - Si la app no responde: las páginas van a /actualizando/ y la API contesta 503
 #     con la cabecera X-TPV-Actualizando (la SPA se va a esa página).
+# Sin trusted_proxies: «puerta» es la entrada (no hay nada delante), así que NO se fía de
+# las cabeceras X-Forwarded-For de los clientes: fija siempre la IP real de quien conecta.
+# (Si se fiara, un móvil podría hacerse pasar por el propio equipo: ver App\Support\LocalRequest.)
 {
 	auto_https off
 	admin off
-	servers {
-		trusted_proxies static private_ranges
-	}
 }
 
 :80 {

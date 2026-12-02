@@ -45,10 +45,16 @@
                 </TpvButton>
                 <TpvButton variant="secondary" size="lg" block @click="go('/acerca')">Acerca de</TpvButton>
                 <TpvButton v-if="!ui.isPos" variant="secondary" size="lg" block @click="menu = false; $emit('lock')">Bloquear</TpvButton>
+                <!-- Solo en la caja del propio equipo (entrando por localhost), separado y en rojo -->
+                <div v-if="onEquipment" class="c-topbar__power">
+                    <TpvButton variant="danger" size="lg" block @click="power('reiniciar')">Reiniciar TPV</TpvButton>
+                    <TpvButton variant="danger" size="lg" block @click="power('apagar')">Apagar TPV</TpvButton>
+                </div>
             </div>
             <!-- Asistencia técnica (teléfono / WhatsApp, web y email) -->
             <footer class="c-topbar__support"><SupportContact /></footer>
         </BottomSheet>
+        <PowerDialog :action="powerAction" @close="powerAction = null" />
     </header>
 </template>
 
@@ -56,6 +62,7 @@
 import { computed, ref } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
 import BottomSheet from './BottomSheet.vue';
+import PowerDialog from './PowerDialog.vue';
 import SupportContact from './SupportContact.vue';
 import TpvButton from './TpvButton.vue';
 import { useNoticesStore } from '@/stores/notices';
@@ -73,6 +80,14 @@ const session = useSessionStore();
 const notices = useNoticesStore();
 const ui = useUiStore();
 const menu = ref(false);
+
+// Apagar / reiniciar: solo en el propio equipo (el servidor también lo comprueba).
+const onEquipment = computed(() => ui.isPos && ['localhost', '127.0.0.1'].includes(window.location.hostname));
+const powerAction = ref(null);
+function power(action) {
+    menu.value = false;
+    powerAction.value = action;
+}
 
 const offline = computed(() => ['unavailable', 'failed', 'disconnected'].includes(realtime.state));
 const connLabel = computed(() =>

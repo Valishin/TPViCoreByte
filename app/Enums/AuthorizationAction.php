@@ -18,6 +18,7 @@ enum AuthorizationAction: string implements HasLabel
     case CancelOrder = 'cancelar_pedido';
     case FailedDelivery = 'no_entregado';
     case PostponeUpdate = 'posponer_actualizacion';
+    case PowerOff = 'apagar_equipo';
 
     public function label(): string
     {
@@ -33,6 +34,7 @@ enum AuthorizationAction: string implements HasLabel
             self::CancelOrder => 'Cancelar un pedido ya enviado a cocina',
             self::FailedDelivery => 'Pedido no entregado (rectificativo)',
             self::PostponeUpdate => 'Posponer la actualización hasta el próximo cierre',
+            self::PowerOff => 'Apagar o reiniciar el equipo',
         };
     }
 

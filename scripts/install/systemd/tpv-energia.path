@@ -1,0 +1,10 @@
+# «Apagar TPV» / «Reiniciar TPV»: la caja del propio equipo deja la orden y se atiende al momento.
+[Unit]
+Description=TPV: orden de apagar o reiniciar desde la caja
+
+[Path]
+PathExists=/opt/tpv/host/actualizacion/energia.json
+Unit=tpv-energia.service
+
+[Install]
+WantedBy=multi-user.target

@@ -48,3 +48,49 @@
     font-weight: $font-weight-bold;
     text-align: center;
 }
+
+// Apagar / reiniciar el equipo.
+.c-power {
+    &__lead {
+        font-size: $font-size-lg;
+    }
+
+    &__warning {
+        margin-top: $space-3;
+        padding: $space-3;
+        border: 2px solid $color-warning;
+        border-radius: $radius-md;
+        font-weight: $font-weight-medium;
+    }
+
+    &__error {
+        margin-top: $space-2;
+        color: $color-danger;
+        font-weight: $font-weight-bold;
+    }
+}
+
+.c-power-off {
+    position: fixed;
+    inset: 0;
+    z-index: 200;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: $space-3;
+    padding: $space-6;
+    background: $color-bg;
+    color: $color-text;
+    text-align: center;
+
+    &__title {
+        font-size: $font-size-xxl;
+        font-weight: $font-weight-bold;
+    }
+
+    &__text {
+        color: $color-text-muted;
+        font-size: $font-size-lg;
+    }
+}

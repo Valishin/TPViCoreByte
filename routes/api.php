@@ -12,6 +12,7 @@ use App\Http\Controllers\Pos\CourierController;
 use App\Http\Controllers\Pos\CustomerController;
 use App\Http\Controllers\Pos\MyDeliveriesController;
 use App\Http\Controllers\Pos\OrderController;
+use App\Http\Controllers\Pos\PowerController;
 use App\Http\Controllers\Pos\PrintController;
 use App\Http\Controllers\Pos\RoomController;
 use App\Http\Controllers\Pos\TakeawayOrderController;
@@ -56,6 +57,10 @@ Route::middleware(['auth:sanctum', 'pos.staff'])->group(function () {
     Route::get('/actualizacion', [UpdateController::class, 'show'])->name('pos.update.show');
     Route::post('/actualizacion/instalar', [UpdateController::class, 'install'])->name('pos.update.install');
     Route::post('/actualizacion/posponer', [UpdateController::class, 'postpone'])->name('pos.update.postpone');
+
+    // Apagar o reiniciar el equipo (solo desde la caja del propio equipo).
+    Route::get('/equipo/energia', [PowerController::class, 'show'])->name('pos.power.show');
+    Route::post('/equipo/energia', [PowerController::class, 'store'])->name('pos.power.store');
     Route::get('/rooms', RoomController::class)->name('pos.rooms');
 
     Route::post('/tables/{table}/open', [OrderController::class, 'openTable'])->name('pos.tables.open');

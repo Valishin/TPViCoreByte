@@ -77,6 +77,16 @@
     }
 
     // Asistencia técnica debajo de los botones de Ajustes.
+    // Apagar / reiniciar el equipo: separado del resto, al final.
+    &__power {
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        gap: $space-2;
+        margin-top: $space-4;
+        padding-top: $space-4;
+        border-top: 2px solid $color-border;
+    }
+
     &__support {
         margin-top: $space-4;
         padding-top: $space-3;
