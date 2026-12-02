@@ -11,7 +11,7 @@ import { computed, onBeforeUnmount, onMounted, ref } from 'vue';
  * Dirección para conectar los móviles de la misma red, fija abajo a la
  * derecha en la caja. Se refresca cada minuto por si el router cambia la IP.
  *  - Desarrollo: la da Vite (corre en el ordenador y ve su IP real).
- *  - Producción: /api/network (APP_LAN_IP o la IP con la que se ha entrado).
+ *  - Producción: /api/network (la IP real que calcula el equipo cada 2 minutos).
  */
 const ip = ref(null);
 const PRIVATE = /^(10\.|192\.168\.|172\.(1[6-9]|2\d|3[01])\.)/;

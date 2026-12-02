@@ -518,6 +518,12 @@ install_file "$HERE/systemd/tpv-vigilante.timer" /etc/systemd/system/tpv-vigilan
 run systemctl daemon-reload
 run systemctl enable tpv-recuperar.service
 run systemctl enable --now tpv-vigilante.timer
+# IP local real (aviso «Móviles» y /admin): al arrancar y cada 2 minutos, sin reiniciar la app.
+install_file "$REPO/scripts/host/tpv-red" /usr/local/sbin/tpv-red 755
+install_file "$HERE/systemd/tpv-red.service" /etc/systemd/system/tpv-red.service 644
+install_file "$HERE/systemd/tpv-red.timer" /etc/systemd/system/tpv-red.timer 644
+run systemctl daemon-reload
+run systemctl enable --now tpv-red.timer
 # Impresoras USB para el worker de impresión (solo usblp, major 180; en caliente).
 put /opt/tpv/compose.override.yaml 644 <<CONF
 # Generado por install.sh: impresoras USB para el worker de impresión.

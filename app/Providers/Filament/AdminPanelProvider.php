@@ -37,6 +37,7 @@ class AdminPanelProvider extends PanelProvider
             // Aviso si las copias de seguridad no están al día.
             ->renderHook(PanelsRenderHook::PAGE_START, fn () => view('filament.backup-warning'))
             ->renderHook(PanelsRenderHook::PAGE_START, fn () => view('filament.verifactu-notices'))
+            ->renderHook(PanelsRenderHook::PAGE_START, fn () => view('filament.network-notice'))
             // «Ir a la TPV» en la cabecera.
             ->renderHook(PanelsRenderHook::USER_MENU_BEFORE, fn () => view('filament.pos-link'))
             // Debajo del formulario de entrada: «Volver a la TPV» y el soporte técnico.

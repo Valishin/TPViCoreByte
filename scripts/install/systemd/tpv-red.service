@@ -1,0 +1,9 @@
+# IP local real del equipo para el aviso «Móviles» de la caja y /admin (ver tpv-red).
+[Unit]
+Description=TPV: IP local del equipo
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/sbin/tpv-red

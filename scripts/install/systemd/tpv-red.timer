@@ -1,0 +1,10 @@
+[Unit]
+Description=TPV: comprobar la IP local cada 2 minutos (el router puede cambiarla)
+
+[Timer]
+OnBootSec=20s
+OnUnitActiveSec=2min
+AccuracySec=10s
+
+[Install]
+WantedBy=timers.target

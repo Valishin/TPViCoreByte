@@ -1,6 +1,7 @@
 <?php
 
 use App\Http\Controllers\Admin\FirstRunController;
+use App\Http\Controllers\Admin\NetworkNoticeController;
 use Illuminate\Support\Facades\Route;
 
 /*
@@ -15,6 +16,9 @@ Route::middleware('throttle:10,1')->group(function () {
     Route::get('/admin/primer-acceso', [FirstRunController::class, 'show'])->name('admin.first-run');
     Route::post('/admin/primer-acceso', [FirstRunController::class, 'store'])->name('admin.first-run.store');
 });
+
+// «Entendido» del aviso de /admin de que la IP local ha cambiado (sesión de /admin).
+Route::post('/admin/aviso-red', NetworkNoticeController::class)->middleware(['web', 'auth'])->name('admin.network.ack');
 
 Route::view('/{any?}', 'app')
     ->where('any', '^(?!(admin|api|livewire|filament|broadcasting|sanctum|storage|build|up|css|js|fonts|favicon\.ico|robots\.txt)(/|$)).*$')

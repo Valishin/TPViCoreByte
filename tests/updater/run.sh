@@ -326,6 +326,32 @@ check "si las pruebas fallan, no publica" '[ "$CODE" != 0 ] && grep -q "Las prue
 publicar v1.2.0
 check "etiqueta que no existe: para y dice cómo crearla" '[ "$CODE" != 0 ] && grep -q "La etiqueta v1.2.0 no existe" <<<"$OUT"'
 
+echo "▸ tpv-red: IP local real (no Docker, no Tailscale, la de la ruta por defecto)"
+RED="$SRC/scripts/host/tpv-red"
+cp "$SRC/tests/updater/fake-ip" /fakebin/ip; chmod +x /fakebin/ip
+ADDRS_TALLER='1: lo    inet 127.0.0.1/8 scope host lo\n2: enp1s0    inet 192.168.1.36/24 brd 192.168.1.255 scope global dynamic enp1s0\n3: tailscale0    inet 100.65.142.57/32 scope global tailscale0\n4: docker0    inet 172.17.0.1/16 brd 172.17.255.255 scope global docker0\n5: br-1a2b3c    inet 172.18.0.1/16 brd 172.18.255.255 scope global br-1a2b3c\n'
+redip() { OUT="$(FAKE_IP_ROUTES="$1" FAKE_IP_ADDRS="$2" IP_BIN=/fakebin/ip bash "$RED" --ver 2>&1)"; }
+redip 'default via 192.168.1.1 dev enp1s0 proto dhcp src 192.168.1.36 metric 100\n' "$ADDRS_TALLER"
+check "el taller: 192.168.1.36 (ni Docker 172.17/172.18 ni Tailscale 100.x)" '[ "$OUT" = "192.168.1.36 (enp1s0)" ]'
+redip 'default via 192.168.1.1 dev wlp2s0 proto dhcp metric 600\ndefault via 192.168.1.1 dev enp1s0 proto dhcp metric 100\n' '2: enp1s0    inet 192.168.1.36/24 scope global enp1s0\n3: wlp2s0    inet 192.168.1.50/24 scope global dynamic wlp2s0\n'
+check "cable y WiFi: la de la ruta por defecto (menor métrica: el cable)" '[ "$OUT" = "192.168.1.36 (enp1s0)" ]'
+redip 'default via 10.0.0.1 dev wlp2s0 proto dhcp metric 600\n' '2: enp1s0    inet 192.168.1.36/24 scope global enp1s0\n3: wlp2s0    inet 10.0.0.23/24 scope global dynamic wlp2s0\n'
+check "solo WiFi con ruta por defecto: la de la WiFi" '[ "$OUT" = "10.0.0.23 (wlp2s0)" ]'
+redip '' '2: enp1s0    inet 192.168.1.36/24 scope global enp1s0\n4: docker0    inet 172.17.0.1/16 scope global docker0\n'
+check "sin ruta por defecto (red sin internet): la de la red local" '[ "$OUT" = "192.168.1.36 (enp1s0)" ]'
+redip 'default dev tailscale0 scope link\n' '3: tailscale0    inet 100.65.142.57/32 scope global tailscale0\n4: docker0    inet 172.17.0.1/16 scope global docker0\n'
+check "solo Tailscale y Docker: ninguna" '[ "$OUT" = "Sin IP de red local." ]'
+redip 'default via 172.16.5.1 dev eno1 metric 100\n' '2: eno1    inet 172.16.5.20/24 scope global eno1\n4: docker0    inet 172.17.0.1/16 scope global docker0\n'
+check "una red local 172.16.x de verdad sí vale (se descarta Docker por la interfaz)" '[ "$OUT" = "172.16.5.20 (eno1)" ]'
+# Guardar y detectar el cambio.
+rm -rf /tmp/red; mkdir -p /tmp/red/estado
+FAKE_IP_ROUTES='default via 192.168.1.1 dev enp1s0 metric 100\n' FAKE_IP_ADDRS='2: enp1s0    inet 192.168.1.60/24 scope global enp1s0\n' IP_BIN=/fakebin/ip TPV_DIR=/tmp/red bash "$RED"
+check "guarda la IP en estado/red.json" 'grep -q "\"ip\":\"192.168.1.60\"" /tmp/red/estado/red.json && grep -q "\"anterior\":\"\"" /tmp/red/estado/red.json'
+FAKE_IP_ROUTES='default via 192.168.1.1 dev enp1s0 metric 100\n' FAKE_IP_ADDRS="$ADDRS_TALLER" IP_BIN=/fakebin/ip TPV_DIR=/tmp/red bash "$RED"
+check "el router la cambia: la nueva, y la anterior y cuándo (para el aviso de /admin)" 'grep -q "\"ip\":\"192.168.1.36\"" /tmp/red/estado/red.json && grep -q "\"anterior\":\"192.168.1.60\"" /tmp/red/estado/red.json && grep -qE "\"cambiada\":\"[0-9]{4}-" /tmp/red/estado/red.json'
+FAKE_IP_ROUTES='' FAKE_IP_ADDRS='3: tailscale0    inet 100.65.142.57/32 scope global tailscale0\n' IP_BIN=/fakebin/ip TPV_DIR=/tmp/red bash "$RED"
+check "cable desconectado un momento: se queda la última conocida" 'grep -q "\"ip\":\"192.168.1.36\"" /tmp/red/estado/red.json'
+
 echo "▸ tpv-restore: la clave y los archivos de la misma copia"
 R=/tmp/rest; rm -rf "$R"; mkdir -p "$R"
 for f in tpv-20261202-162300-actualizacion tpv-20261202-163601-cierre_z; do

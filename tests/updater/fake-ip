@@ -1,0 +1,6 @@
+#!/bin/sh
+# «ip» simulado: lo que devuelven «ip -4 route show default» y «ip -o -4 addr show scope global».
+case "$*" in
+    *route*) printf '%b' "${FAKE_IP_ROUTES:-}" ;;
+    *addr*) printf '%b' "${FAKE_IP_ADDRS:-}" ;;
+esac

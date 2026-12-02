@@ -1,0 +1,77 @@
+#!/usr/bin/env bash
+# IP local real del equipo, para el aviso «Móviles: http://…» de la caja y /admin.
+# La calcula el equipo (fuera de Docker, que no ve la IP real) al arrancar y cada 2 minutos
+# (tpv-red.timer), y la deja en /opt/tpv/estado/red.json, que la app lee sin reiniciarse.
+#
+#   tpv-red            calcula y guarda (y apunta si ha cambiado)
+#   tpv-red --ver      solo la enseña
+#
+# Qué IP: la de la interfaz con la ruta por defecto (si hay cable y WiFi, la que sale a
+# internet). Se descartan Docker (docker0, br-…, veth…), Tailscale (tailscale0, 100.64.0.0/10),
+# loopback, otras VPN e IPv6. Solo IPv4 privadas (10/8, 172.16/12, 192.168/16).
+# Funciona en cualquier PC con Debian 13 (TPV en /opt/tpv o TPV_DIR).
+set -uo pipefail
+
+TPV_DIR="${TPV_DIR:-/opt/tpv}"
+STATE="$TPV_DIR/estado/red.json"
+IP_BIN="${IP_BIN:-ip}"
+
+# ¿IPv4 privada de red local? (sin la de Tailscale, 100.64.0.0/10, que no es privada RFC 1918)
+is_lan_ip() {
+    [[ "$1" =~ ^10\. || "$1" =~ ^192\.168\. || "$1" =~ ^172\.(1[6-9]|2[0-9]|3[01])\. ]]
+}
+# Interfaces que no son la red del local: Docker, Tailscale, loopback, VPN, virtuales.
+is_virtual_iface() {
+    [[ "$1" =~ ^(lo|docker[0-9]*|br-|veth|tailscale|tun|tap|wg|zt|virbr|vmnet|vboxnet|cni|flannel|podman) ]]
+}
+
+# lan_ip → «ip interfaz» de la red local (vacío si no hay ninguna)
+lan_ip() {
+    local default_dev candidates line iface addr
+    # Interfaz de la ruta por defecto (con varias, la de menor métrica).
+    default_dev="$("$IP_BIN" -4 route show default 2>/dev/null | awk '
+        { dev = ""; metric = 0
+          for (i = 1; i < NF; i++) { if ($i == "dev") dev = $(i + 1); if ($i == "metric") metric = $(i + 1) }
+          if (dev != "") print metric, dev }' | sort -n | awk 'NR == 1 { print $2 }')"
+    candidates=()
+    while read -r line; do
+        # «2: enp1s0    inet 192.168.1.36/24 brd 192.168.1.255 scope global dynamic enp1s0»
+        iface="$(awk '{ sub(/:$/, "", $2); sub(/@.*/, "", $2); print $2 }' <<<"$line")"
+        addr="$(awk '{ for (i = 1; i < NF; i++) if ($i == "inet") { split($(i + 1), a, "/"); print a[1] } }' <<<"$line")"
+        [ -n "$addr" ] || continue
+        is_virtual_iface "$iface" && continue
+        is_lan_ip "$addr" || continue
+        candidates+=("$addr $iface")
+    done < <("$IP_BIN" -o -4 addr show scope global 2>/dev/null)
+    [ "${#candidates[@]}" -gt 0 ] || return 0
+    local c
+    for c in "${candidates[@]}"; do
+        [ "${c#* }" = "$default_dev" ] && { echo "$c"; return 0; }
+    done
+    echo "${candidates[0]}"   # sin ruta por defecto (red sin internet): la primera de la red local
+}
+
+[ "${1:-}" = --funciones ] && return 0 2>/dev/null   # pruebas: solo cargar las funciones
+
+result="$(lan_ip)"
+ip="${result%% *}"; iface="${result#* }"
+if [ "${1:-}" = --ver ]; then
+    [ -n "$result" ] && echo "$ip ($iface)" || echo "Sin IP de red local."
+    exit 0
+fi
+
+# Sin red local ahora mismo (cable desconectado…): se deja la última conocida.
+[ -n "$ip" ] || exit 0
+
+json_get() { sed -nE "s/.*\"$2\"[[:space:]]*:[[:space:]]*\"([^\"]*)\".*/\1/p" "$1" 2>/dev/null | head -1; }
+previous="$(json_get "$STATE" ip)"
+before="$(json_get "$STATE" anterior)"; changed="$(json_get "$STATE" cambiada)"
+now="$(date -Iseconds)"
+if [ -n "$ip" ] && [ -n "$previous" ] && [ "$ip" != "$previous" ]; then
+    before="$previous"; changed="$now"      # ha cambiado: se avisa en /admin
+fi
+mkdir -p "$(dirname "$STATE")"
+printf '{"ip":"%s","interfaz":"%s","actualizado":"%s","anterior":"%s","cambiada":"%s"}\n' \
+    "$ip" "$([ -n "$ip" ] && echo "$iface")" "$now" "$before" "$changed" > "$STATE.tmp"
+chmod 644 "$STATE.tmp" && mv "$STATE.tmp" "$STATE"
+exit 0

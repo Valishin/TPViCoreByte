@@ -84,16 +84,32 @@ gráfica):
 
 ## 3. Red: IP fija reservada en el router
 
-El TPV tiene que estar siempre en la misma IP (los móviles y las impresoras
-la usan):
+El TPV tiene que estar siempre en la misma IP: los móviles de los camareros entran por
+ella (`http://192.168.1.10`) y las impresoras de red también deben tener la suya fija. Si el
+router la cambia por DHCP, los móviles dejan de encontrar el TPV hasta que se les da la
+dirección nueva.
 
-1. En el mini PC: `ip -br addr` → apunta la IP y la **MAC** de la interfaz
-   cableada (`enp1s0` o parecida). Usa **cable**, no wifi.
-2. En el router del local: *DHCP → Reserva de IP / Static lease* → asocia esa MAC
-   a una IP fuera del rango habitual, p. ej. **192.168.1.10**. Reinicia la
-   conexión (`sudo systemctl restart networking`) y comprueba que la tiene.
-3. Reserva también las IP de las **impresoras de red** (o fíjalas en su menú) y
-   apúntalas.
+1. **Saca la IP y la MAC** del equipo, en la interfaz con la ruta por defecto (la que sale a
+   internet). Usa **cable**, no WiFi:
+   ```bash
+   ip -4 route show default          # «default via 192.168.1.1 dev enp1s0 …» → la interfaz es enp1s0
+   ip -br addr show enp1s0           # IP actual: «enp1s0  UP  192.168.1.36/24 …»
+   ip -br link show enp1s0           # MAC: «enp1s0  UP  a8:b8:e0:12:34:56 …»
+   sudo tpv-red --ver                # la IP que usa el TPV (descarta Docker y Tailscale)
+   ```
+   No te confundas con `docker0`, `br-…` ni `tailscale0` (172.17.x, 172.18.x, 100.x): son
+   del propio equipo, no de la red del local.
+2. En el **router** del local: *DHCP → Reserva de IP / Static lease / IP estática por MAC*.
+   Asocia esa MAC a una IP fuera del rango que reparte (p. ej. **192.168.1.10**) y guarda.
+3. Para que la coja ya, reinicia la conexión (`sudo systemctl restart networking` o desenchufa
+   y vuelve a enchufar el cable) y comprueba con `sudo tpv-red --ver` que tiene la reservada.
+4. Reserva también las IP de las **impresoras de red** (o fíjalas en su menú) y apúntalas.
+5. Apunta en la ficha del cliente la IP y la MAC ([checklist-instalacion.md](checklist-instalacion.md)).
+
+**Si la IP cambia igualmente** (router cambiado, reserva borrada…): el aviso «Móviles» de la
+caja enseña siempre la IP **real** del momento (el equipo la recalcula al arrancar y cada 2
+minutos, sin reiniciar nada) y /admin avisa: «Los móviles deben usar la nueva dirección
+http://…». Dásela a los camareros y vuelve a hacer la reserva en el router.
 
 > El TPV no necesita abrir puertos en el router: el soporte remoto va por
 > Tailscale.
