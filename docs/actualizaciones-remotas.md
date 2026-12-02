@@ -52,8 +52,40 @@ Prevalecen sobre lo que diga el resto del documento.
 - **El diseñador de salas no se publica en clientes** hasta tener F0–F2 y el canal beta.
   Su migración es «sin vuelta atrás de imagen» (§4.8) y va primero al TPV de pruebas y a
   beta.
-- **Pendiente:** qué mini PC hace de TPV de pruebas (anillo 0) y qué cliente es beta
-  (anillo 1).
+- **Cada equipo tiene un ID único y un nombre legible:**
+  - El **ID** se genera al instalar (`tpv-` + 12 caracteres aleatorios, en
+    `/etc/tpv/equipo.id`) y **no cambia** aunque cambien la IP, el nombre del equipo o el
+    de Tailscale. Los equipos ya instalados lo reciben con el script de arranque de F3.
+  - El **nombre** («Taller», «Bar X») se cambia cuando quieras.
+- **Canales por equipo, sin lista fija de beta:**
+  - Cada equipo está en `beta` o `estable` (**estable por defecto**). Se cambia cuando
+    quieras con `flota canal <id> beta|estable`, y `flota fijar <id> <versión>` lo fija.
+    Más adelante, lo mismo desde el panel.
+  - **Versión concreta a equipos elegidos:** `flota probar <versión> <id>…` manda esa
+    versión a esos equipos aunque estén en estable (para probar un arreglo en el bar que
+    tenía el problema). Se instala en su ventana con las mismas condiciones, y el equipo se
+    queda fijado hasta `flota canal <id> …`.
+  - `flota estado` enseña, por equipo: ID, nombre, canal, versión instalada y deseada, en
+    línea, último resultado, última copia, pendiente o pospuesto (y por qué).
+- **Equipos iniciales:**
+  - **«Taller»**: PC normal (no mini PC) con Debian 13, impresora térmica USB de caja e
+    impresora de red de cocina. Es el **TPV de pruebas** y está siempre en **beta**: cada
+    versión beta llega primero aquí.
+  - **Un segundo PC de confianza**, también en **beta**: recibe la versión justo
+    **después** del Taller (cuando el Taller la ha instalado bien).
+  - **Clientes**: en **estable** por defecto.
+- **Cualquier PC con Debian 13:** nada del agente ni de los scripts da por hecho un modelo
+  de mini PC (ni nombres de interfaz, discos o dispositivos concretos). Lo propio de cada
+  equipo se detecta o se configura.
+- **Avisos por correo de `flota`:** **solo si hay algo que revisar** (avisos, equipos sin
+  señal, actualizaciones pospuestas o fallidas). Nunca un correo diario de «todo bien».
+- **Sistema operativo:** las actualizaciones de **seguridad de Debian se instalan solas,
+  incluidas las del kernel**, y **nunca se reinicia solo**. El agente avisa si el equipo
+  pide reiniciar (`/var/run/reboot-required`), y el reinicio se hace en la ventana **solo
+  si lo marcas tú** (`flota reiniciar <id>`). **Docker no se actualiza nunca solo** (su
+  repositorio queda fuera de las actualizaciones automáticas).
+- **Las 7 dudas por defecto de §7**, aceptadas con esos dos matices (correo y sistema
+  operativo).
 
 ---
 
@@ -431,8 +463,8 @@ Cada fase está pensada para un prompt separado. Las estimaciones son de trabajo
 | **F0. GitHub y credenciales** | Organización `icorebyte`: repositorio y paquetes; cuenta de máquina con token `read:packages`; `scripts/github-setup.sh` con el nombre real de la imagen; protección de `main` y de las etiquetas `v*`; **cambiar el token personal por el de la cuenta de máquina en los equipos instalados** (bucle por `tailscale ssh`); procedimiento de rotación documentado | 0,5–1 día (con tu parte en GitHub) | — |
 | **F1. CI y releases** | Workflow de tests (PHP+PostgreSQL, JS, Pint); workflow de release por etiqueta (amd64, caché, `:X.Y.Z` y `:sha-…`, Release con notas y digest); `CHANGELOG.md`; comprobación de que `VERSION` = etiqueta; **los scripts del mini PC** (`tpv-update`, `tpv-restore`, agente, unidades y tareas) **dentro de la imagen**, en `/app/host/` con su propia versión; dejar `build-image.sh --push` solo para emergencias | 1–1,5 días | F0 |
 | **F2. Migraciones seguras** | Reglas de §4 en `docs/` y en CLAUDE.md; job de CI «esquema N + humo N-1»; marca «sin vuelta atrás de imagen» en la release (la primera: el diseñador de salas) | 0,5–1 día | F1 |
-| **F3. Agente** | `tpv-agente` + timer; `agente.conf` (canal, fijar, pausa); **ventana en /admin** (03:00–04:15 por defecto); descarga anticipada con comprobación de espacio y digest; **imagen anterior siempre en local**; actualización sin conexión (imagen verificada, orden < 72 h); `flock`; coordinación con las tareas nocturnas; `agente.json`; **autoinstalación de los scripts del host** desde la imagen, con vuelta atrás; añadir variables nuevas a `.env` sin pisar; **cancelar pedidos sin líneas tras 6 h** (auditoría) y avisar de los que tienen líneas; registro en auditoría; aviso «actualización pendiente/pospuesta» en /admin y caja; `tpv-update` espera también a reverb, queue y printing; PostgreSQL fijado por digest; **script de arranque** para poner el primer agente en los equipos ya instalados (la última intervención manual); el instalador lo deja activo | 3–4 días | F1 |
-| **F4. Canales y flota por Tailscale** | Etiquetas `beta`/`estable` y workflow «Promocionar»; `scripts/flota` (estado, canal, fijar, pausar, ya, **token**) con etiquetas y ACL de Tailscale; prueba en el TPV de pruebas; **primera release con el diseñador de salas: solo al canal beta** | 1–1,5 días | F3 |
+| **F3. Agente** | `tpv-agente` + timer; `agente.conf` (canal, fijar, pausa); **ventana en /admin** (03:00–04:15 por defecto); descarga anticipada con comprobación de espacio y digest; **imagen anterior siempre en local**; actualización sin conexión (imagen verificada, orden < 72 h); `flock`; coordinación con las tareas nocturnas; `agente.json`; **autoinstalación de los scripts del host** desde la imagen, con vuelta atrás; añadir variables nuevas a `.env` sin pisar; **cancelar pedidos sin líneas tras 6 h** (auditoría) y avisar de los que tienen líneas; registro en auditoría; aviso «actualización pendiente/pospuesta» en /admin y caja; `tpv-update` espera también a reverb, queue y printing; PostgreSQL fijado por digest; **ID único y nombre del equipo** (`/etc/tpv/equipo.id`; el instalador lo genera); aviso de reinicio pendiente y reinicio en la ventana solo si se marca; **ningún supuesto de modelo de mini PC** (probado en el Taller, un PC normal); **script de arranque** para poner el primer agente (e ID) en los equipos ya instalados (la última intervención manual); el instalador lo deja activo | 3–4 días | F1 |
+| **F4. Canales y flota por Tailscale** | Etiquetas `beta`/`estable` y workflow «Promocionar»; `scripts/flota` por **ID** (estado con canal y versión, canal, fijar, **probar `<versión>` `<id>…`**, pausar, ya, reiniciar, **token**, nombre) con etiquetas y ACL de Tailscale; correo **solo si hay algo que revisar**; beta en orden: primero el **Taller** y, si va bien, el segundo PC de confianza; **primera release con el diseñador de salas: solo al canal beta** | 1–1,5 días | F3 |
 | **F5. Declaración por versión** | La CI genera y adjunta la declaración responsable de cada versión; registro de versiones comercializadas; preguntas al asesor | 0,5 día (+ asesor) | F1 |
 | **F6. Panel central** | VPS en la UE; Laravel+Filament; alta de equipos con token por equipo; latido y orden; anillos, fijar, pausar, ventanas; avisos; historial; el agente cambia de fuente (GHCR → panel) con la etiqueta de canal como respaldo | 4–6 días | F3, F4; ~15–20 clientes |
 | **F7. Endurecer** | Firma de imágenes (cosign) y verificación en el agente; panel como proxy del registro (sin token compartido); copia del panel; prueba de recuperación ante desastres | 1–2 días | F6 |
@@ -446,19 +478,15 @@ F0–F2 y el canal beta (F4).
 
 ## 7. Dudas
 
-**Resueltas** (2/12/2026): ventana, pedidos olvidados, sin internet y GitHub (ver §0).
+**Resueltas** (2/12/2026): ventana, pedidos olvidados, sin internet, GitHub, equipos y canales (ver §0).
 
-**Pendiente de tu respuesta:**
-
-- **TPV de pruebas y beta:** qué mini PC es el TPV de pruebas (anillo 0) y qué cliente es
-  beta (anillo 1). Sin anillo 0, la primera noche de cada versión la estrena un cliente.
-
-**Por defecto, salvo que digas otra cosa:**
+**Aceptadas** (2/12/2026), con los matices de §0 (correo solo si hay algo que revisar;
+kernel incluido, sin reinicios automáticos):
 
 | # | Duda | Por defecto |
 |---|---|---|
 | 1 | **Dónde alojar el panel (F6)** | VPS en la UE a nombre de iCOREBYTE (proveedor europeo, ~5–10 €/mes), subdominio `panel.<dominio de iCOREBYTE>` con HTTPS y copia diaria cifrada. Solo para las TPV al principio; sin licencias ni soporte (se pueden añadir después) |
-| 2 | **Canal de avisos** | Hasta el panel, **correo** desde `flota` (resumen diario) y el aviso en /admin de cada equipo. Con el panel, **correo y Telegram** (bot propio, gratuito): equipo sin latido > 24 h, actualización fallida o vuelta atrás, pospuesta 3 noches, copia > 48 h, certificado VERI*FACTU a < 30 días, disco < 15 %. WhatsApp no (exige un proveedor de pago) |
+| 2 | **Canal de avisos** | Hasta el panel, **correo** desde `flota` **solo si hay algo que revisar** y el aviso en /admin de cada equipo. Con el panel, **correo y Telegram** (bot propio, gratuito): equipo sin latido > 24 h, actualización fallida o vuelta atrás, pospuesta 3 noches, copia > 48 h, certificado VERI*FACTU a < 30 días, disco < 15 %. WhatsApp no (exige un proveedor de pago) |
 | 3 | **Notas de versión y aprobación del cliente** | En /admin, aviso **«Novedades de la X.Y.Z»** tras actualizar (notas para el cliente, aparte de las técnicas). **Sin aprobación previa:** basta una cláusula de actualizaciones automáticas en el contrato. Un cliente que la exija se queda **fijado** y se actualiza cuando él diga |
 | 4 | **Versionado** | **Semver.** PATCH = arreglos; MINOR = funciones y migraciones compatibles; MAJOR = algo que exige intervención (sin vuelta atrás de imagen, cambio en el host, PostgreSQL mayor). Una release es **«fiscal»** si toca tickets, series, rectificativas, VERI*FACTU, cierre Z o exportación fiscal: **≥ 7 días en beta** (≥ 48 h las demás) |
 | 5 | **Firma de la declaración responsable** | La CI genera el **PDF fechado de cada versión**, que se adjunta a la Release y queda en el registro de versiones. **Firma electrónica solo si el asesor lo pide** (la pregunta va a `dudas-asesor.md`). En el TPV, «Acerca de» sigue mostrando la de la versión instalada |
