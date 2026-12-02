@@ -12,7 +12,7 @@ scripts/host/tpv-ghcr-login                     /usr/local/sbin/tpv-ghcr-login  
 scripts/host/tpv-vigilante                      /usr/local/sbin/tpv-vigilante                  755
 scripts/host/tpv-red                            /usr/local/sbin/tpv-red                        755
 scripts/host/tpv-energia                        /usr/local/sbin/tpv-energia                    755
-scripts/host/tpv-arranque                       /usr/local/sbin/tpv-arranque                   755
+scripts/host/tpv-salud                          /usr/local/sbin/tpv-salud                      755
 scripts/install/tpv-kiosk                       /usr/local/bin/tpv-kiosk                       755
 scripts/install/host/tpv-kiosk-session          /usr/local/bin/tpv-kiosk-session               755   si-existe
 scripts/install/host/tpv-mantenimiento          /usr/local/sbin/tpv-mantenimiento              755
@@ -25,7 +25,8 @@ scripts/install/systemd/tpv-tailscale.service   /etc/systemd/system/tpv-tailscal
 scripts/install/systemd/tpv-tailscale-status.service /etc/systemd/system/tpv-tailscale-status.service 644
 scripts/install/systemd/tpv-tailscale-status.timer   /etc/systemd/system/tpv-tailscale-status.timer   644   activar
 scripts/install/systemd/tpv-recuperar.service   /etc/systemd/system/tpv-recuperar.service      644   activar
-scripts/install/systemd/tpv-arranque.service    /etc/systemd/system/tpv-arranque.service       644   activar
+scripts/install/systemd/tpv-salud.service       /etc/systemd/system/tpv-salud.service          644
+scripts/install/systemd/tpv-salud.timer         /etc/systemd/system/tpv-salud.timer            644   activar
 scripts/install/systemd/tpv-vigilante.service   /etc/systemd/system/tpv-vigilante.service      644
 scripts/install/systemd/tpv-vigilante.timer     /etc/systemd/system/tpv-vigilante.timer        644   activar
 scripts/install/systemd/tpv-red.service         /etc/systemd/system/tpv-red.service            644

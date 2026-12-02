@@ -1,0 +1,11 @@
+# ¿Está la TPV en marcha? Si no, la levanta (ver tpv-salud). Lo lanza tpv-salud.timer.
+# Después de tpv-recuperar: una actualización cortada se termina antes.
+[Unit]
+Description=TPV: comprobar que está en marcha y levantarla si no
+After=docker.service tpv-recuperar.service
+Wants=docker.service
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/sbin/tpv-salud
+TimeoutStartSec=300

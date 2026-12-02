@@ -1,0 +1,114 @@
+#!/usr/bin/env bash
+# Vigilante de que la TPV está en marcha (tpv-salud.timer: al encender y cada 2 minutos; servicio
+# del equipo, fuera de Docker). Comprueba que todos los servicios están en marcha y que la app
+# responde (/api/health). Si no:
+#
+#   1. docker compose up -d (solo arranca lo parado: no recrea nada que esté funcionando).
+#   2. Al tercer intento seguido, si están todos en marcha pero la app no responde (colgada), la
+#      reinicia: «up -d» no hace nada con un contenedor que ya está en marcha.
+#   3. Si tras 3 intentos sigue igual, lo registra y espera 30 minutos antes de volver a
+#      intentarlo. Al encender el equipo se empieza de cero.
+#
+# No toca nada con una actualización, un apagado o una restauración en curso (o a medias).
+# Estado en estado/salud.json (lo enseña tpv-estado) y cambios en estado/actualizaciones.log.
+# Para trabajar con la TPV parada a mano: sudo systemctl stop tpv-salud.timer (y start al acabar;
+# al encender vuelve solo). Funciona en cualquier PC con Debian 13 (/opt/tpv o TPV_DIR).
+set -uo pipefail
+
+TPV_DIR="${TPV_DIR:-/opt/tpv}"
+STATE_DIR="$TPV_DIR/estado"
+STATE="$STATE_DIR/salud.json"
+LOG="$STATE_DIR/actualizaciones.log"
+CLOSING="${TPV_APAGANDO:-/run/tpv-apagando}"
+TRIES=3
+WAIT="${TPV_SALUD_ESPERA:-1800}"
+BOOT_GRACE=180      # recién encendido, con todo arrancando: se le deja terminar
+SYSTEMCTL="${SYSTEMCTL:-systemctl}"
+NOW="${TPV_SALUD_AHORA:-$(date +%s)}"
+UPTIME="${TPV_SALUD_ENCENDIDO:-$(cut -d. -f1 /proc/uptime)}"
+BOOT="${TPV_SALUD_ARRANQUE:-$(cat /proc/sys/kernel/random/boot_id)}"
+
+[ -f "$TPV_DIR/.env" ] && [ -f "$TPV_DIR/compose.yaml" ] || exit 0
+cd "$TPV_DIR" || exit 1
+mkdir -p "$STATE_DIR"
+log() { echo "[$(date '+%F %T')] Salud: $*" >> "$LOG"; }
+compose() { docker compose ${COMPOSE_PROJECT_NAME:+-p "$COMPOSE_PROJECT_NAME"} "$@"; }
+json_get() { sed -nE "s/.*\"$1\"[[:space:]]*:[[:space:]]*\"?([^\",}]*)\"?.*/\1/p" "$STATE" 2>/dev/null | head -1; }
+iso() { date -Iseconds -d "@$1"; }
+
+previous="$(json_get estado)"; tries="$(json_get intentos)"; since="$(json_get desde)"
+until="$(json_get hasta)"; recovered="$(json_get recuperada)"
+tries="${tries:-0}"; until="${until:-0}"
+# Encendido nuevo: los intentos y la espera de antes no cuentan.
+[ "$(json_get arranque)" = "$BOOT" ] || { tries=0; until=0; }
+
+save() { # save <estado> [motivo]
+    printf '{"estado":"%s","intentos":%s,"desde":"%s","hasta":%s,"recuperada":"%s","motivo":"%s","comprobado":"%s","arranque":"%s"}\n' \
+        "$1" "$tries" "$since" "$until" "$recovered" "${2:-}" "$(iso "$NOW")" "$BOOT" > "$STATE.tmp"
+    chmod 644 "$STATE.tmp" && mv "$STATE.tmp" "$STATE"
+}
+# Actualización o apagado en curso: no es cosa nuestra. (Apagando hace más de 10 min = no se apagó.)
+busy() {
+    [ -f "$STATE_DIR/en-curso.json" ] || { [ -e "$CLOSING" ] && [ -n "$(find "$CLOSING" -mmin -10 2>/dev/null)" ]; }
+}
+busy && exit 0
+if [ -f "$STATE_DIR/restaurando" ]; then
+    [ "$previous" = restaurando ] || { since="$(iso "$NOW")"; log "hay una restauración de copia en curso o a medias: no se toca nada (si se cortó, vuelve a lanzar tpv-restore)."; }
+    tries=0; until=0; save restaurando "restauración de copia en curso o a medias"
+    exit 0
+fi
+
+PORT="$(grep -E '^APP_HTTP_PORT=' .env | tail -1 | cut -d= -f2- | tr -dc '0-9')"
+missing() { # servicios del compose que no están en marcha (en una línea)
+    local running svc out=""
+    running="$(compose ps --services --status running 2>/dev/null)"
+    for svc in $(compose config --services 2>/dev/null); do
+        grep -qx "$svc" <<<"$running" || out="$out $svc"
+    done
+    echo "${out# }"
+}
+responds() { curl -fsS -o /dev/null --max-time 10 "http://localhost:${PORT:-80}/api/health" 2>/dev/null; }
+
+stopped="$(missing)"
+if [ -z "$stopped" ] && responds; then
+    case "$previous" in
+        levantando|sin_respuesta)
+            recovered="$(iso "$NOW")"; since="$recovered"
+            log "✓ la TPV vuelve a estar en marcha y responde." ;;
+        ok) ;;
+        *) since="$(iso "$NOW")" ;;
+    esac
+    tries=0; until=0; save ok
+    exit 0
+fi
+
+if [ -n "$stopped" ]; then reason="parados: $stopped"; else reason="la app no responde"; fi
+# Recién encendido y sin nada parado: aún está arrancando.
+if [ -z "$stopped" ] && [ "$UPTIME" -lt "$BOOT_GRACE" ]; then exit 0; fi
+case "$previous" in levantando|sin_respuesta) ;; *) since="$(iso "$NOW")" ;; esac
+
+if [ "$until" -gt 0 ]; then
+    if [ "$NOW" -lt "$until" ]; then save sin_respuesta "$reason"; exit 0; fi
+    tries=0; until=0
+elif [ "$tries" -ge "$TRIES" ]; then
+    until=$((NOW + WAIT))
+    log "✗ tras $TRIES intentos sigue sin funcionar ($reason). Se vuelve a intentar en $((WAIT / 60)) minutos. Revisa: cd $TPV_DIR && docker compose ps -a && docker compose logs --tail 50 app"
+    save sin_respuesta "$reason"
+    exit 1
+fi
+
+# Con el bloqueo de tpv-update: ni empieza una actualización a la vez ni nos metemos en la suya.
+exec 9>"$STATE_DIR/.lock"
+flock -n 9 || exit 0
+busy && exit 0
+tries=$((tries + 1))
+save levantando "$reason"
+docker info >/dev/null 2>&1 || { log "Docker no está en marcha: se arranca."; "$SYSTEMCTL" start docker >/dev/null 2>&1; }
+if [ -z "$stopped" ] && [ "$tries" -ge "$TRIES" ]; then
+    log "$reason (intento $tries de $TRIES) → docker compose restart app"
+    out="$(compose restart app 2>&1 9>&-)" || log "docker compose restart app ha fallado: $(tail -3 <<<"$out" | tr '\n' ' ')"
+else
+    log "$reason (intento $tries de $TRIES) → docker compose up -d"
+    out="$(compose up -d --no-recreate 2>&1 9>&-)" || log "docker compose up -d ha fallado: $(tail -3 <<<"$out" | tr '\n' ' ')"
+fi
+exit 0

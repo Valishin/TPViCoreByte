@@ -2,12 +2,12 @@
 # Estado de todos los equipos de /srv/tpv/equipos.txt, por Tailscale SSH (desde el taller;
 # desde el Mac: scripts/taller/tpv estado).
 #
-#   tpv-estado            tabla: nombre, en línea, versión, origen, caja, pedidos abiertos,
+#   tpv-estado            tabla: nombre, en línea, salud (vigilante tpv-salud), versión, origen, caja, pedidos abiertos,
 #                         última copia, disco libre, actualización pendiente y última actualización
 #                         (debajo, los avisos de copias de cada equipo)
 #   tpv-estado "Bar X"    solo esos equipos
 #
-# En rojo: equipo sin conexión, pendiente «fallida» (con el motivo), pendiente de hace más de
+# En rojo: equipo sin conexión, TPV que no responde (o vigilante parado), pendiente «fallida» (con el motivo), pendiente de hace más de
 # 7 días, copia de hace más de 48 h, disco con menos del 15 % libre, carpeta de copias de otro
 # equipo o última actualización que volvió atrás.
 # «Origen GHCR»: aún descarga con tu token personal; cuando no quede ninguno, se puede revocar.
@@ -32,6 +32,7 @@ echo "imagen=$(grep -E '^TPV_IMAGE=' .env | tail -1 | cut -d= -f2-)"
 echo "estado=$(docker compose exec -T app php artisan tpv:estado --json 2>/dev/null | tail -1)"
 echo "pendiente=$(cat estado/pendiente.json 2>/dev/null)"
 echo "ultima=$(cat estado/ultima.json 2>/dev/null)"
+echo "salud=$(cat estado/salud.json 2>/dev/null)"
 SH
 
 rows=(); ghcr=0; problems=0; unknown=0; notes=()
@@ -45,14 +46,34 @@ while IFS= read -r line; do
         [ "$match" = 1 ] || continue
     fi
     if ! online "$host"; then
-        rows+=("$name|${RED}sin conexión${OFF}|—|—|—|—|—|—|—|—"); problems=$((problems + 1)); unknown=$((unknown + 1)); continue
+        rows+=("$name|${RED}sin conexión${OFF}|—|—|—|—|—|—|—|—|—"); problems=$((problems + 1)); unknown=$((unknown + 1)); continue
     fi
     if ! need_alta "$host"; then
-        rows+=("$name|${RED}sin dar de alta${OFF}|—|—|—|—|—|—|—|—"); notes+=("$name: $ALTA_MSG \"$name\" $host"); problems=$((problems + 1)); unknown=$((unknown + 1)); continue
+        rows+=("$name|${RED}sin dar de alta${OFF}|—|—|—|—|—|—|—|—|—"); notes+=("$name: $ALTA_MSG \"$name\" $host"); problems=$((problems + 1)); unknown=$((unknown + 1)); continue
     fi
-    out="$(remote "$host" "bash -s" <<<"$PROBE" 2>/dev/null)" || { rows+=("$name|${RED}sin acceso SSH${OFF}|—|—|—|—|—|—|—|—"); problems=$((problems + 1)); unknown=$((unknown + 1)); continue; }
+    out="$(remote "$host" "bash -s" <<<"$PROBE" 2>/dev/null)" || { rows+=("$name|${RED}sin acceso SSH${OFF}|—|—|—|—|—|—|—|—|—"); problems=$((problems + 1)); unknown=$((unknown + 1)); continue; }
     get() { sed -n "s/^$1=//p" <<<"$out" | head -1; }
     version="$(get version)"; image="$(get imagen)"; st="$(get estado)"; pend="$(get pendiente)"; last="$(get ultima)"
+
+    # Vigilante del equipo (cada 2 minutos; los equipos de antes de la 1.1.4 no lo tienen).
+    health="—"; sal="$(get salud)"
+    if jq -e .estado >/dev/null 2>&1 <<<"$sal"; then
+        hs="$(jq -r .estado <<<"$sal")"; hsince="$(short "$(jq -r '.desde // ""' <<<"$sal")")"; hwhy="$(jq -r '.motivo // ""' <<<"$sal")"
+        hrec="$(jq -r '.recuperada // empty' <<<"$sal")"; hseen="$(jq -r '.comprobado // ""' <<<"$sal")"
+        hage=$(( NOW - $(date -d "$hseen" +%s 2>/dev/null || echo 0) ))
+        bad=1
+        case "$hs" in
+            ok) health="${GREEN}ok${OFF}"; bad=0
+                # La ha tenido que levantar él en los últimos 7 días: conviene mirar por qué.
+                if [ -n "$hrec" ] && [ "$(age_h "$hrec")" -lt $((7 * 24)) ]; then health="$health (levantada $(short "$hrec"))"; fi ;;
+            levantando) health="${RED}levantando $(jq -r .intentos <<<"$sal")/3 desde $hsince${OFF}" ;;
+            sin_respuesta) health="${RED}NO RESPONDE desde $hsince${OFF}" ;;
+            restaurando) health="${RED}restauración a medias desde $hsince${OFF}" ;;
+            *) health="$hs" ;;
+        esac
+        if [ "$bad" = 1 ]; then notes+=("Salud · $name: $hwhy"); problems=$((problems + 1))
+        elif [ "$hage" -gt 1800 ]; then health="${RED}vigilante parado desde $(short "$hseen")${OFF}"; problems=$((problems + 1)); fi
+    fi
 
     origin=local
     case "$image" in ghcr.io/*) origin="${RED}GHCR${OFF}"; ghcr=$((ghcr + 1)) ;; esac
@@ -95,12 +116,12 @@ while IFS= read -r line; do
             *) result="$r $rv $(short "$rf")" ;;
         esac
     fi
-    rows+=("$name|${GREEN}sí${OFF}|${version:-?}|$origin|$cash|$orders|$backup|$disk|$pending|$result")
+    rows+=("$name|${GREEN}sí${OFF}|$health|${version:-?}|$origin|$cash|$orders|$backup|$disk|$pending|$result")
 done < "$EQUIPOS"
 
 # Tabla (los códigos de color no cuentan para el ancho).
 strip() { sed -E 's/\x1b\[[0-9;]*m//g' <<<"$1"; }
-header="Equipo|En línea|Versión|Origen|Caja|Pedidos|Última copia|Disco libre|Actualización pendiente|Última actualización"
+header="Equipo|En línea|Salud|Versión|Origen|Caja|Pedidos|Última copia|Disco libre|Actualización pendiente|Última actualización"
 widths=()
 for r in "$header" "${rows[@]}"; do
     IFS='|' read -r -a cols <<<"$r"

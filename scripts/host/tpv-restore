@@ -65,7 +65,7 @@ if [ "$YES" != 1 ]; then
     [ "$answer" = "SI" ] || { echo "Cancelado."; exit 1; }
 fi
 
-# Marca de «a medias»: si se corta (luz…), tpv-arranque no arranca la TPV con media base de datos.
+# Marca de «a medias»: si se corta (luz…), tpv-salud no arranca la TPV con media base de datos.
 mkdir -p estado; touch estado/restaurando
 echo "→ Parando la app…"
 compose stop app reverb queue printing scheduler >/dev/null

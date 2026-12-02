@@ -23,10 +23,11 @@ if [ "$1" = compose ]; then
         stop)   # parado a mano: Docker no lo arranca al encender (unless-stopped)
             [ $# -gt 0 ] || set -- $(services)
             mkdir -p "$F/parado"; for s in "$@"; do rm -f "$F/run/$s"; touch "$F/parado/$s"; done; exit 0 ;;
+        restart) rm -f "$F/colgada"; exit 0 ;;
         up)
             list=(); orphans=0
             [ ! -f "$F/up-falla" ] || { rm -f "$F/up-falla"; echo "dependency failed to start" >&2; exit 1; }
-            for a in "$@"; do case "$a" in -d|--no-deps) ;; --remove-orphans) orphans=1 ;; *) list+=("$a") ;; esac; done
+            for a in "$@"; do case "$a" in -d|--no-deps|--no-recreate) ;; --remove-orphans) orphans=1 ;; *) list+=("$a") ;; esac; done
             [ "${#list[@]}" -gt 0 ] || mapfile -t list < <(services)
             img="$(envv TPV_IMAGE):$(envv TPV_VERSION)"
             for s in "${list[@]}"; do

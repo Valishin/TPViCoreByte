@@ -118,7 +118,7 @@ check "--ghcr descarga la imagen" 'grep -q "de GHCR" <<<"$OUT"'
 check "…de la organización icorebyte con la cuenta de máquina" 'grep -q "ghcr.io/icorebyte/tpv-hosteleria" <<<"$OUT" && grep -q "^GHCR_USER=icorebyte-tpv" /tmp/r-ghcr/opt/tpv/.env'
 check "…y avisa de que el token quedó en el historial" 'grep -q "queda en el historial" <<<"$OUT"'
 check "recuperación tras un corte y carpeta de estado" '[ -f /tmp/r-ghcr/etc/systemd/system/tpv-recuperar.service ] && grep -q "opt/tpv/estado" <<<"$OUT"'
-check "red de seguridad al encender (tpv-arranque)" '[ -x /tmp/r-ghcr/usr/local/sbin/tpv-arranque ] && [ -f /tmp/r-ghcr/etc/systemd/system/tpv-arranque.service ]'
+check "vigilante de que la TPV está en marcha (tpv-salud)" '[ -x /tmp/r-ghcr/usr/local/sbin/tpv-salud ] && [ -f /tmp/r-ghcr/etc/systemd/system/tpv-salud.timer ] && grep -q "enable --now tpv-salud.timer" <<<"$OUT"'
 check "tpv-ghcr-login instalado (rotar el token sin reinstalar)" '[ -x /tmp/r-ghcr/usr/local/sbin/tpv-ghcr-login ]'
 printf 'ghp_desde_fichero\n' > /tmp/token.txt
 install /tmp/r-ghcr2 --ghcr-token-file /tmp/token.txt

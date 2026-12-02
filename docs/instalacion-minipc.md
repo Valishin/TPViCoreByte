@@ -495,9 +495,14 @@ marcha no apaga.
 
 ### Si al encender la TPV no arranca
 
-- Al encender, `tpv-arranque` comprueba que todos los servicios están en marcha y, si falta
-  alguno, hace `docker compose up -d` (a los 30 s y después cada minuto, hasta 15 minutos). Lo
-  que hace queda en `/opt/tpv/estado/actualizaciones.log` (líneas «Arranque: …»).
+- `tpv-salud` (servicio del equipo, fuera de Docker) comprueba al encender y cada 2 minutos que
+  todos los servicios están en marcha y la app responde. Si no, `docker compose up -d`; al tercer
+  intento, si la app está en marcha pero colgada, la reinicia. Si tras 3 intentos sigue igual, lo
+  registra y espera 30 minutos. No toca nada con una actualización, un apagado o una restauración
+  en curso.
+- Se ve en `tpv-estado` (columna «Salud») y en `/opt/tpv/estado/actualizaciones.log` («Salud: …»).
+- Para tener la TPV parada a mano: `sudo systemctl stop tpv-salud.timer`, y `start` al acabar. Si
+  no, la vuelve a levantar en 2 minutos.
 - Mientras, la caja enseña «El TPV está arrancando». A los 5 minutos dice que se reinicie el
   equipo y el teléfono de soporte (`TPV_SUPPORT_PHONE` en `/opt/tpv/.env`); sigue comprobando
   y, si arranca, entra sola.

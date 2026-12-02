@@ -268,6 +268,13 @@ check "disco con menos del 15 % libre, en rojo" 'grep -qE "$(printf "\033")\[31m
 check "avisos de copias de cada equipo (carpeta de otro equipo)" 'grep -q "Copias · Bar X: La carpeta remota (copias:bar) es del equipo tpv-otroequipo01" <<<"$OUT"'
 check "equipo apagado: sin conexión" 'grep -q "sin conexión" <<<"$OUT"'
 check "equipos aún en GHCR: no revocar el token todavía" 'grep -q "Quedan 1 equipo(s) con origen GHCR" <<<"$OUT"'
+sal() { printf '{"estado":"%s","intentos":2,"desde":"%s","hasta":0,"recuperada":"%s","motivo":"%s","comprobado":"%s","arranque":"a"}\n' "$1" "$(date -Iseconds -d '-1 hour')" "$2" "$3" "$(date -Iseconds -d "${4:-now}")" > /tmp/eq/tpv-bar-x/opt/tpv/estado/salud.json; OUT="$(bash "$ESTADO" "Bar X" 2>&1)"; }
+check "equipo sin vigilante (versión antigua): columna Salud con «—»" 'grep -qE "^Equipo +En línea +Salud +Versión" <<<"$OUT" && grep -qE "Bar X .*sí.{0,12} +— " <<<"$OUT"'
+sal ok "" ""; check "salud ok" 'grep -qE "Bar X .*\[32mok" <<<"$OUT"'
+sal ok "$(date -Iseconds -d '-3 hours')" ""; check "…y si el vigilante la ha levantado hace poco, lo dice" 'grep -q "(levantada " <<<"$OUT"'
+sal sin_respuesta "" "parados: app"; check "no responde: en rojo y con el motivo" 'grep -qE "\[31mNO RESPONDE desde" <<<"$OUT" && grep -q "Salud · Bar X: parados: app" <<<"$OUT"'
+sal levantando "" "parados: app"; check "levantándola: en rojo con los intentos" 'grep -qE "\[31mlevantando 2/3" <<<"$OUT"'
+sal ok "" "" "-2 hours"; check "vigilante parado: en rojo" 'grep -qE "\[31mvigilante parado desde" <<<"$OUT"'
 sed -i -E "s/\"depositada\":\"[^\"]*\"/\"depositada\":\"$(date -Iseconds -d '-8 days')\"/; s/fallida/pendiente/" /tmp/eq/tpv-bar-y/opt/tpv/estado/pendiente.json
 OUT="$(bash "$ESTADO" "Bar Y" 2>&1)"
 check "pendiente de hace más de 7 días: en rojo" 'grep -qE "$(printf "\033")\[31mPendiente: 1.3.0" <<<"$OUT"'
@@ -364,7 +371,7 @@ case "$1" in poweroff|reboot) rm -f "$FAKE"/run/* ;; esac
 SH
 printf '#!/bin/sh\necho "pkill $*" >> "$FAKE/llamadas"; rm -f "$FAKE/chromium"\n' > /fakebin/pkill
 printf '#!/bin/sh\n[ -f "$FAKE/chromium" ]\n' > /fakebin/pgrep
-printf '#!/bin/sh\n[ -f "$FAKE/run/puerta" ] && [ -f "$FAKE/run/app" ] && [ -f "$FAKE/run/pgsql" ]\n' > /fakebin/curl
+printf '#!/bin/sh\n[ -f "$FAKE/run/puerta" ] && [ -f "$FAKE/run/app" ] && [ -f "$FAKE/run/pgsql" ] && [ ! -f "$FAKE/colgada" ]\n' > /fakebin/curl
 chmod +x /fakebin/*
 export TPV_APAGANDO=/tmp/tpv-apagando
 energia() { # energia <json de la orden>
@@ -408,29 +415,63 @@ up_now() { ls "$FAKE/run" | sort | tr '\n' ' ' | sed 's/ $//'; }
 equipo() { setup; cp "$SRC/docker-compose.prod.yml" "$TPV_DIR/compose.yaml"; for s in $ALL; do echo 1.2.0 > "$FAKE/run/$s"; done; }
 # Docker al encender, como el de verdad: «always» arranca siempre; «unless-stopped», salvo lo parado a mano.
 docker_al_encender() { rm -f "$TPV_APAGANDO"; for s in $ALL; do if [ "$s" = puerta ] || [ ! -e "$FAKE/parado/$s" ]; then echo 1.2.0 > "$FAKE/run/$s"; fi; done; }
-arranque() { OUT="$(SYSTEMCTL=/fakebin/systemctl TPV_ARRANQUE_MARGEN="${MARGEN:-1}" TPV_ARRANQUE_REINTENTO=1 TPV_ARRANQUE_POLL=1 TPV_ARRANQUE_MAX="${MAXIMO:-8}" bash "$SRC/scripts/host/tpv-arranque" 2>&1)"; CODE=$?; }
+SALUD="$TPV_DIR/estado/salud.json"; DIARIO="$TPV_DIR/estado/actualizaciones.log"
+T0=1796200000; T=$T0; ENCENDIDO=600; BOOT_ID=a
+salud() { # una pasada del vigilante, 2 minutos después de la anterior
+    T=$((T + 120))
+    OUT="$(SYSTEMCTL=/fakebin/systemctl TPV_SALUD_AHORA=$T TPV_SALUD_ENCENDIDO=$ENCENDIDO TPV_SALUD_ARRANQUE=$BOOT_ID bash "$SRC/scripts/host/tpv-salud" 2>&1)"; CODE=$?
+}
+ups() { grep -c "compose up" "$FAKE/llamadas"; }
 for accion in apagar reiniciar; do
     equipo; energia "{\"accion\":\"$accion\",\"por\":\"Marta\"}"
     check "$accion: el equipo se apaga con todo parado" '[ -z "$(up_now)" ]'
     docker_al_encender
     check "$accion → encender: Docker arranca todos los servicios él solo" '[ "$(up_now)" = "$ALL" ]'
-    : > "$FAKE/llamadas"; arranque
-    check "…y la red de seguridad no tiene que hacer nada" '[ "$CODE" = 0 ] && ! grep -q "compose up" "$FAKE/llamadas" && ! grep -q "Arranque:" "$TPV_DIR/estado/actualizaciones.log"'
+    : > "$FAKE/llamadas"; salud
+    check "…y el vigilante no tiene que hacer nada" '[ "$CODE" = 0 ] && [ "$(ups)" = 0 ] && [ "$(jget "$SALUD" estado)" = ok ] && ! grep -q "Salud:" "$DIARIO"'
 done
+
+echo "▸ Vigilante tpv-salud"
 equipo; docker compose stop; docker_al_encender
 check "con «docker compose stop» antes de apagar (el fallo de la 1.1.3) solo volvería «puerta»" '[ "$(up_now)" = puerta ]'
-arranque
-check "…y la red de seguridad los arranca todos y lo registra" '[ "$CODE" = 0 ] && [ "$(up_now)" = "$ALL" ] && grep -q "Arranque: no están en marcha: .*app.* → docker compose up -d" "$TPV_DIR/estado/actualizaciones.log" && grep -q "recuperado" "$TPV_DIR/estado/actualizaciones.log"'
-equipo; docker compose stop; docker_al_encender; touch "$FAKE/up-falla"; arranque
-check "si el primer intento falla, lo registra y reintenta" '[ "$CODE" = 0 ] && [ "$(up_now)" = "$ALL" ] && grep -q "up -d ha fallado: dependency failed" "$TPV_DIR/estado/actualizaciones.log"'
-equipo; docker compose stop; docker_al_encender; echo '{"fase":"migraciones","pid":1}' > "$TPV_DIR/estado/en-curso.json"; arranque
-check "con una actualización a medias no toca nada (es cosa de tpv-recuperar)" '[ "$(up_now)" = puerta ]'
-equipo; docker compose stop; docker_al_encender; touch "$TPV_DIR/estado/restaurando"; arranque
-check "con una restauración a medias no arranca la TPV y lo dice" '[ "$(up_now)" = puerta ] && grep -q "restauración de copia a medias" "$TPV_DIR/estado/actualizaciones.log"'
-equipo; docker compose stop; docker_al_encender; rm -f "$FAKE"/img/*; MAXIMO=3 arranque
-check "si no hay manera: termina y deja dicho qué mirar" '[ "$CODE" = 1 ] && grep -q "sigue sin responder (parados: " "$TPV_DIR/estado/actualizaciones.log"'
+ENCENDIDO=45 salud
+check "…y el vigilante los levanta todos, recién encendido, y lo registra" '[ "$(up_now)" = "$ALL" ] && [ "$(jget "$SALUD" estado)" = levantando ] && grep -q "Salud: parados: .*app.*intento 1 de 3) → docker compose up -d" "$DIARIO"'
+salud
+check "…a la siguiente pasada: ok, y queda cuándo se levantó" '[ "$(jget "$SALUD" estado)" = ok ] && [ -n "$(jget "$SALUD" recuperada)" ] && grep -q "vuelve a estar en marcha" "$DIARIO"'
+equipo; : > "$FAKE/llamadas"; rm "$FAKE/run/app"; salud
+check "app caída a mitad del servicio: la levanta sin recrear lo demás" '[ -f "$FAKE/run/app" ] && grep -q "compose up -d --no-recreate" "$FAKE/llamadas"'
+equipo; : > "$FAKE/llamadas"; rm "$FAKE/run/printing"; salud
+check "impresión parada aunque la app responda: también" '[ -f "$FAKE/run/printing" ]'
+equipo; touch "$FAKE/colgada"; : > "$FAKE/llamadas"; ENCENDIDO=45 salud
+check "recién encendido y con todo arrancando: espera sin contar intento" '[ "$(ups)" = 0 ] && [ ! -f "$SALUD" ]'
+salud; salud; sin=$(grep -c "compose restart" "$FAKE/llamadas"); salud; con=$(grep -c "compose restart app" "$FAKE/llamadas"); salud
+check "app en marcha pero colgada: al tercer intento la reinicia y se recupera" '[ "$sin" = 0 ] && [ "$con" = 1 ] && [ "$(jget "$SALUD" estado)" = ok ]'
+equipo; rm -f "$FAKE"/img/* "$FAKE/run/app"; : > "$FAKE/llamadas"; salud; salud; salud; tres=$(ups); salud
+check "3 intentos seguidos sin éxito: lo registra y deja de intentarlo" '[ "$tres" = 3 ] && [ "$(ups)" = 3 ] && [ "$(jget "$SALUD" estado)" = sin_respuesta ] && grep -q "tras 3 intentos sigue sin funcionar (parados: app)" "$DIARIO"'
+for _ in 1 2 3 4 5 6 7 8 9 10 11 12 13 14; do salud; done
+check "…durante 30 minutos no hace nada (ni llena el registro)" '[ "$(ups)" = 3 ] && [ "$(grep -c "tras 3 intentos" "$DIARIO")" = 1 ]'
+salud; check "…y a los 30 minutos vuelve a intentarlo" '[ "$(ups)" = 4 ] && [ "$(jget "$SALUD" intentos)" = 1 ]'
+salud; salud; salud; n=$(ups); BOOT_ID=b salud
+check "si reinician el equipo durante la espera: empieza de cero, sin esperar" '[ "$n" = 6 ] && [ "$(ups)" = 7 ]'
+echo 1.2.0 > "$FAKE/img/tpv-hosteleria:1.2.0"; salud; BOOT_ID=b salud; BOOT_ID=b salud
+check "…y cuando ya puede arrancar, se recupera" '[ "$(up_now)" = "$ALL" ] && [ "$(jget "$SALUD" estado)" = ok ]'
+equipo; rm "$FAKE/run/app"; touch "$FAKE/up-falla"; salud
+check "si «up -d» falla, guarda el motivo" 'grep -q "up -d ha fallado: dependency failed" "$DIARIO"'
+
+nada() { [ ! -f "$FAKE/run/app" ] && [ "$(ups)" = 0 ] && ! grep -q "compose restart" "$FAKE/llamadas"; }
+equipo; rm "$FAKE/run/app"; : > "$FAKE/llamadas"; echo '{"fase":"migraciones","pid":1}' > "$TPV_DIR/estado/en-curso.json"; salud; salud; salud; salud
+check "durante una actualización no toca nada" 'nada && [ ! -f "$SALUD" ]'
+equipo; rm "$FAKE/run/app"; : > "$FAKE/llamadas"; exec 8>"$TPV_DIR/estado/.lock"; flock 8; salud; exec 8>&-
+check "…tampoco si tpv-update acaba de coger el bloqueo" 'nada'
+equipo; rm "$FAKE/run/app"; : > "$FAKE/llamadas"; touch "$TPV_APAGANDO"; salud
+check "durante un apagado no toca nada" 'nada'
+touch -d '-11 minutes' "$TPV_APAGANDO"; salud
+check "…pero un apagado que no llegó a hacerse no lo deja ciego para siempre" '[ -f "$FAKE/run/app" ]'
+rm -f "$TPV_APAGANDO"
+equipo; rm "$FAKE/run/app"; : > "$FAKE/llamadas"; touch "$TPV_DIR/estado/restaurando"; salud; salud
+check "durante una restauración (o a medias) no toca nada y lo dice una vez" 'nada && [ "$(jget "$SALUD" estado)" = restaurando ] && [ "$(grep -c "restauración de copia" "$DIARIO")" = 1 ]'
 check "ningún script del equipo ni la guía del SAI apaga con «docker compose stop» delante" '! grep -qE "^[^#]*compose stop( |$)" "$SRC/scripts/host/tpv-energia" && ! grep -qE "^cd .*docker compose stop" "$SRC/docs/sai-nut.md"'
-check "tpv-arranque va después de tpv-recuperar, se activa al actualizar y al instalar" 'grep -q "^After=.*tpv-recuperar.service" "$SRC/scripts/install/systemd/tpv-arranque.service" && grep -qE "tpv-arranque.service +644 +activar" "$SRC/scripts/host/equipo.lista" && grep -q "enable tpv-recuperar.service tpv-arranque.service" "$SRC/scripts/install/install.sh"'
+check "tpv-salud va después de tpv-recuperar, y su temporizador se activa al actualizar y al instalar" 'grep -q "^After=.*tpv-recuperar.service" "$SRC/scripts/install/systemd/tpv-salud.service" && grep -qE "tpv-salud.timer +[^ ]+ +644 +activar" "$SRC/scripts/host/equipo.lista" && grep -q "enable --now tpv-salud.timer" "$SRC/scripts/install/install.sh"'
 
 echo "▸ Kiosko: sin llavero ni «Restore pages?»"
 export HOME=/tmp/kiosk-home; rm -rf "$HOME"; mkdir -p "$HOME/.config/chromium/Default"
