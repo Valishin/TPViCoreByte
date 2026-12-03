@@ -8,7 +8,7 @@ aplazado: [actualizaciones-remotas.md](actualizaciones-remotas.md).
 |---|---|---|
 | `tpv-publicar vX.Y.Z` | taller | Construye la etiqueta tras pasar **todas** las pruebas; deja la release y actualiza el taller |
 | `tpv-desplegar <equipo> X.Y.Z` | taller (o `scripts/taller/tpv` desde el Mac) | Envía la release, comprueba la suma y la deja **pendiente** (o `--ahora`) |
-| `tpv-estado` | taller | Salud (si responde), versión, caja, pedidos, copia, pendiente y última actualización de cada equipo |
+| `tpv-estado` | taller | Salud (si responde), versión, caja, pedidos, copia, VERI\*FACTU (activo, programado, fecha y Sociedades), pendiente y última actualización de cada equipo |
 | `tpv-update` | cada equipo | La actualización en sí: comprobaciones, copia, migraciones, health check, vuelta atrás |
 | `tpv-vigilante` (timer) | cada equipo | Instala la pendiente tras el cierre Z |
 | `puerta` | cada equipo | Pantalla «Actualizando» mientras la app está parada |

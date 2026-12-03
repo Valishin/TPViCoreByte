@@ -50,6 +50,7 @@ if [ "$1" = compose ]; then
                 *tpv:update-check*) [ -z "${FAKE_CHECK_FAIL:-}" ] || { echo "$FAKE_CHECK_FAIL"; exit 1; }; echo "Se puede actualizar"; exit 0 ;;
                 *tpv:backup*) echo "copia" >> "$F/copias"; exit 0 ;;
                 *tpv:avisar-actualizacion*) echo "aviso ${*: -1}" >> "$F/avisos"; exit 0 ;;
+                *psql*) cat >/dev/null; cat "$F/verifactu-bd.json" 2>/dev/null; exit 0 ;;
                 *tpv:estado*) cat "$F/estado.json" 2>/dev/null || echo '{}'; exit 0 ;;
                 *"list --raw"*) [ -n "${FAKE_HAS_VIGILAR:-}" ] && echo "tpv:vigilar   ¿Toca instalar?"; exit 0 ;;
                 *tpv:cola-pendiente*)

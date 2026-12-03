@@ -275,6 +275,21 @@ sal ok "$(date -Iseconds -d '-3 hours')" ""; check "…y si el vigilante la ha l
 sal sin_respuesta "" "parados: app"; check "no responde: en rojo y con el motivo" 'grep -qE "\[31mNO RESPONDE desde" <<<"$OUT" && grep -q "Salud · Bar X: parados: app" <<<"$OUT"'
 sal levantando "" "parados: app"; check "levantándola: en rojo con los intentos" 'grep -qE "\[31mlevantando 2/3" <<<"$OUT"'
 sal ok "" "" "-2 hours"; check "vigilante parado: en rojo" 'grep -qE "\[31mvigilante parado desde" <<<"$OUT"'
+# VERI*FACTU: la app lo dice desde la 1.1.5; antes se lee de su base de datos.
+vf() { echo "{\"version\":\"1.1.5\",\"verifactu\":$1}" > /tmp/eq/tpv-bar-x/fake/estado.json; OUT="$(bash "$ESTADO" "Bar X" 2>&1)"; }
+vf '{"estado":"no_activo","fecha":null,"sociedades":true,"entorno":"produccion","certificado_hasta":null}'
+check "VERI*FACTU no activo, con Sociedades y sin avisos" 'grep -q "Disco libre.*VERI\*FACTU" <<<"$OUT" && grep -q "no activo · Sociedades: sí" <<<"$OUT" && ! grep -q "VERI\*FACTU · Bar X" <<<"$OUT"'
+vf '{"estado":"programado","fecha":"2028-05-02","sociedades":null,"entorno":"produccion","certificado_hasta":null}'
+check "VERI*FACTU programado: fecha y sin certificado en rojo" 'grep -qE "programado 02/05/2028 · .\[31msin certificado" <<<"$OUT"'
+vf '{"estado":"activo","fecha":"2026-05-02","sociedades":false,"entorno":"pruebas","certificado_hasta":"2020-01-01"}'
+check "VERI*FACTU activo en pruebas con el certificado caducado" 'grep -qE "activo desde 02/05/2026 \(PRUEBAS\) · .\[31mcertificado caducado" <<<"$OUT"'
+viejo() { echo '{"version":"1.1.4"}' > /tmp/eq/tpv-bar-x/fake/estado.json; echo "$1" > /tmp/eq/tpv-bar-x/fake/verifactu-bd.json; OUT="$(bash "$ESTADO" "Bar X" 2>&1)"; }
+viejo '{"estado":"programado","fecha":"2027-01-01","sociedades":true,"entorno":"produccion","certificado_hasta":null,"antigua":true}'
+check "versión anterior a la 1.1.5: lo lee de la base de datos y avisa de que hay que actualizar" 'grep -q "programado 01/01/2027" <<<"$OUT" && grep -q "Sociedades: sí" <<<"$OUT" && grep -q "VERI\*FACTU · Bar X: .*Actualízalo a la 1.1.5" <<<"$OUT"'
+viejo '{"estado":"activo","fecha":"2026-11-01","sociedades":true,"entorno":"pruebas","certificado_hasta":"2099-01-01","antigua":true}'
+check "versión anterior, activo contra pruebas: avisa de que se desactivará" 'grep -q "entorno de PRUEBAS" <<<"$OUT"'
+viejo '{"estado":"demo","fecha":null,"sociedades":null,"entorno":"pruebas","certificado_hasta":null,"antigua":true}'
+check "versión anterior en demo: sin avisos" '! grep -q "VERI\*FACTU · Bar X" <<<"$OUT"'
 sed -i -E "s/\"depositada\":\"[^\"]*\"/\"depositada\":\"$(date -Iseconds -d '-8 days')\"/; s/fallida/pendiente/" /tmp/eq/tpv-bar-y/opt/tpv/estado/pendiente.json
 OUT="$(bash "$ESTADO" "Bar Y" 2>&1)"
 check "pendiente de hace más de 7 días: en rojo" 'grep -qE "$(printf "\033")\[31mPendiente: 1.3.0" <<<"$OUT"'

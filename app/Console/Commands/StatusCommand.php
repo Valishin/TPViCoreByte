@@ -3,8 +3,11 @@
 namespace App\Console\Commands;
 
 use App\Models\BackupRun;
+use App\Models\Setting;
 use App\Services\Updates\UpdateStatus;
+use App\Services\Verifactu\Verifactu;
 use App\Support\BackupStatus;
+use App\Support\InstallMode;
 use Illuminate\Console\Attributes\Description;
 use Illuminate\Console\Attributes\Signature;
 use Illuminate\Console\Command;
@@ -36,6 +39,7 @@ class StatusCommand extends Command
             // Aviso de copias (fallo, carpeta de otro equipo, poco espacio…) y % libre del disco.
             'aviso_copias' => BackupStatus::warning(),
             'disco_libre_pct' => BackupStatus::freePercent(),
+            'verifactu' => self::verifactu(),
             'pendiente' => $pending ? [
                 'version' => $pending['version'], 'estado' => $pending['estado'], 'motivo' => $pending['motivo'],
                 'depositada' => $pending['depositada']?->toIso8601String(),
@@ -53,5 +57,29 @@ class StatusCommand extends Command
         }
 
         return self::SUCCESS;
+    }
+
+    /**
+     * Estado de VERI*FACTU (el mismo que en /admin → VERI*FACTU). tpv-estado lee
+     * lo mismo de la base de datos en los equipos anteriores a la 1.1.5.
+     *
+     * @return array<string, mixed>
+     */
+    private static function verifactu(): array
+    {
+        $s = Setting::current();
+
+        return [
+            'estado' => match (true) {
+                InstallMode::isDemo() => 'demo',
+                Verifactu::active($s) => 'activo',
+                Verifactu::scheduledAt($s) !== null => 'programado',
+                default => 'no_activo',
+            },
+            'fecha' => $s->verifactu_enabled ? $s->verifactu_started_at?->timezone('Europe/Madrid')->toDateString() : null,
+            'sociedades' => $s->corporate_tax,
+            'entorno' => Verifactu::environment(),
+            'certificado_hasta' => $s->verifactu_certificate_valid_to?->timezone('Europe/Madrid')->toDateString(),
+        ];
     }
 }

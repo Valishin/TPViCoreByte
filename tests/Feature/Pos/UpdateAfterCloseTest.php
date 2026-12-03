@@ -9,6 +9,7 @@ use App\Models\AuditLog;
 use App\Models\BackupRun;
 use App\Models\CashSession;
 use App\Models\Order;
+use App\Models\Setting;
 use App\Models\Table;
 use App\Models\User;
 use App\Services\Backup\BackupService;
@@ -186,6 +187,24 @@ class UpdateAfterCloseTest extends PosTestCase
         $this->assertSame('1.3.0', $json['pendiente']['version']);
         $this->assertFalse($json['caja_abierta']);
         $this->assertArrayHasKey('ultima_copia', $json);
+    }
+
+    public function test_status_command_shows_verifactu(): void
+    {
+        $verifactu = function (): array {
+            Artisan::call('tpv:estado', ['--json' => true]);
+
+            return json_decode(trim(Artisan::output()), true)['verifactu'];
+        };
+        config(['tpv.install_mode' => 'cliente']);
+        Setting::current()->update(['corporate_tax' => true]);
+        $this->assertSame(['estado' => 'no_activo', 'fecha' => null, 'sociedades' => true, 'entorno' => 'produccion', 'certificado_hasta' => null], $verifactu());
+        Setting::current()->update(['verifactu_enabled' => true, 'verifactu_started_at' => Carbon::parse('2028-05-02', 'Europe/Madrid')]);
+        $this->assertSame(['programado', '2028-05-02'], [$verifactu()['estado'], $verifactu()['fecha']]);
+        Setting::current()->update(['verifactu_started_at' => now()->subDay()]);
+        $this->assertSame('activo', $verifactu()['estado']);
+        config(['tpv.install_mode' => 'demo']);
+        $this->assertSame('demo', $verifactu()['estado']);
     }
 
     public function test_once_requested_nothing_else_is_accepted_from_any_screen(): void

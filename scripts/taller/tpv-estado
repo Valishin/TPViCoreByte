@@ -3,7 +3,7 @@
 # desde el Mac: scripts/taller/tpv estado).
 #
 #   tpv-estado            tabla: nombre, en línea, salud (vigilante tpv-salud), versión, origen, caja, pedidos abiertos,
-#                         última copia, disco libre, actualización pendiente y última actualización
+#                         última copia, disco libre, VERI*FACTU (activo, programado, fecha y Sociedades), actualización pendiente y última actualización
 #                         (debajo, los avisos de copias de cada equipo)
 #   tpv-estado "Bar X"    solo esos equipos
 #
@@ -29,7 +29,27 @@ read -r -d '' PROBE <<'SH'
 cd /opt/tpv 2>/dev/null || exit 3
 echo "version=$(grep -E '^TPV_VERSION=' .env | tail -1 | cut -d= -f2-)"
 echo "imagen=$(grep -E '^TPV_IMAGE=' .env | tail -1 | cut -d= -f2-)"
-echo "estado=$(docker compose exec -T app php artisan tpv:estado --json 2>/dev/null | tail -1)"
+st="$(docker compose exec -T app php artisan tpv:estado --json </dev/null 2>/dev/null | tail -1)"
+echo "estado=$st"
+# Antes de la 1.1.5 la app no dice nada de VERI*FACTU: se lee de su base de datos (solo lectura).
+case "$st" in
+    *'"verifactu"'*) ;;
+    *)
+        modo="$(grep -E '^TPV_INSTALL_MODE=' .env | tail -1 | cut -d= -f2-)"
+        echo "verifactu=$(docker compose exec -T pgsql sh -c 'PGTZ=Europe/Madrid psql -U "$POSTGRES_USER" -d "$POSTGRES_DB" -tA -v modo="$1"' sh "$modo" 2>/dev/null <<'SQL' | tail -1
+select json_build_object(
+    'estado', case when :'modo' = 'demo' then 'demo'
+                   when (j->>'verifactu_enabled')::boolean is not true or j->>'verifactu_started_at' is null then 'no_activo'
+                   when (j->>'verifactu_started_at')::timestamp <= localtimestamp then 'activo' else 'programado' end,
+    'fecha', case when (j->>'verifactu_enabled')::boolean then left(j->>'verifactu_started_at', 10) end,
+    'sociedades', (j->>'corporate_tax')::boolean,
+    'entorno', j->>'verifactu_environment',
+    'certificado_hasta', left(j->>'verifactu_certificate_valid_to', 10),
+    'antigua', true)
+from (select to_jsonb(s) as j from settings s limit 1) x;
+SQL
+)" ;;
+esac
 echo "pendiente=$(cat estado/pendiente.json 2>/dev/null)"
 echo "ultima=$(cat estado/ultima.json 2>/dev/null)"
 echo "salud=$(cat estado/salud.json 2>/dev/null)"
@@ -46,12 +66,12 @@ while IFS= read -r line; do
         [ "$match" = 1 ] || continue
     fi
     if ! online "$host"; then
-        rows+=("$name|${RED}sin conexión${OFF}|—|—|—|—|—|—|—|—|—"); problems=$((problems + 1)); unknown=$((unknown + 1)); continue
+        rows+=("$name|${RED}sin conexión${OFF}|—|—|—|—|—|—|—|—|—|—"); problems=$((problems + 1)); unknown=$((unknown + 1)); continue
     fi
     if ! need_alta "$host"; then
-        rows+=("$name|${RED}sin dar de alta${OFF}|—|—|—|—|—|—|—|—|—"); notes+=("$name: $ALTA_MSG \"$name\" $host"); problems=$((problems + 1)); unknown=$((unknown + 1)); continue
+        rows+=("$name|${RED}sin dar de alta${OFF}|—|—|—|—|—|—|—|—|—|—"); notes+=("$name: $ALTA_MSG \"$name\" $host"); problems=$((problems + 1)); unknown=$((unknown + 1)); continue
     fi
-    out="$(remote "$host" "bash -s" <<<"$PROBE" 2>/dev/null)" || { rows+=("$name|${RED}sin acceso SSH${OFF}|—|—|—|—|—|—|—|—|—"); problems=$((problems + 1)); unknown=$((unknown + 1)); continue; }
+    out="$(remote "$host" "bash -s" <<<"$PROBE" 2>/dev/null)" || { rows+=("$name|${RED}sin acceso SSH${OFF}|—|—|—|—|—|—|—|—|—|—"); problems=$((problems + 1)); unknown=$((unknown + 1)); continue; }
     get() { sed -n "s/^$1=//p" <<<"$out" | head -1; }
     version="$(get version)"; image="$(get imagen)"; st="$(get estado)"; pend="$(get pendiente)"; last="$(get ultima)"
 
@@ -95,6 +115,34 @@ while IFS= read -r line; do
         cash="${DIM}(versión antigua)${OFF}"
     fi
 
+    # VERI*FACTU: activo / programado / no activo, fecha y Sociedades.
+    vf="—"; vj="$(jq -c '.verifactu // empty' <<<"$st" 2>/dev/null)"; [ -n "$vj" ] || vj="$(get verifactu)"
+    if jq -e .estado >/dev/null 2>&1 <<<"$vj"; then
+        vs="$(jq -r .estado <<<"$vj")"; vd="$(jq -r '.fecha // ""' <<<"$vj")"; vd="${vd:+$(date -d "$vd" +%d/%m/%Y 2>/dev/null)}"
+        venv="$(jq -r '.entorno // ""' <<<"$vj")"; old="$(jq -r '.antigua // false' <<<"$vj")"; cert="$(jq -r '.certificado_hasta // ""' <<<"$vj")"
+        soc="$(jq -r 'if .sociedades == null then "" elif .sociedades then " · Sociedades: sí" else " · Sociedades: no" end' <<<"$vj")"
+        test_env=""; [ "$venv" = pruebas ] && test_env=" (PRUEBAS)"
+        case "$vs" in
+            demo) vf="demo"; soc="" ;;
+            activo) vf="activo desde $vd$test_env" ;;
+            programado) vf="programado $vd$test_env" ;;
+            *) vf="no activo" ;;
+        esac
+        if [ "$vs" = activo ] || [ "$vs" = programado ]; then
+            if [ -z "$cert" ]; then vf="$vf · ${RED}sin certificado${OFF}"
+            elif [ "$cert" \< "$(date +%F)" ]; then vf="$vf · ${RED}certificado caducado${OFF}"; fi
+        fi
+        vf="$vf$soc"
+        if [ "$old" = true ] && [ "$vs" != demo ]; then
+            # Hasta la 1.1.4: deja de emitir en una fecha legal antigua si no está activo y con certificado.
+            if [ "$vs" != activo ] || [ -z "$cert" ]; then
+                notes+=("VERI*FACTU · $name: versión ${version:-?}, con las fechas legales antiguas (dejaría de emitir tickets en 2027). Actualízalo a la 1.1.5 o posterior."); problems=$((problems + 1))
+            elif [ "$venv" = pruebas ]; then
+                notes+=("VERI*FACTU · $name: activo contra el entorno de PRUEBAS de la AEAT; al actualizar a la 1.1.5 se desactivará."); problems=$((problems + 1))
+            fi
+        fi
+    fi
+
     pending="—"
     if jq -e .version >/dev/null 2>&1 <<<"$pend"; then
         pv="$(jq -r .version <<<"$pend")"; ps="$(jq -r '.estado // "pendiente"' <<<"$pend")"
@@ -116,12 +164,12 @@ while IFS= read -r line; do
             *) result="$r $rv $(short "$rf")" ;;
         esac
     fi
-    rows+=("$name|${GREEN}sí${OFF}|$health|${version:-?}|$origin|$cash|$orders|$backup|$disk|$pending|$result")
+    rows+=("$name|${GREEN}sí${OFF}|$health|${version:-?}|$origin|$cash|$orders|$backup|$disk|$vf|$pending|$result")
 done < "$EQUIPOS"
 
 # Tabla (los códigos de color no cuentan para el ancho).
 strip() { sed -E 's/\x1b\[[0-9;]*m//g' <<<"$1"; }
-header="Equipo|En línea|Salud|Versión|Origen|Caja|Pedidos|Última copia|Disco libre|Actualización pendiente|Última actualización"
+header="Equipo|En línea|Salud|Versión|Origen|Caja|Pedidos|Última copia|Disco libre|VERI*FACTU|Actualización pendiente|Última actualización"
 widths=()
 for r in "$header" "${rows[@]}"; do
     IFS='|' read -r -a cols <<<"$r"
