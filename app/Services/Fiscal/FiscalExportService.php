@@ -10,11 +10,14 @@ use App\Models\FiscalRecord;
 use App\Models\Setting;
 use App\Models\Ticket;
 use App\Support\AllowedInReadOnly;
+use App\Support\DocumentNumber;
+use App\Support\FiscalQuarter;
 use App\Support\Format;
 use Barryvdh\DomPDF\Facade\Pdf;
 use DOMDocument;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Collection;
+use Illuminate\Support\Str;
 use RuntimeException;
 use ZipArchive;
 
@@ -27,24 +30,31 @@ use ZipArchive;
 #[AllowedInReadOnly]
 class FiscalExportService
 {
-    /** @return string ruta absoluta del ZIP generado */
+    /**
+     * Exporta los días $from a $to, ambos completos (00:00:00 a 23:59:59, hora
+     * peninsular). De los dos argumentos solo cuenta la fecha, no la hora.
+     *
+     * @return string ruta absoluta del ZIP generado
+     */
     public function export(Carbon $from, Carbon $to): string
     {
-        $from = $from->copy()->startOfDay();
-        $to = $to->copy()->endOfDay();
+        $from = Carbon::parse($from->toDateString(), DocumentNumber::timezone())->startOfDay();
+        $to = Carbon::parse($to->toDateString(), DocumentNumber::timezone())->endOfDay();
+        // Las fechas se guardan en la zona de la aplicación y sin zona en la columna.
+        $period = [$from->copy()->setTimezone(config('app.timezone')), $to->copy()->setTimezone(config('app.timezone'))];
 
-        $tickets = Ticket::query()->whereBetween('issued_at', [$from, $to])
+        $tickets = Ticket::query()->whereBetween('issued_at', $period)
             ->with(['lines', 'payments', 'issuedBy', 'rectifiedTicket', 'replacedTicket', 'exchangedBy'])
             ->orderBy('issued_at')->orderBy('id')->get();
-        $closures = CashSession::query()->where('status', CashSessionStatus::Closed)->whereBetween('closed_at', [$from, $to])
+        $closures = CashSession::query()->where('status', CashSessionStatus::Closed)->whereBetween('closed_at', $period)
             ->with(['openedBy', 'closedBy'])->orderBy('z_year')->orderBy('z_number')->get();
 
         $dir = storage_path('app/private/exports');
         if (! is_dir($dir)) {
             mkdir($dir, 0775, true);
         }
-        $name = 'exportacion-fiscal_'.$from->format('Ymd').'-'.$to->format('Ymd').'_'.now()->format('His');
-        $path = "{$dir}/{$name}.zip";
+        // En disco, con un sufijo único: dos exportaciones a la vez no se pisan.
+        $path = $dir.'/'.basename(self::fileName($from, $to), '.zip').'_'.now()->format('His').'-'.Str::lower(Str::random(6)).'.zip';
 
         $zip = new ZipArchive;
         if ($zip->open($path, ZipArchive::CREATE | ZipArchive::OVERWRITE) !== true) {
@@ -68,7 +78,7 @@ class FiscalExportService
 
         // Registros de facturación VERI*FACTU generados en el periodo (RRSIF 8.2.f
         // y OM 7.k: exportables con su contenido íntegro), con su estado en la AEAT.
-        $records = FiscalRecord::query()->whereBetween('created_at', [$from, $to])->with('state.submission')->orderBy('id')->get();
+        $records = FiscalRecord::query()->whereBetween('created_at', $period)->with('state.submission')->orderBy('id')->get();
         if ($records->isNotEmpty()) {
             $zip->addFromString('registros_verifactu.csv', $this->csv($this->recordRows($records)));
             $zip->addFromString('registros_verifactu.xml', $this->recordsXml($records));
@@ -87,6 +97,21 @@ class FiscalExportService
         $zip->close();
 
         return $path;
+    }
+
+    /**
+     * Nombre de la descarga: "exportacion-fiscal-2026-4T.zip" si es un trimestre
+     * terminado; con las fechas si es otro rango o el trimestre está a medias
+     * (para no confundirlo después con el completo).
+     */
+    public static function fileName(Carbon $from, Carbon $to): string
+    {
+        $quarter = FiscalQuarter::fromRange($from, $to);
+        $period = $quarter !== null && ! $quarter->isCurrent() && ! $quarter->isFuture()
+            ? $quarter->slug()
+            : $from->toDateString().'_'.$to->toDateString();
+
+        return "exportacion-fiscal-{$period}.zip";
     }
 
     private function ticketRows(Collection $tickets, bool $rectifying = false, bool $invoice = false): array
