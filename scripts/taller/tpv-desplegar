@@ -13,6 +13,9 @@
 # suma allí. Con --al-cerrar escribe /opt/tpv/estado/pendiente.json y termina enseguida; con
 # --ahora ejecuta allí el tpv-update de esa versión (copia, migraciones, health check y
 # vuelta atrás si falla; si la caja está abierta o hay pedidos, no toca nada y dice por qué).
+# A un CLIENTE solo se lleva una versión con su declaración responsable firmada (en main:
+# docs/verifactu/declaraciones/X.Y.Z.pdf), que viaja con ella y se ve en «Acerca de». Al propio
+# taller y a las instalaciones de pruebas (TPV_INSTALL_MODE=pruebas) se puede desplegar sin ella.
 # Al terminar enseña el resultado que deja el equipo.
 # Desde el Mac: scripts/taller/tpv desplegar … (lo ejecuta aquí, en el taller).
 set -euo pipefail
@@ -30,7 +33,7 @@ for a in "$@"; do
         --al-cerrar) MODE=al-cerrar ;;
         --ahora) MODE=ahora ;;
         --cancelar) MODE=cancelar ;;
-        -h|--help) sed -n '2,18p' "$0"; exit 0 ;;
+        -h|--help) sed -n '2,21p' "$0"; exit 0 ;;
         -*) echo "Opción desconocida: $a" >&2; exit 2 ;;
         *) ARGS+=("$a") ;;
     esac
@@ -54,10 +57,32 @@ if [ -n "$VERSION" ]; then
     (cd "$REL" && sha256sum -c --quiet SHA256SUMS) || { echo "La release $VERSION del taller está dañada (suma)." >&2; exit 1; }
     IMAGE_FILE="tpv-hosteleria-$VERSION.tar.zst"
     IMAGE_SUM="$(awk -v f="$IMAGE_FILE" '$2 == f { print $1 }' "$REL/SHA256SUMS")"
+    DECL="$(mktemp -d)"; trap 'rm -rf "$DECL"' EXIT
+    fetch_main
+    signed_declaration "$VERSION" "$DECL" || true
 fi
 
 [ -f "$EQUIPOS" ] || { echo "Falta $EQUIPOS: da de alta los equipos con tpv-equipo-alta <nombre> <host>." >&2; exit 1; }
 remote_eq() { remote "$HOST" "$@"; }
+
+# Sin declaración firmada, solo el propio taller y las instalaciones de pruebas. Si la hay, se deja en el equipo.
+declaration() {
+    if [ -n "$DECL_ERROR" ]; then
+        if is_self "$HOST" || remote_eq "grep -qx 'TPV_INSTALL_MODE=pruebas' $REMOTE_DIR/.env" >/dev/null 2>&1; then
+            echo "  sin declaración responsable firmada: vale, es una instalación de pruebas"
+            return 0
+        fi
+        red "✗ $NAME: falta la declaración responsable firmada de la $VERSION ($DECL_ERROR). A un cliente no se lleva sin ella."
+        echo "  En el Mac: ./vendor/bin/sail artisan tpv:declaracion $VERSION (docs/actualizar-a-mano.md)"
+        return 1
+    fi
+    local dir="$REMOTE_DIR/estado/declaraciones" f
+    for f in "$VERSION.md" "$VERSION.pdf"; do
+        remote_eq "mkdir -p $dir && cat > $dir/$f.tmp && chmod 644 $dir/$f.tmp && echo '$(sha256sum "$DECL/$f" | cut -d' ' -f1)  $dir/$f.tmp' | sha256sum -c --quiet && mv $dir/$f.tmp $dir/$f" < "$DECL/$f" >/dev/null 2>&1 \
+            || { red "✗ $NAME: no se ha podido dejar la declaración responsable."; return 1; }
+    done
+    echo "  declaración responsable de la $VERSION: firmada y en el equipo"
+}
 
 deploy_one() {
     echo
@@ -77,6 +102,8 @@ deploy_one() {
         green "✓ Sin actualización pendiente en $NAME."
         return 0
     fi
+
+    declaration || return 1
 
     # Ya en esa versión (con la imagen local): nada que enviar ni que instalar.
     if remote_eq "grep -qx 'TPV_VERSION=$VERSION' $REMOTE_DIR/.env && grep -qx 'TPV_IMAGE=tpv-hosteleria' $REMOTE_DIR/.env" >/dev/null 2>&1; then

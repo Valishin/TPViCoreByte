@@ -110,4 +110,10 @@ if [ "$INSTALL" = 1 ] && [ -f /opt/tpv/.env ]; then
     fi
 fi
 echo
-echo "✓ Publicada $VERSION ($COMMIT). Siguiente: tpv-desplegar <equipo> $VERSION"
+echo "✓ Publicada $VERSION ($COMMIT)."
+if git -C "$REPO" cat-file -e "origin/main:docs/verifactu/declaraciones/$VERSION.pdf" 2>/dev/null; then
+    echo "Siguiente: tpv-desplegar <equipo> $VERSION"
+else
+    echo "Pruébala en el taller. Para llevarla a los clientes falta su declaración responsable firmada:"
+    echo "en el Mac, ./vendor/bin/sail artisan tpv:declaracion $VERSION; después, tpv-desplegar <equipo> $VERSION"
+fi

@@ -16,7 +16,9 @@ Estados: **✓ cumple** · **⚠ parcial** · **✗ falta** · **— no aplica**
 > **Al día:** F1 (fechas antiguas y bloqueo) queda resuelto en la **1.1.5**; de F5, el
 > entorno ya depende del tipo de instalación y se guarda en cada registro. **F2** (registros atascados
 > tras un apagón) está resuelto: vuelven solos a la cola. De **F3**, los números ya no se repiten al
-> restaurar una copia; falta continuar la cadena desde la AEAT y comparar los duplicados. El resto del documento
+> restaurar una copia; falta continuar la cadena desde la AEAT y comparar los duplicados. **F4** (declaración responsable):
+> cada versión lleva la suya, firmada, y `tpv-desplegar` la exige para los clientes; falta que el asesor
+> apruebe el texto. El resto del documento
 > describe el código de antes.
 
 ## 1. Resumen

@@ -49,8 +49,7 @@ Alex Valishin Abubekirov
 49298273G
 
 **1.j) Dirección postal completa de contacto de la persona productora del sistema informático a que se refiere esta declaración responsable:**
-Carretera de Palamós 57, bajos. 17220 – Sant Feliu de Guíxols (Girona). España.
-*(Confirmar el código postal.)*
+Carretera de Palamós 57, bajos, local. 17220 Sant Feliu de Guíxols (Girona). España.
 
 **1.k)** La persona productora del sistema informático a que se refiere esta declaración
 responsable hace constar que dicho sistema informático, en la versión indicada en ella, cumple
@@ -63,13 +62,13 @@ sede electrónica de la Agencia Estatal de Administración Tributaria para todo 
 complete las especificaciones de dicha orden.
 
 **1.l) Fecha y lugar en que la persona productora del sistema informático suscribe esta declaración responsable:**
-[día] de [mes] de [año], en Sant Feliu de Guíxols (España).
+{{fecha}}, en Sant Feliu de Guíxols (España).
 
 ---
 
 ## Anexo (información adicional recomendada, art. 15.2 de la Orden)
 
-**Cómo cumple el sistema las especificaciones técnicas** (resumen; detalle en `docs/verifactu/PLAN.md`):
+**Cómo cumple el sistema las especificaciones técnicas** (resumen):
 
 - Registro de facturación de alta o anulación generado en la misma transacción que la factura,
   con huella SHA-256 encadenada al registro anterior (arts. 7, 10, 11 y 13 de la Orden) y una sola

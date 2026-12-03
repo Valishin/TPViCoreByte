@@ -91,10 +91,13 @@ necesitan a la AEAT: sumas, tipos de IVA, campos según el tipo de factura, form
 
 **Declaración responsable (F4).**
 
-- `tpv-publicar` pide la declaración de esa versión, con fecha y lugar, y **se niega a publicar** si falta
-  o es un borrador.
-- Va dentro de la imagen, como PDF en la release y en un archivo con todas las versiones.
-- «Acerca de» muestra la de la versión instalada y permite imprimirla.
+> **Hecho** ([actualizar-a-mano.md](../actualizar-a-mano.md) §3). Falta que el asesor apruebe el texto.
+
+- `tpv-publicar` construye y actualiza el taller sin ella; **`tpv-desplegar` la exige para los clientes**
+  (firmada, de esa versión y sin borrador).
+- Se archiva en `docs/verifactu/declaraciones/` y va al equipo con la versión.
+- «Acerca de» muestra la de la versión instalada; en /admin se descarga el PDF firmado.
+- Se publica en icorebyte.com ([web-icorebyte.md](web-icorebyte.md)).
 
 ---
 

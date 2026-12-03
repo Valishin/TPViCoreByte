@@ -2,8 +2,10 @@
 
 namespace App\Filament\Pages;
 
+use App\Services\Verifactu\Verifactu;
 use App\Support\SystemDeclaration;
 use BackedEnum;
+use Filament\Actions\Action;
 use Filament\Pages\Page;
 use Filament\Support\Icons\Heroicon;
 use UnitEnum;
@@ -24,6 +26,16 @@ class About extends Page
     protected static ?string $slug = 'acerca-de';
 
     protected string $view = 'filament.pages.about';
+
+    /** @return array<Action> */
+    protected function getHeaderActions(): array
+    {
+        return [
+            Action::make('declaration')->label('Declaración firmada (PDF)')->icon(Heroicon::OutlinedArrowDownTray)
+                ->visible(fn () => SystemDeclaration::signedFile('pdf') !== null)
+                ->action(fn () => response()->download(SystemDeclaration::signedFile('pdf'), 'declaracion-responsable-'.Verifactu::system()['version'].'.pdf')),
+        ];
+    }
 
     /** @return array<string, mixed> */
     public function getViewData(): array

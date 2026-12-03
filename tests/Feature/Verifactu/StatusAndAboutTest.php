@@ -117,7 +117,7 @@ class StatusAndAboutTest extends InvoiceTestCase
             ->assertJsonPath('system.only_verifactu', true)
             ->assertJsonPath('system.producer', 'Alex Valishin Abubekirov')
             ->assertJsonPath('system.producer_nif', '49298273G')
-            ->assertJsonPath('system.producer_address', 'Carretera de Palamós 57, bajos. 17220 Sant Feliu de Guíxols (Girona). España')
+            ->assertJsonPath('system.producer_address', 'Carretera de Palamós 57, bajos, local. 17220 Sant Feliu de Guíxols (Girona). España')
             ->assertJsonPath('support.phone', '678 758 210')
             ->assertJsonPath('support.email', 'info@icorebyte.com')
             ->assertJsonPath('support.web', 'icorebyte.com');

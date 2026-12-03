@@ -50,3 +50,25 @@ remote() {
 # Para tpv-desplegar y tpv-estado: si falta la huella, lo dice y no se conecta.
 ALTA_MSG="Equipo sin dar de alta: usa tpv-equipo-alta"
 need_alta() { is_self "$1" || known "$1"; }
+
+# Declaración responsable firmada de una versión: docs/verifactu/declaraciones/X.Y.Z.{md,pdf} en la
+# rama main (se firma después de publicar, así que no está en la etiqueta).
+DECL_PATH=docs/verifactu/declaraciones
+fetch_main() { # trae main con la deploy key; sin conexión, vale lo último traído
+    local key="${TPV_DEPLOY_KEY:-/root/.ssh/tpv-deploy}" repo="${TPV_REPO:-$TALLER_DIR/repo}"
+    [ ! -f "$key" ] || local -x GIT_SSH_COMMAND="ssh -i $key -o IdentitiesOnly=yes -o StrictHostKeyChecking=accept-new -o ConnectTimeout=15"
+    git -C "$repo" fetch --quiet origin main >/dev/null 2>&1 || echo "  (sin conexión con el repositorio: miro la última copia de main)" >&2
+}
+signed_declaration() { # signed_declaration <X.Y.Z> <carpeta>: la deja allí; si falta o no vale, DECL_ERROR dice por qué
+    local v="$1" out="$2" repo="${TPV_REPO:-$TALLER_DIR/repo}"
+    DECL_ERROR=""
+    if ! git -C "$repo" show "origin/main:$DECL_PATH/$v.md" > "$out/$v.md" 2>/dev/null \
+        || ! git -C "$repo" show "origin/main:$DECL_PATH/$v.pdf" > "$out/$v.pdf" 2>/dev/null; then
+        DECL_ERROR="no está en main ($DECL_PATH/$v.md y $v.pdf)"
+    elif [ ! -s "$out/$v.md" ] || grep -qiE 'borrador|\{\{' "$out/$v.md" || ! grep -qxF "$v" "$out/$v.md"; then
+        DECL_ERROR="el texto es un borrador o no es el de la $v"
+    elif [ "$(head -c 5 "$out/$v.pdf")" != "%PDF-" ] || ! grep -qaF /ByteRange "$out/$v.pdf"; then
+        DECL_ERROR="el PDF no lleva firma electrónica"
+    fi
+    [ -z "$DECL_ERROR" ] || { rm -f "$out/$v.md" "$out/$v.pdf"; return 1; }
+}

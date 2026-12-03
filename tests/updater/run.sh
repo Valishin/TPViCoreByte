@@ -210,6 +210,20 @@ taller() {
     printf 'tpv-bar-x ssh-ed25519 AAAAC3claveTpv-bar-x\ntpv-bar-y ssh-ed25519 AAAAC3claveTpv-bar-y\ntpv-off ssh-ed25519 AAAAC3claveTpv-off\n' > /tmp/taller/known_hosts
     printf '100.64.0.2  tpv-bar-x  tagged-devices linux  -\n100.64.0.3  tpv-bar-y  tagged-devices linux  idle\n100.64.0.4  tpv-off  tagged-devices linux  offline, last seen 2d ago\n' > /tmp/ts-status
     equipo tpv-bar-x; equipo tpv-bar-y; mkdir -p /tmp/eq/tpv-off
+    firmada
+}
+# git del taller: «git show origin/main:ruta» lee de /tmp/taller/main.
+cat > /fakebin/git <<'SH'
+#!/bin/sh
+[ "$3" = show ] && exec cat "/tmp/taller/main/${4#origin/main:}"
+[ "$3" = fetch ] && echo "$*" >> /tmp/taller/git-fetch
+exit 0
+SH
+chmod +x /fakebin/git
+DEC=/tmp/taller/main/docs/verifactu/declaraciones
+firmada() { # declaración firmada de la 1.3.0 en main
+    mkdir -p "$DEC"; printf '# DECLARACIÓN RESPONSABLE\n\n1.3.0\n\n5 de diciembre de 2026, en Sant Feliu\n' > "$DEC/1.3.0.md"
+    printf '%%PDF-1.7\n<< /Type /Sig /ByteRange [0 10 20 30] >>\n' > "$DEC/1.3.0.pdf"
 }
 desplegar() { OUT="$(bash "$DESPLEGAR" "$@" 2>&1)"; CODE=$?; }
 eqv() { grep -E "^TPV_VERSION=" "/tmp/eq/$1/opt/tpv/.env" | cut -d= -f2-; }
@@ -224,6 +238,32 @@ taller; mkdir -p /tmp/eq/tpv-bar-x/opt/tpv/releases/1.3.0; cp /tmp/taller/releas
 grep -v instalador /tmp/taller/releases/1.3.0/SHA256SUMS > /tmp/eq/tpv-bar-x/opt/tpv/releases/1.3.0/SHA256SUMS
 desplegar "Bar X" 1.3.0 --ahora
 check "release ya enviada (y buena): no la reenvía" '[ "$CODE" = 0 ] && grep -q "ya tiene la release" <<<"$OUT" && ! grep -q enviando <<<"$OUT" && [ "$(eqv tpv-bar-x)" = 1.3.0 ]'
+
+echo "▸ Declaración responsable firmada: obligatoria para los clientes"
+EX=/tmp/eq/tpv-bar-x/opt/tpv
+negado() { [ "$CODE" != 0 ] && grep -q "falta la declaración responsable firmada de la 1.3.0 ($1" <<<"$OUT" && [ "$(eqv tpv-bar-x)" = 1.2.0 ] && ! grep -q enviando <<<"$OUT" && [ ! -e $EX/releases/1.3.0 ] && [ ! -e $EX/estado/declaraciones ] && [ ! -e $EX/estado/pendiente.json ]; }
+taller; desplegar "Bar X" 1.3.0 --ahora
+check "firmada: va con la versión, legible por la app, y se mira main al día" '[ "$CODE" = 0 ] && cmp -s $DEC/1.3.0.md $EX/estado/declaraciones/1.3.0.md && cmp -s $DEC/1.3.0.pdf $EX/estado/declaraciones/1.3.0.pdf && [ "$(stat -c %a $EX/estado/declaraciones/1.3.0.pdf)" = 644 ] && grep -q "fetch --quiet origin main" /tmp/taller/git-fetch'
+rm -rf $EX/estado/declaraciones; desplegar "Bar X" 1.3.0
+check "equipo que ya está en esa versión: se le lleva igual la declaración" '[ "$CODE" = 0 ] && [ -f $EX/estado/declaraciones/1.3.0.pdf ] && ! grep -q enviando <<<"$OUT"'
+taller; rm "$DEC/1.3.0.pdf"; desplegar "Bar X" 1.3.0 --ahora
+check "sin ella, a un cliente no se envía nada (--ahora)" 'negado "no está en main"'
+desplegar "Bar X" 1.3.0
+check "…ni se deja pendiente" 'negado "no está en main"'
+taller; printf '%%PDF-1.7\nsin firma\n' > "$DEC/1.3.0.pdf"; desplegar "Bar X" 1.3.0 --ahora
+check "PDF sin firmar: no vale" 'negado "el PDF no lleva firma"'
+taller; echo "> **Borrador pendiente de revisión**" >> "$DEC/1.3.0.md"; desplegar "Bar X" 1.3.0 --ahora
+check "texto en borrador: no vale" 'negado "el texto es un borrador"'
+taller; sed -i 's/^1.3.0$/1.2.0/' "$DEC/1.3.0.md"; desplegar "Bar X" 1.3.0 --ahora
+check "la de otra versión: no vale" 'negado "el texto es un borrador o no es el de la 1.3.0"'
+taller; rm -r "$DEC"; echo TPV_INSTALL_MODE=pruebas >> $EX/.env; desplegar "Bar X" 1.3.0 --ahora
+check "instalación de pruebas: se despliega sin ella" '[ "$CODE" = 0 ] && [ "$(eqv tpv-bar-x)" = 1.3.0 ] && grep -q "es una instalación de pruebas" <<<"$OUT"'
+for modo in cliente demo; do
+    taller; rm -r "$DEC"; echo "TPV_INSTALL_MODE=$modo" >> $EX/.env; desplegar "Bar X" 1.3.0 --ahora
+    check "instalación «$modo»: no" 'negado "no está en main"'
+done
+taller; rm -r "$DEC"; echo 'export FAKE_HAS_VIGILAR=1' > /tmp/eq/tpv-bar-x/env; desplegar --cancelar "Bar X"
+check "--cancelar no la necesita" '[ "$CODE" = 0 ]'
 
 taller
 FAKE_CORRUPT=1 desplegar "Bar X" 1.3.0 --ahora
@@ -304,6 +344,7 @@ check "--cancelar: quita la pendiente" '[ "$CODE" = 0 ] && [ ! -f /tmp/eq/tpv-ba
 echo "▸ Taller desplegándose a sí mismo y equipos sin dar de alta"
 taller
 printf 'Taller         tpv-taller\nBar Z          tpv-bar-z\n' >> /tmp/taller/equipos.txt
+rm -r "$DEC"   # al propio taller, sin declaración firmada
 setup; rm -rf "$TPV_DIR/releases/1.3.0" "$TPV_DIR/estado/pendiente.json"   # el taller: /opt/tpv de este contenedor
 desplegar Taller 1.3.0 --ahora
 check "el taller a sí mismo: en local, sin ssh, y actualizado" '[ "$CODE" = 0 ] && grep -q "en local, sin ssh" <<<"$OUT" && [ "$(envv TPV_VERSION)" = 1.3.0 ] && ! grep -q "host key" <<<"$OUT"'

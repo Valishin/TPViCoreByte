@@ -260,7 +260,7 @@ Sin abrir puertos en el router del cliente.
   el taller; va en las condiciones de soporte del contrato). Quién entra lo limita la
   **ACL** de tu red Tailscale: tus dispositivos (con `check`) y el taller (`tag:taller`);
   los TPV (`tag:tpv`), a nada. ACL completa en
-  [actualizar-a-mano.md](actualizar-a-mano.md#7-tailscale-etiquetas-y-acl). /admin enseña
+  [actualizar-a-mano.md](actualizar-a-mano.md#8-tailscale-etiquetas-y-acl). /admin enseña
   «Acceso remoto de soporte: activo». El SSH normal del equipo (`ssh soporte@tpv-<local>`)
   sigue igual.
 - **/admin con HTTPS** (solo por Tailscale; en la red local es HTTP):

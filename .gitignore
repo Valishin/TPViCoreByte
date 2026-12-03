@@ -30,3 +30,4 @@ Homestead.yaml
 Thumbs.db
 /storage/app/private/exports
 /dist
+/docs/verifactu/declaraciones/*-sin-firmar.pdf

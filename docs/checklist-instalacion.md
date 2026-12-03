@@ -51,6 +51,7 @@ abrir `/admin` (**Crear administrador**) → **Puesta en marcha**.
 - [ ] Abrir y cerrar caja (Z de prueba) — ⚠ los Z son correlativos: hazlo antes de empezar a vender
 
 ## Copias y soporte
+- [ ] Declaración responsable firmada en el equipo (`tpv-desplegar` con su misma versión); se ve con fecha en «Acerca de»
 - [ ] Restauración probada (en otro equipo o en una prueba): la clave privada funciona
 - [ ] Clave privada age guardada en **dos sitios** fuera del mini PC
 - [ ] **APP_KEY** y claves de `/root/tpv-credenciales.txt` guardadas en el gestor de contraseñas, junto con el certificado digital y su contraseña

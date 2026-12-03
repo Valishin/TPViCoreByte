@@ -26,3 +26,5 @@ docker-compose*.yml
 # El de producción va dentro: tpv-update lo instala en /opt/tpv/compose.yaml (scripts/host/equipo.lista).
 !docker-compose.prod.yml
 compose.yaml
+# Las declaraciones firmadas las lleva tpv-desplegar a cada equipo, con su versión.
+docs/verifactu/declaraciones

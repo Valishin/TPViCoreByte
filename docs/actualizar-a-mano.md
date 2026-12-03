@@ -7,7 +7,7 @@ aplazado: [actualizaciones-remotas.md](actualizaciones-remotas.md).
 | Pieza | Dónde | Qué hace |
 |---|---|---|
 | `tpv-publicar vX.Y.Z` | taller | Construye la etiqueta tras pasar **todas** las pruebas; deja la release y actualiza el taller |
-| `tpv-desplegar <equipo> X.Y.Z` | taller (o `scripts/taller/tpv` desde el Mac) | Envía la release, comprueba la suma y la deja **pendiente** (o `--ahora`) |
+| `tpv-desplegar <equipo> X.Y.Z` | taller (o `scripts/taller/tpv` desde el Mac) | Exige la declaración responsable firmada (a clientes), envía la release, comprueba la suma y la deja **pendiente** (o `--ahora`) |
 | `tpv-estado` | taller | Salud (si responde), versión, caja, pedidos, copia, VERI\*FACTU (activo, programado, fecha y Sociedades), pendiente y última actualización de cada equipo |
 | `tpv-update` | cada equipo | La actualización en sí: comprobaciones, copia, migraciones, health check, vuelta atrás |
 | `tpv-vigilante` (timer) | cada equipo | Instala la pendiente tras el cierre Z |
@@ -56,7 +56,36 @@ Antes de llevarla a ningún cliente, en el taller (`tpv-estado` lo muestra en `1
 - Cierre Z.
 - /admin.
 
-## 3. Desplegar
+## 3. Firmar la declaración responsable
+
+Cada versión lleva la suya (RD 1007/2023, art. 13; Orden HAC/1177/2024, art. 15). **Publicar y probar en
+el taller no la necesita; llevarla a un cliente, sí:** sin ella `tpv-desplegar` no envía nada.
+Solo se libran el propio taller y los equipos con `TPV_INSTALL_MODE=pruebas`.
+
+1. En el Mac, con la versión ya probada:
+   ```bash
+   ./vendor/bin/sail artisan tpv:declaracion 1.3.0
+   ```
+   Deja `1.3.0.md` y `1.3.0-sin-firmar.pdf` en `docs/verifactu/declaraciones/`, con la fecha de hoy
+   (u otra con `--fecha=AAAA-MM-DD`).
+2. Firma el PDF con **AutoFirma** y tu certificado, y guárdalo al lado como `1.3.0.pdf`. Se comprueba
+   que lleva firma electrónica; una firma a mano escaneada no vale.
+3. Súbelos a `main` (no hace falta otra etiqueta):
+   ```bash
+   git add docs/verifactu/declaraciones && git commit -m "Declaración responsable de la 1.3.0" && git push origin main
+   ```
+4. Actualiza la página de icorebyte.com: [verifactu/web-icorebyte.md](verifactu/web-icorebyte.md).
+
+`tpv-desplegar` la lee de `main`, la deja en el equipo y la TPV la enseña en «Acerca de» (en /admin se
+descarga el PDF firmado). En un **equipo nuevo**, tras `install.sh`, lanza también `tpv-desplegar` con esa
+misma versión: no reinstala nada y deja la declaración. Una firmada no se cambia ni se borra:
+`docs/verifactu/declaraciones/` es el archivo de todas.
+
+**El texto** está en [verifactu/declaracion-responsable.md](verifactu/declaracion-responsable.md). Mientras
+empiece por el aviso «Borrador…» no se puede firmar: bórralo cuando el asesor lo apruebe. PDF para
+enviárselo: `./vendor/bin/sail artisan tpv:declaracion 1.3.0 --borrador` (queda en `dist/`).
+
+## 4. Desplegar
 
 ```bash
 scripts/taller/tpv desplegar "Bar X" 1.3.0                 # PENDIENTE: tras el próximo cierre Z
@@ -134,7 +163,7 @@ actualización pasa a imagen local y se borra tu token del equipo.
   sigue funcionando la versión anterior».
 - Mientras dura, el equipo **no se apaga** ni con el botón de encendido (`systemd-inhibit`).
 
-## 4. Qué hace `tpv-update` (y la vuelta atrás)
+## 5. Qué hace `tpv-update` (y la vuelta atrás)
 
 0. **Comprobaciones:** caja cerrada, sin pedidos abiertos ni domicilios sin liquidar. Si
    no se cumplen, no toca nada.
@@ -170,14 +199,14 @@ hacia atrás). Una versión marcada «sin vuelta atrás de imagen» se arregla p
 - `pendiente.json`;
 - `progreso.json`.
 
-## 5. Equipo apagado o sin conexión
+## 6. Equipo apagado o sin conexión
 
 `tpv-desplegar` dice «está apagado o sin conexión» y **no envía nada**. Con varios equipos,
 para ahí y no sigue con los demás. Repítelo cuando esté en línea: `tpv-estado` lo enseña.
 Si se apaga a mitad de un envío, no queda nada a medias (se envía a una carpeta temporal y
 se comprueba la suma antes de dejarla).
 
-## 6. Corte de luz a mitad de una actualización
+## 7. Corte de luz a mitad de una actualización
 
 Al arrancar, `tpv-recuperar.service` mira `/opt/tpv/estado/en-curso.json`:
 - **Antes de parar la app** (comprobaciones, copia, imagen): sigue la versión de antes y
@@ -190,7 +219,7 @@ Al arrancar, `tpv-recuperar.service` mira `/opt/tpv/estado/en-curso.json`:
 En todos los casos lo registra y la pendiente queda para el próximo cierre Z: un corte no
 cuenta como fallo.
 
-## 7. Tailscale: etiquetas y ACL
+## 8. Tailscale: etiquetas y ACL
 
 - **Etiquetas:** cada TPV de cliente, `tag:tpv`; el PC del taller, `tag:taller`.
 - **SSH de Tailscale siempre activado en los TPV.** Lo activan el instalador y la
@@ -231,7 +260,7 @@ Con esta ACL:
 **Claves de alta:** las de los TPV, con la etiqueta `tag:tpv`; la del taller, con
 `tag:taller`. Las dos de un solo uso.
 
-## 8. Seguridad del PC del taller
+## 9. Seguridad del PC del taller
 
 El taller puede entrar como root en todos los TPV: hay que tratarlo como una llave maestra.
 
@@ -254,7 +283,7 @@ El taller puede entrar como root en todos los TPV: hay que tratarlo como una lla
 4. En el taller nuevo: `scripts/taller/preparar-taller` (clave nueva, y su pública a GitHub)
    y alta en Tailscale con `tag:taller`.
 
-## 9. Preparar el taller (una vez)
+## 10. Preparar el taller (una vez)
 
 1. Instalar Debian 13 y el TPV como en cualquier equipo ([instalacion-minipc.md](instalacion-minipc.md)):
    el taller es además el **TPV de pruebas**, con su impresora USB de caja y la de red de
@@ -284,7 +313,7 @@ sudo /srv/tpv/repo/scripts/taller/preparar-taller   # trae main con la deploy ke
 Si `tpv-publicar` falla por un error de los scripts del taller antes de dejar la release,
 basta con actualizarlos así y repetir **la misma etiqueta**: no hace falta otra versión.
 
-## 10. Equipos que aún descargan de GHCR (con tu token personal)
+## 11. Equipos que aún descargan de GHCR (con tu token personal)
 
 `tpv-estado` los marca con **origen GHCR**. En su **primera** actualización con este
 sistema (`--ahora`):
@@ -294,9 +323,12 @@ sistema (`--ahora`):
 Cuando `tpv-estado` diga «Ningún equipo descarga de GHCR» (con **todos** en línea), ya
 puedes **revocar el token personal** en GitHub.
 
-## 11. Equipo nuevo
+## 12. Equipo nuevo
 
 Con la release del taller: copia `tpv-instalador-X.Y.Z.tar.gz` y
 `tpv-hosteleria-X.Y.Z.tar.zst` al equipo nuevo e instálalo como siempre
 ([instalacion-minipc.md](instalacion-minipc.md)). Las siguientes versiones ya llegan con
 `tpv-desplegar`.
+
+Después de instalarlo y darlo de alta, lleva también la declaración responsable de su versión (no
+reinstala nada): `scripts/taller/tpv desplegar "Bar Nuevo" 1.3.0`.
