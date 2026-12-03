@@ -7,15 +7,17 @@ use App\Models\CashSession;
 use App\Models\Setting;
 use App\Models\Ticket;
 use App\Models\TicketSeries;
+use App\Services\Backup\BackupService;
 use App\Services\Cash\CashSessionService;
 use App\Services\Fiscal\FiscalExportService;
 use App\Services\Tickets\NumberingRecovery;
 use App\Services\Tickets\SeriesStartService;
-use App\Services\Verifactu\VerifactuStatus;
 use App\Support\NumberingMarks;
 use Illuminate\Support\Carbon;
+use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\File;
+use Illuminate\Support\Facades\Process;
 use Illuminate\Support\Facades\Queue;
 use Illuminate\Validation\ValidationException;
 use Tests\Feature\Pos\InvoiceTestCase;
@@ -85,6 +87,7 @@ class NumberingRecoveryTest extends InvoiceTestCase
         $this->sell();
         app(CashSessionService::class)->close(CashSession::query()->sole(), $this->waiter, 12000, force: true);
         $this->assertSame(1, NumberingMarks::get('Z', 2026));
+        NumberingRecovery::sync();
         $this->restoreCopy(0);
         DB::table('z_counters')->update(['last_number' => 0]);
 
@@ -93,42 +96,112 @@ class NumberingRecoveryTest extends InvoiceTestCase
             ->expectsOutputToContain('próximo: '.$this->docNumber('T', 3))
             ->expectsOutputToContain('próximo: Z-26-0002')->assertSuccessful();
         $this->artisan('tpv:numeracion', ['--tras-restaurar' => true])->expectsOutputToContain('llega hasta el último número')->assertSuccessful();
-        $this->assertNull(Setting::current()->numbering_review_at);
     }
 
-    public function test_another_machine_asks_for_the_last_number_and_rejects_lower_or_wrong_ones(): void
+    /** La copia llega a un equipo que no es el que la hizo. */
+    private function moveToAnotherMachine(): void
+    {
+        NumberingRecovery::claim();
+        File::deleteDirectory($this->dir);
+    }
+
+    /** @return array<string, int> último número de cada serie según la copia */
+    private function lastInCopy(): array
+    {
+        return array_column(NumberingRecovery::counters(), 'last', 'series');
+    }
+
+    private function after(array $last): int
+    {
+        return Artisan::call('tpv:numeracion', ['--tras-restaurar' => true, '--no-interaction' => true,
+            '--ultimo' => array_map(fn ($series, $n) => "{$series}={$n}", array_keys($last), $last)]);
+    }
+
+    public function test_another_machine_asks_until_it_gets_a_valid_number_for_every_series(): void
     {
         $this->sell();
-        File::deleteDirectory($this->dir);   // equipo nuevo: no sabe nada
-        $ask = fn (string $code) => "Último número emitido de la serie {$code} (Intro = el de la copia)";
-
-        $codes = TicketSeries::query()->orderBy('code')->pluck('code');
+        $this->sell();
+        $this->moveToAnotherMachine();
         $cmd = $this->artisan('tpv:numeracion', ['--tras-restaurar' => true]);
-        foreach ($codes as $code) {
+        foreach ($this->lastInCopy() as $code => $last) {
+            $ask = "Último número emitido de la serie {$code} (en la copia: ".($last ? $this->docNumber($code, $last) : 'ninguno').')';
             if ($code === 'T') {
-                $cmd->expectsQuestion($ask('T'), '0')->expectsQuestion($ask('T'), 'F-26-000009')
-                    ->expectsQuestion($ask('T'), 'T-26-000154')->expectsConfirmation('Se saltan 153 números que no están en la copia. ¿Es correcto?', 'yes');
+                $cmd->expectsQuestion($ask, '')->expectsQuestion($ask, '1')->expectsQuestion($ask, 'no lo sé')->expectsQuestion($ask, 'F-26-000009')
+                    ->expectsQuestion($ask, 'T-26-000154')->expectsConfirmation('Se saltan 152 números que no están en la copia. ¿Es correcto?', 'yes');
             } else {
-                $cmd->expectsQuestion($ask($code), $this->docNumber($code, 0));
+                $cmd->expectsQuestion($ask, '0');
             }
         }
-        $cmd->expectsQuestion($ask('Z'), '0')->assertSuccessful()->run();
+        $cmd->assertSuccessful()->run();
 
         $this->assertSame($this->docNumber('T', 155), $this->sell());
         $this->assertSame('confirmado', AuditLog::query()->where('action', NumberingRecovery::AUDIT)->sole()->new_values['origen']);
+        $this->assertSame(154, AuditLog::query()->where('action', 'numeracion.otro_equipo')->sole()->new_values['T']);
+        $this->assertTrue(NumberingRecovery::sameMachine());   // desde ahora emite este equipo
+        $this->artisan('tpv:numeracion', ['--tras-restaurar' => true])->expectsOutputToContain('llega hasta el último número')->assertSuccessful();
     }
 
-    public function test_another_machine_without_anyone_to_ask_keeps_selling_and_warns_until_confirmed(): void
+    public function test_without_a_valid_answer_it_fails_and_changes_nothing(): void
     {
         $this->sell();
-        File::deleteDirectory($this->dir);
-        $this->artisan('tpv:numeracion', ['--tras-restaurar' => true, '--no-interaction' => true])->assertSuccessful();
+        $this->sell();
+        $this->moveToAnotherMachine();
+        $copy = $this->lastInCopy();
+        $bad = [
+            'sin respuestas' => [],
+            'falta la serie Z' => array_diff_key($copy, ['Z' => 0]),
+            'vacía' => ['T' => ''] + $copy,
+            'menor que la copia' => ['T' => 1] + $copy,
+            'no es un número' => ['T' => 'abc'] + $copy,
+            'de otra serie' => ['T' => 'F-26-000009'] + $copy,
+            'demasiado grande' => ['T' => 1000000] + $copy,
+            'serie que no existe' => ['X' => 3] + $copy,
+            'una bien y otra mal' => ['T' => 154, 'Z' => ''] + $copy,
+        ];
+        foreach ($bad as $case => $answers) {
+            $this->assertSame(1, $this->after($answers), $case);
+            $this->assertSame($copy, $this->lastInCopy(), $case);
+            $this->assertFalse(NumberingRecovery::sameMachine(), $case);
+        }
+        $this->assertSame(0, AuditLog::query()->where('action', 'like', 'numeracion.%')->count());
 
-        $texts = fn (string $audience) => implode("\n", array_column(VerifactuStatus::notices(audience: $audience), 'text'));
-        $this->assertStringContainsString('falta confirmar el último número', $texts('pos'));
-        $this->assertStringContainsString('falta confirmar el último número', $texts('admin'));
-        NumberingRecovery::markPending(false);
-        $this->assertSame('', $texts('pos'));
+        $this->assertSame(0, $this->after($copy));   // igual que la copia sí vale
+        $this->assertSame($this->docNumber('T', 3), $this->sell());
+    }
+
+    public function test_it_gives_up_with_an_error_if_nobody_answers(): void
+    {
+        $this->sell();
+        $this->moveToAnotherMachine();
+        $first = NumberingRecovery::counters()[0];
+        $cmd = $this->artisan('tpv:numeracion', ['--tras-restaurar' => true]);
+        foreach (range(1, 10) as $ignored) {
+            $cmd->expectsQuestion("Último número emitido de la serie {$first['series']} (en la copia: ".($first['last'] ? $this->docNumber($first['series'], $first['last']) : 'ninguno').')', '');
+        }
+        $cmd->expectsOutputToContain('la TPV no puede vender con esta copia')->assertFailed();
+    }
+
+    public function test_a_spare_machine_that_already_restored_this_client_is_asked_again(): void
+    {
+        $this->sell();
+        $this->moveToAnotherMachine();
+        $this->assertSame(0, $this->after($this->lastInCopy()));   // prueba de restauración: este equipo ya conoce la serie
+        // Después se restaura otra copia del equipo del cliente, que ha seguido vendiendo.
+        DB::table('settings')->update(['numbering_machine' => 'equipo-del-cliente']);
+        $this->assertSame(1, $this->after([]));
+        DB::table('settings')->update(['numbering_machine' => null]);   // o una copia de antes de guardarlo
+        $this->assertSame(1, $this->after([]));
+    }
+
+    public function test_every_copy_says_which_machine_made_it(): void
+    {
+        $this->assertNull(Setting::current()->numbering_machine);
+        config(['backup.age_recipient' => 'age1prueba', 'backup.path' => $this->dir.'-copias']);
+        Process::fake();
+        rescue(fn () => app(BackupService::class)->run('cierre_z'), report: false);
+        $this->assertSame(NumberingMarks::machine(), Setting::current()->numbering_machine);
+        $this->assertTrue(NumberingRecovery::sameMachine());
+        File::deleteDirectory($this->dir.'-copias');
     }
 
     public function test_a_failed_sale_leaves_no_gap_and_no_mark(): void

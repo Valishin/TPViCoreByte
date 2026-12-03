@@ -3,6 +3,7 @@
 namespace App\Support;
 
 use App\Models\Setting;
+use Illuminate\Support\Facades\File;
 use Throwable;
 
 /**
@@ -18,10 +19,35 @@ use Throwable;
  */
 final class NumberingMarks
 {
+    private static function base(): ?string
+    {
+        return InstallMode::isDemo() ? null : (config('tpv.numbering_marks') ?: null);
+    }
+
+    /**
+     * Identificador de este equipo (aleatorio, no viaja en las copias): dice si una
+     * copia restaurada se hizo aquí. null = apagado. Si el disco falla, lanza el error.
+     */
+    public static function machine(): ?string
+    {
+        if (! $base = self::base()) {
+            return null;
+        }
+        $file = "{$base}/equipo";
+        if (! is_file($file)) {
+            File::ensureDirectoryExists($base, 0700);
+            $tmp = "{$file}.".bin2hex(random_bytes(4));
+            File::put($tmp, bin2hex(random_bytes(16)));
+            @link($tmp, $file);   // si otro proceso se ha adelantado, vale el suyo
+            File::delete($tmp);
+        }
+
+        return trim(File::get($file));
+    }
+
     private static function dir(): ?string
     {
-        $base = config('tpv.numbering_marks');
-        if (! $base || InstallMode::isDemo()) {
+        if (! $base = self::base()) {
             return null;
         }
         $nif = preg_replace('/[^A-Z0-9]/', '', strtoupper((string) Setting::query()->value('tax_id')));

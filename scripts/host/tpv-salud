@@ -53,7 +53,7 @@ busy() {
 }
 busy && exit 0
 if [ -f "$STATE_DIR/restaurando" ]; then
-    [ "$previous" = restaurando ] || { since="$(iso "$NOW")"; log "hay una restauración de copia en curso o a medias: no se toca nada (si se cortó, vuelve a lanzar tpv-restore)."; }
+    [ "$previous" = restaurando ] || { since="$(iso "$NOW")"; log "hay una restauración de copia en curso o a medias: no se toca nada (si se cortó, vuelve a lanzar tpv-restore; si faltaba la numeración, tpv-restore --continuar)."; }
     tries=0; until=0; save restaurando "restauración de copia en curso o a medias"
     exit 0
 fi

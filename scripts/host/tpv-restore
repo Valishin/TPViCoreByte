@@ -4,6 +4,11 @@
 #   tpv-restore tpv-20261202-163601-cierre_z.dump.age --identity /ruta/clave-privada-age.txt
 #   tpv-restore copia.dump.age --identity clave.txt --files otra.archivos.tar.age
 #   tpv-restore /opt/tpv/rollback/pre-update.dump       # volcado sin cifrar (vuelta atrás)
+#   tpv-restore --continuar                             # solo quedó por decir la numeración
+#
+# NUMERACIÓN: si la copia es de OTRO equipo, pregunta el último número emitido de cada serie (en los
+# últimos tickets, facturas y cierres Z en papel). Es obligatorio: sin una respuesta válida para todas
+# no termina y la TPV NO arranca. Sin nadie delante, con --ultimo: --ultimo T=154 --ultimo F=12 --ultimo Z=40
 #
 # Los archivos (logo, imágenes de fondo de las salas…) se restauran también: los de esa
 # MISMA copia (…cierre_z.archivos.tar.age junto al .dump.age), los indicados con --files o,
@@ -16,17 +21,24 @@
 set -euo pipefail
 
 TPV_DIR="${TPV_DIR:-/opt/tpv}"
-FILE=""; IDENTITY=""; YES=0; FILES=""; NO_FILES=0
+FILE=""; IDENTITY=""; YES=0; FILES=""; NO_FILES=0; CONTINUE=0; LAST=()
 while [ $# -gt 0 ]; do
     case "$1" in
         --identity|-i) IDENTITY="$2"; shift 2 ;;
         --yes|-y) YES=1; shift ;;
         --files) FILES="$2"; shift 2 ;;
         --no-files) NO_FILES=1; shift ;;
-        -h|--help) sed -n '2,10p' "$0"; exit 0 ;;
+        --continuar) CONTINUE=1; shift ;;
+        --ultimo) LAST+=("--ultimo=${2:-}"); shift 2 ;;
+        -h|--help) sed -n '2,17p' "$0"; exit 0 ;;
         *) FILE="$1"; shift ;;
     esac
 done
+MARK="$TPV_DIR/estado/restaurando"
+if [ "$CONTINUE" = 1 ]; then
+    [ -z "$FILE" ] || { echo "--continuar no lleva copia: los datos ya están restaurados." >&2; exit 2; }
+    [ "$(cat "$MARK" 2>/dev/null)" = numeracion ] || { echo "No hay ninguna restauración esperando la numeración. Lanza tpv-restore con la copia." >&2; exit 2; }
+else
 [ -n "$FILE" ] && [ -f "$FILE" ] || { echo "Uso: tpv-restore <copia.dump[.age]> [--identity clave.txt] [--yes]" >&2; exit 2; }
 FILE="$(cd "$(dirname "$FILE")" && pwd)/$(basename "$FILE")"
 if [[ "$FILE" == *.age ]]; then
@@ -51,6 +63,7 @@ fi
 if [ "${TPV_RESTORE_CHECK_ONLY:-}" = 1 ]; then   # pruebas: solo la comprobación de lo que se usaría
     echo "copia=$FILE"; echo "clave=${IDENTITY:-}"; echo "archivos=${FILES:-}"; exit 0
 fi
+fi
 
 cd "$TPV_DIR"
 compose() { docker compose ${COMPOSE_PROJECT_NAME:+-p "$COMPOSE_PROJECT_NAME"} "$@"; }
@@ -60,13 +73,14 @@ env_value() { grep -E "^$1=" .env | tail -1 | cut -d= -f2- | sed -E 's/^"(.*)"$/
 DB_USERNAME="$(env_value DB_USERNAME)"
 DB_DATABASE="$(env_value DB_DATABASE)"
 
+if [ "$CONTINUE" != 1 ]; then
 if [ "$YES" != 1 ]; then
     read -r -p "Se SUSTITUIRÁ la base de datos de '$TPV_DIR' por $(basename "$FILE"). ¿Seguir? (escribe SI) " answer
     [ "$answer" = "SI" ] || { echo "Cancelado."; exit 1; }
 fi
 
 # Marca de «a medias»: si se corta (luz…), tpv-salud no arranca la TPV con media base de datos.
-mkdir -p estado; touch estado/restaurando
+mkdir -p estado; : > "$MARK"
 echo "→ Parando la app…"
 compose stop app reverb queue printing scheduler >/dev/null
 compose up -d pgsql >/dev/null
@@ -94,23 +108,34 @@ if [ -n "$FILES" ]; then
         --entrypoint bash app -c 'set -o pipefail; age -d -i /restore/key /restore/files | tar -x --no-same-owner -C /app/storage/app'
 fi
 
+echo numeracion > "$MARK"   # los datos ya están: desde aquí se puede seguir con --continuar
+fi
+
 # Una copia de una versión anterior: al esquema de la versión instalada.
 echo "→ Comprobando la versión de los datos…"
 compose run --rm --no-deps -T app php artisan migrate --force </dev/null >/dev/null \
-    || echo "ATENCIÓN: las migraciones han fallado: docker compose exec app php artisan migrate --force" >&2
+    || { echo "✗ Las migraciones han fallado: la TPV sigue parada. Cuando esté resuelto: sudo tpv-restore --continuar" >&2; exit 1; }
 
 # Lo emitido después de la copia ya está en la calle: la numeración sigue detrás, sin repetir números.
-# En este mismo equipo se sabe solo; en otro, se pregunta (con --yes queda el aviso en la caja y /admin).
+# En este mismo equipo se sabe solo; en otro hay que decirlo, y sin eso la TPV no arranca.
 echo "→ Numeración de tickets, facturas y cierres Z…"
 NUMBERING=(php artisan tpv:numeracion --tras-restaurar)
-if [ "$YES" != 1 ] && [ -t 0 ]; then
-    compose run --rm --no-deps app "${NUMBERING[@]}" || NUMBERING_FAILED=1
+code=0
+if [ "${#LAST[@]}" = 0 ] && [ -t 0 ]; then
+    compose run --rm --no-deps app "${NUMBERING[@]}" || code=$?
 else
-    compose run --rm --no-deps -T app "${NUMBERING[@]}" --no-interaction </dev/null || NUMBERING_FAILED=1
+    compose run --rm --no-deps -T app "${NUMBERING[@]}" --no-interaction ${LAST[@]+"${LAST[@]}"} </dev/null || code=$?
 fi
-[ -z "${NUMBERING_FAILED:-}" ] || echo "ATENCIÓN: no se ha podido comprobar la numeración. Antes de vender: docker compose exec app php artisan tpv:numeracion --tras-restaurar" >&2
+if [ "$code" != 0 ]; then
+    cat >&2 <<'TXT'
+✗ RESTAURACIÓN SIN TERMINAR: los datos están, pero falta la numeración y la TPV sigue parada.
+  Busca el último ticket, factura y cierre Z en papel y sigue con:
+      sudo tpv-restore --continuar
+TXT
+    exit 1
+fi
 
 echo "→ Arrancando…"
-rm -f estado/restaurando
+rm -f "$MARK"
 compose up -d >/dev/null
 echo "✓ Restaurada. Comprueba la caja y /admin."

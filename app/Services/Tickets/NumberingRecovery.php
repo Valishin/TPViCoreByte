@@ -20,8 +20,8 @@ use Illuminate\Support\Facades\Log;
  * fiscal.
  *
  *  - Mismo equipo: el último número está en NumberingMarks y se salta solo.
- *  - Otro equipo: lo dice quien restaura (tpv:numeracion --tras-restaurar);
- *    hasta entonces, aviso en la caja y en /admin.
+ *  - Otro equipo: lo tiene que decir quien restaura (tpv:numeracion --tras-restaurar);
+ *    sin una respuesta válida, tpv-restore no termina y la app no arranca.
  */
 final class NumberingRecovery
 {
@@ -48,6 +48,7 @@ final class NumberingRecovery
     /** Anota lo emitido hasta ahora (al arrancar la app: primera vez, o un corte justo tras emitir). */
     public static function sync(): void
     {
+        self::claim();
         // De los documentos, no de los contadores: un «primer número» puesto y aún sin usar se puede corregir.
         foreach (DB::table('tickets')->join('ticket_series', 'ticket_series.id', '=', 'tickets.ticket_series_id')
             ->groupBy('code', 'year')->get(['code', 'year', DB::raw('max(number) as last')]) as $row) {
@@ -107,9 +108,36 @@ final class NumberingRecovery
         }
     }
 
-    /** Copia restaurada en un equipo que no sabe cuál fue el último número: avisar hasta que alguien lo confirme. */
-    public static function markPending(bool $pending): void
+    /** ¿La base de datos es de este equipo? Una copia de antes de guardarlo cuenta como de otro. */
+    public static function sameMachine(): bool
     {
-        Setting::current()->update(['numbering_review_at' => $pending ? now() : null]);
+        $machine = NumberingMarks::machine();
+
+        return $machine === null || Setting::current()->numbering_machine === $machine;   // null: demo, no se comprueba
+    }
+
+    /** Anota qué equipo emite con esta base de datos, si aún no consta (al arrancar y antes de cada copia). */
+    public static function claim(): void
+    {
+        if ($machine = NumberingMarks::machine()) {
+            DB::table('settings')->whereNull('numbering_machine')->update(['numbering_machine' => $machine]);
+        }
+    }
+
+    /**
+     * Quien restaura en otro equipo ha dicho el último número de cada serie: desde ahora emite este.
+     *
+     * @param  array<string, int>  $answers  serie => último número
+     */
+    public static function confirm(array $counters, array $answers): void
+    {
+        DB::transaction(function () use ($counters, $answers) {
+            foreach ($counters as $counter) {
+                self::advance($counter, $answers[$counter['series']], 'confirmado');
+            }
+            AuditLog::record('numeracion.otro_equipo', null, null, array_column($counters, 'last', 'series'), $answers);
+            DB::table('settings')->update(['numbering_machine' => NumberingMarks::machine()]);
+        });
+        self::sync();
     }
 }

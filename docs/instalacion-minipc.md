@@ -333,7 +333,8 @@ disco y, con la clave privada age en un USB:
 VERI\*FACTU no**: el equipo nuevo conserva el suyo) y
 `sudo docker compose -f /opt/tpv/compose.yaml up -d`; después
 `sudo tpv-restore <copia>.dump.age --identity clave.txt`. Pregunta el último
-número emitido de cada serie: ten a mano los últimos tickets en papel. Restaura también los
+número emitido de cada serie y **sin contestarlo la TPV no arranca**: ten a mano los últimos
+tickets, facturas y cierres Z en papel. Restaura también los
 **archivos de esa misma copia** (`…archivos.tar.age` al lado; o `--files ruta`). (age:
 `sudo apt install age`, o en el Mac con Homebrew.)
 
@@ -396,10 +397,13 @@ manos de los clientes:
 
 - **En el mismo equipo** es automático: los últimos números de cada serie y del cierre Z se guardan
   fuera de la base de datos y la numeración sigue detrás del último emitido.
-- **En otro equipo** (o si se ha perdido el disco) `tpv-restore` pregunta el último número de cada
-  serie: míralo en los últimos tickets, facturas y cierres Z en papel. Con `--yes` no pregunta y
-  **queda un aviso** en la caja y en /admin hasta que se conteste:
-  `cd /opt/tpv && docker compose exec app php artisan tpv:numeracion --tras-restaurar`.
+- **En otro equipo** (o si se ha perdido el disco, o la copia es anterior a la 1.1.5) `tpv-restore`
+  pregunta el último número de cada serie: míralo en los últimos tickets, facturas y cierres Z en
+  papel (0 si este año no hay ninguno). **Es obligatorio:** sin un número válido para cada serie, igual
+  o mayor que el de la copia, la restauración no termina y la TPV **sigue parada**, también si se
+  apaga y se enciende. Los datos ya están restaurados; cuando los tengas: `sudo tpv-restore --continuar`.
+- Sin nadie delante (o con `--yes` desde un script), los números van en la orden, todos:
+  `--ultimo T=154 --ultimo F=12 --ultimo FR=0 --ultimo R=3 --ultimo Z=40`.
 - El salto queda en la auditoría, y los números que faltan, en el LEEME.txt de la exportación
   fiscal. Guarda el papel de esos tickets: es lo único que queda de ellos.
 - Para ver por dónde va cada serie: `docker compose exec app php artisan tpv:numeracion`.
@@ -444,7 +448,8 @@ pruebas), **nunca en el equipo del cliente**. Anótalo en la ficha del cliente.
    sudo tpv-restore prueba/tpv-…-cierre_z.dump.age --identity /media/usb/tpv-copias-age.txt
    ```
    Si dice «No encuentro el archivo de clave …», revisa la ruta del USB. Cuando pregunte los
-   últimos números emitidos, pulsa Intro en todos: aquí no se va a vender.
+   últimos números emitidos, repite los de la copia (los enseña; 0 donde diga «ninguno»): aquí no
+   se va a vender.
 6. Comprueba:
    - en /admin, los últimos tickets y el cierre Z de esa fecha;
    - los datos del local, el logo y los fondos de las salas;

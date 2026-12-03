@@ -56,7 +56,6 @@ class Setting extends Model
             'time_alert_table_minutes' => 'integer',
             'print_join_notice' => 'boolean',
             'corporate_tax' => 'boolean',
-            'numbering_review_at' => 'datetime',
             'admin_pos_link_new_tab' => 'boolean',
             'tailscale_ssh' => 'boolean',
             'setup_steps' => 'array',

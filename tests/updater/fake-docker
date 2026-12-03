@@ -68,7 +68,10 @@ if [ "$1" = compose ]; then
                 *migrate*) v="$(envv TPV_VERSION)"
                     [ "${FAKE_MIGRATE_FAIL:-}" = "$v" ] && { echo "SQLSTATE fallo de migración" >&2; exit 1; }
                     echo "esquema-$v" > "$F/db"; exit 0 ;;
-                *tpv:numeracion*) [ -z "${FAKE_NUMERACION_FAIL:-}" ] || { echo "fallo" >&2; exit 1; }; exit 0 ;;
+                # Copia de otro equipo ($F/otro-equipo): hace falta --ultimo, o alguien que conteste.
+                *tpv:numeracion*) [ ! -f "$F/otro-equipo" ] && exit 0
+                    case "$*" in *--ultimo=T=154*) rm "$F/otro-equipo"; exit 0 ;; *--no-interaction*) echo "Falta el último número" >&2; exit 1 ;; esac
+                    read -r r; [ "$r" = 154 ] || { echo "Falta el último número" >&2; exit 1; }; rm "$F/otro-equipo"; exit 0 ;;
             esac
             exit 0 ;;
     esac

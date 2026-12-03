@@ -147,8 +147,8 @@ La consulta completa (F8) sirve también para la comprobación nocturna de los c
 
 ## 7. Bloque E — continuar tras restaurar una copia
 
-> **Hecho ya:** la numeración no se repite (`tpv:numeracion`), con o sin VERI*FACTU, y la TPV sigue
-> vendiendo con un aviso. Falta lo que depende de la consulta a la AEAT: la cadena y los duplicados.
+> **Hecho ya:** la numeración no se repite (`tpv:numeracion`), con o sin VERI*FACTU. En otro
+> equipo, el último número de cada serie es obligatorio: sin él, la TPV no arranca. Falta lo que depende de la consulta a la AEAT: la cadena y los duplicados.
 
 1. `tpv-restore` deja la TPV en «restaurada: comprobar VERI*FACTU».
 2. La TPV consulta a la AEAT qué constaba después de la copia.

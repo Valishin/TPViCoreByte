@@ -3,6 +3,7 @@
 namespace App\Services\Backup;
 
 use App\Models\BackupRun;
+use App\Services\Tickets\NumberingRecovery;
 use App\Services\Updates\UpdateStatus;
 use App\Support\EquipmentId;
 use Illuminate\Support\Facades\Cache;
@@ -53,6 +54,8 @@ class BackupService
             File::ensureDirectoryExists($dir);
             $db = config('database.connections.pgsql');
             $target = "{$dir}/{$file}";
+
+            rescue(fn () => NumberingRecovery::claim());   // de qué equipo es la copia: al restaurarla en otro, se pregunta la numeración
 
             // pg_dump | age: el volcado sin cifrar nunca toca el disco.
             // bash (no sh/dash): pipefail para que un fallo de pg_dump no deje una copia vacía.

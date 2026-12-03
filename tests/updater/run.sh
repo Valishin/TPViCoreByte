@@ -481,7 +481,11 @@ echo 2 > /tmp/ep/faltan; arranca frankenphp run
 check "si la base de datos aún no responde (recién encendido), la espera" '[ "$CODE" = 0 ] && grep -q SERVIDOR /tmp/ep/log && [ "$(grep -c cerrar-sesiones /tmp/ep/log)" = 3 ]'
 echo 99 > /tmp/ep/faltan; arranca frankenphp run
 check "si no llega a responder, no arranca con las sesiones de antes" '[ "$CODE" != 0 ] && ! grep -q SERVIDOR /tmp/ep/log'
-rm -f /tmp/ep/faltan; arranca php artisan queue:work
+rm -f /tmp/ep/faltan; mkdir -p /tmp/ep/estado; touch /tmp/ep/estado/restaurando; export TPV_UPDATE_STATE_DIR=/tmp/ep/estado; arranca frankenphp run
+check "con una restauración sin terminar no arranca, aunque se levante el contenedor a mano" '[ "$CODE" != 0 ] && ! grep -q "SERVIDOR\|cerrar-sesiones" /tmp/ep/log && grep -q "restauración de copia sin terminar" <<<"$OUT"'
+arranca php artisan tpv:numeracion --tras-restaurar
+check "…pero sí los comandos de la propia restauración" 'grep -q "tpv:numeracion --tras-restaurar" /tmp/ep/log'
+unset TPV_UPDATE_STATE_DIR; arranca php artisan queue:work
 check "las colas (que se reinician solas cada hora) no cierran la sesión a nadie" '! grep -q cerrar-sesiones /tmp/ep/log && grep -q queue:work /tmp/ep/log'
 
 echo "▸ Vigilante tpv-salud"
@@ -557,9 +561,27 @@ linea() { grep -n -- "$1" "$FAKE/llamadas" | head -1 | cut -d: -f1; }
 setup; printf 'DUMP:copia-antigua' > /tmp/vieja.dump; restaura /tmp/vieja.dump --yes
 check "una copia de una versión anterior pasa sola al esquema de la instalada" '[ "$CODE" = 0 ] && [ "$(cat "$FAKE/db")" = "esquema-1.2.0" ]'
 check "orden: restaurar, migrar, numeración y, al final, arrancar" '[ "$(linea pg_restore)" -lt "$(linea "migrate --force")" ] && [ "$(linea "migrate --force")" -lt "$(linea "tpv:numeracion --tras-restaurar")" ] && [ "$(linea "tpv:numeracion --tras-restaurar")" -lt "$(grep -n "up -d" "$FAKE/llamadas" | tail -1 | cut -d: -f1)" ]'
-check "con --yes no pregunta, y la TPV queda en marcha" 'grep -q "tpv:numeracion --tras-restaurar --no-interaction" "$FAKE/llamadas" && [ "$(running app)" = 1.2.0 ] && [ ! -e "$TPV_DIR/estado/restaurando" ]'
-export FAKE_NUMERACION_FAIL=1 FAKE_MIGRATE_FAIL=1.2.0; setup; restaura /tmp/vieja.dump --yes; unset FAKE_NUMERACION_FAIL FAKE_MIGRATE_FAIL
-check "si algo falla, lo dice con la orden que falta y arranca igual" '[ "$CODE" = 0 ] && grep -q "no se ha podido comprobar la numeración" <<<"$OUT" && grep -q "las migraciones han fallado" <<<"$OUT" && [ "$(running app)" = 1.2.0 ]'
+check "copia de este equipo: termina sola y la TPV queda en marcha" '[ "$(running app)" = 1.2.0 ] && [ ! -e "$TPV_DIR/estado/restaurando" ]'
+parada() { [ "$CODE" = 1 ] && [ -z "$(running app)" ] && [ "$(cat "$TPV_DIR/estado/restaurando")" = numeracion ] && grep -q "RESTAURACIÓN SIN TERMINAR" <<<"$OUT" && ! grep -q "Restaurada" <<<"$OUT"; }
+setup; touch "$FAKE/otro-equipo"; restaura /tmp/vieja.dump --yes
+check "copia de otro equipo sin decir los números: no termina ni arranca, tampoco con --yes" parada
+restaura --continuar
+check "…ni al continuar sin contestar" parada
+restaura --continuar --ultimo T=3
+check "…ni con un número que no vale" parada
+bash "$SRC/scripts/host/tpv-salud" >/dev/null 2>&1
+check "…y el vigilante de salud no la arranca por su cuenta" '[ -z "$(running app)" ]'
+restaura --continuar --ultimo T=154 --ultimo Z=2
+check "con los números: termina y arranca, sin volver a restaurar los datos" '[ "$CODE" = 0 ] && [ "$(running app)" = 1.2.0 ] && [ ! -e "$TPV_DIR/estado/restaurando" ] && grep -q -- "--ultimo=T=154 --ultimo=Z=2" "$FAKE/llamadas" && ! grep -q "pg_restore\|DROP SCHEMA" "$FAKE/llamadas"'
+restaura --continuar
+check "--continuar sin nada pendiente: no hace nada" '[ "$CODE" = 2 ] && ! grep -q "compose" "$FAKE/llamadas"'
+tty_restaura() { OUT="$(printf '%s\n' "$1" | script -qec "bash $SRC/scripts/host/tpv-restore /tmp/vieja.dump --yes" /dev/null 2>&1)"; CODE=$?; }
+setup; touch "$FAKE/otro-equipo"; tty_restaura ""
+check "en la terminal lo pregunta, y dejarlo en blanco no vale" parada
+setup; touch "$FAKE/otro-equipo"; tty_restaura 154
+check "…y con la respuesta, arranca" '[ "$CODE" = 0 ] && [ "$(running app)" = 1.2.0 ]'
+export FAKE_MIGRATE_FAIL=1.2.0; setup; restaura /tmp/vieja.dump --yes; unset FAKE_MIGRATE_FAIL
+check "si fallan las migraciones: tampoco arranca, y dice cómo seguir" '[ "$CODE" = 1 ] && [ -z "$(running app)" ] && grep -q "migraciones han fallado" <<<"$OUT" && ! grep -q "tpv:numeracion" "$FAKE/llamadas"'
 
 echo
 echo "Resultado: $PASS correctas, $FAIL fallidas"
