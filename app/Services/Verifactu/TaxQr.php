@@ -3,7 +3,6 @@
 namespace App\Services\Verifactu;
 
 use App\Models\FiscalRecord;
-use App\Models\Setting;
 use App\Models\Ticket;
 use chillerlan\QRCode\Common\EccLevel;
 use chillerlan\QRCode\Data\QRMatrix;
@@ -44,10 +43,10 @@ final class TaxQr
         return $record ? self::url($record) : null;
     }
 
-    /** URL de cotejo con los datos del registro (los mismos que conoce la AEAT). */
+    /** URL de cotejo con los datos del registro (los mismos que conoce la AEAT), en el entorno al que se envía el registro. */
     public static function url(FiscalRecord $record, ?string $environment = null): string
     {
-        $base = config('verifactu.qr_url.'.($environment ?? Verifactu::environment(Setting::current())));
+        $base = config('verifactu.qr_url.'.($environment ?? $record->state?->environment ?? Verifactu::environment()));
 
         return $base.'?'.implode('&', [
             'nif='.rawurlencode($record->issuer_nif),

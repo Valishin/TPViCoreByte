@@ -8,7 +8,6 @@ use App\Models\Printer;
 use App\Models\Setting;
 use App\Services\Backup\BackupDestination;
 use App\Services\Verifactu\EmissionGuard;
-use App\Services\Verifactu\Verifactu;
 
 /**
  * Pasos de la «Puesta en marcha» y si están completos. Se calcula con los
@@ -80,22 +79,16 @@ final class SetupProgress
     {
         return match ($key) {
             'empresa' => FiscalSetup::missingCompany($s) === [],
-            'fiscal' => FiscalSetup::missingFiscal($s) === [],
+            // El régimen tiene un valor por defecto: hay que confirmarlo (en instalaciones anteriores a la 1.1.5, Sociedades contestado).
+            'fiscal' => FiscalSetup::missingFiscal($s) === [] && (($marks['fiscal'] ?? null) === 'done' || $s->corporate_tax !== null),
             'pedidos' => ($marks['pedidos'] ?? null) === 'done' && ! empty($s->enabled_order_types),
             'impresoras' => Printer::query()->where('type', PrinterType::Ticket)->where('is_active', true)->exists(),
             // Destino remoto con alguna copia subida, o disco aparte con alguna copia guardada.
             'copias' => (BackupDestination::configured($s) && BackupRun::query()->where('remote_status', 'subida')->exists())
                 || (filled($s->backup_disk_uuid) && BackupRun::query()->where('disk_status', 'copiada')->exists()),
             'remoto' => TailscaleBridge::connected(),
-            // En demo no aplica; en cliente: certificado válido y VERI*FACTU activo o programado.
-            'verifactu' => InstallMode::isDemo()
-                || (EmissionGuard::certificateValid($s) && $s->verifactu_enabled && $s->verifactu_started_at !== null),
+            // Solo queda pendiente si hay fecha de activación (o ya está activo) y falta un certificado válido.
+            'verifactu' => InstallMode::isDemo() || ! $s->verifactu_enabled || EmissionGuard::certificateValid($s),
         };
-    }
-
-    /** Fecha de obligación que resulta de la respuesta del paso 2 (para enseñarla). */
-    public static function obligationLabel(?bool $corporateTax): string
-    {
-        return Verifactu::obligationDate((new Setting)->forceFill(['corporate_tax' => $corporateTax ?? false]))->format('d/m/Y');
     }
 }

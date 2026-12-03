@@ -25,7 +25,7 @@ class TaxQrTest extends InvoiceTestCase
     protected function setUp(): void
     {
         parent::setUp();
-        config(['tpv.install_mode' => 'cliente']);   // VERI*FACTU solo en instalaciones reales
+        config(['tpv.install_mode' => 'pruebas']);   // entorno de pruebas de la AEAT
         Setting::current()->update(['verifactu_enabled' => true, 'verifactu_started_at' => now()->subMinute(), 'tax_id' => 'B12345674', 'legal_name' => 'Pizzeria Bella Napoli SL']);
     }
 

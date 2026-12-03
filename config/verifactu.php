@@ -35,14 +35,9 @@ return [
     // (FAQ 4). Restaurar en otro equipo = reinstalación con número nuevo (Q6).
     'installation_number' => env('VERIFACTU_INSTALLATION_NUMBER', 'DEV-'.substr(md5((string) env('APP_KEY')), 0, 12)),
 
-    // Fecha a partir de la cual el cliente está obligado (RDL 15/2025): 2027-01-01 si declara el
-    // Impuesto sobre Sociedades; 2027-07-01 en el resto. Se elige en /admin (paso 2 de la puesta
-    // en marcha, settings.corporate_tax); sin contestar, la del .env (instalaciones anteriores).
-    'obligation_dates' => ['sociedades' => '2027-01-01', 'resto' => '2027-07-01'],
-    'obligation_date' => env('VERIFACTU_OBLIGATION_DATE', '2027-07-01'),
-
-    // Días antes de la fecha de obligación desde los que se avisa si VERI*FACTU no está activo (Q5).
-    'obligation_warning_days' => 30,
+    // Días antes de la fecha de activación configurada (tpv:verifactu:fecha) desde los que la caja avisa
+    // si falta el certificado. Aquí no hay ninguna fecha legal: por defecto no se activa nunca.
+    'activation_warning_days' => 30,
 
     // Horas con registros sin enviar a partir de las cuales el aviso pasa a alarma.
     'pending_alarm_hours' => (int) env('VERIFACTU_PENDING_ALARM_HOURS', 4),

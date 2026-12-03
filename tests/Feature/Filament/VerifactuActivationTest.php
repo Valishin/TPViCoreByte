@@ -4,7 +4,9 @@ namespace Tests\Feature\Filament;
 
 use App\Filament\Pages\SetupWizard;
 use App\Filament\Pages\Verifactu;
+use App\Models\AuditLog;
 use App\Models\Setting;
+use App\Services\Verifactu\ActivationDate;
 use App\Services\Verifactu\CertificateStore;
 use App\Services\Verifactu\EmissionGuard;
 use App\Services\Verifactu\Verifactu as VerifactuState;
@@ -13,14 +15,14 @@ use Illuminate\Support\Carbon;
 use Livewire\Livewire;
 use Tests\Feature\Verifactu\CertificateTest;
 
-/** Certificado opcional y activación de VERI*FACTU desde /admin: ahora o en la fecha de obligación. */
+/** Fecha de activación (solo la pone el productor), entorno según la instalación y paso a la 1.1.5. */
 class VerifactuActivationTest extends FilamentTestCase
 {
     protected function setUp(): void
     {
         parent::setUp();
         config(['tpv.install_mode' => 'cliente']);
-        Setting::current()->update(['tax_id' => 'B12345674', 'legal_name' => 'Bella Napoli SL', 'corporate_tax' => false]);   // obligado el 1/7/2027
+        Setting::current()->update(['tax_id' => 'B12345674', 'legal_name' => 'Bella Napoli SL']);
         $this->travelTo(Carbon::parse('2026-11-02 10:00', 'Europe/Madrid'));
     }
 
@@ -29,58 +31,100 @@ class VerifactuActivationTest extends FilamentTestCase
         app(CertificateStore::class)->import(CertificateTest::p12(['organizationIdentifier' => 'VATES-B12345674'], days: $days), 'secreto');
     }
 
-    public function test_confirmation_explains_the_31_december_rule(): void
+    /** El admin de un cliente no activa, no renuncia y no elige entorno. */
+    public function test_client_admin_cannot_activate_renounce_or_choose_environment(): void
     {
-        Livewire::test(Verifactu::class)->mountAction('activate')
-            ->assertMountedActionModalSee('NO se puede desactivar hasta el 31 de diciembre')
-            ->assertMountedActionModalSee('Activar automáticamente el 01/07/2027');
+        Livewire::test(Verifactu::class)
+            ->assertActionHidden('activate')->assertActionHidden('renounce')
+            ->assertSee('Sin fecha de activación')->assertSee('no se puede cambiar aquí')
+            ->set('data.verifactu_environment', 'pruebas')->call('save');
+        $this->assertSame('produccion', VerifactuState::environment());
+        Setting::current()->update(['verifactu_enabled' => true, 'verifactu_started_at' => now()->subDay()]);
+        Livewire::test(Verifactu::class)->assertActionHidden('activate')->assertActionHidden('renounce');
     }
 
-    public function test_activate_now_needs_a_valid_certificate(): void
+    public function test_test_install_activates_against_the_test_environment_only(): void
     {
-        Livewire::test(Verifactu::class)->callAction('activate', ['when' => 'ahora', 'environment' => 'produccion'])
-            ->assertNotified('Sube antes un certificado electrónico válido y sin caducar.');
-        $this->assertFalse((bool) Setting::current()->verifactu_enabled);
-
+        config(['tpv.install_mode' => 'pruebas']);
+        Livewire::test(Verifactu::class)->callAction('activate')->assertNotified('VERI*FACTU activado en pruebas');
+        $this->assertTrue(VerifactuState::active());
+        $this->assertSame('pruebas', VerifactuState::environment());
+        $this->assertSame('pruebas', Setting::current()->verifactu_environment);
+        $this->assertFalse(SetupProgress::steps()['verifactu']['complete']);   // falta el certificado
         $this->certificate();
-        Livewire::test(Verifactu::class)->callAction('activate', ['when' => 'ahora', 'environment' => 'produccion'])
-            ->assertNotified('VERI*FACTU activado');
-        $s = Setting::current();
-        $this->assertTrue(VerifactuState::active($s));
-        $this->assertSame('produccion', $s->verifactu_environment);
         $this->assertTrue(SetupProgress::steps()['verifactu']['complete']);
     }
 
-    public function test_automatic_activation_on_the_obligation_date(): void
+    public function test_the_date_command_sets_changes_and_removes_the_date(): void
     {
-        Livewire::test(Verifactu::class)->callAction('activate', ['when' => 'fecha', 'environment' => 'produccion'])
-            ->assertNotified('VERI*FACTU se activará el 01/07/2027');
+        $this->artisan('tpv:verifactu:fecha')->expectsOutputToContain('no tiene fecha de activación')->assertSuccessful();
+        $this->artisan('tpv:verifactu:fecha', ['fecha' => '2028-05-02'])->expectsOutputToContain('se activará el 02/05/2028')->assertSuccessful();
         $s = Setting::current();
-        $this->assertTrue($s->verifactu_enabled);
-        $this->assertSame('2027-07-01 00:00', $s->verifactu_started_at->timezone('Europe/Madrid')->format('Y-m-d H:i'));
+        $this->assertSame('2028-05-02 00:00', $s->verifactu_started_at->timezone('Europe/Madrid')->format('Y-m-d H:i'));
         $this->assertFalse(VerifactuState::active($s));
-        $this->assertStringContainsString('Se activará automáticamente el 01/07/2027', SetupWizard::verifactuText());
+        $this->assertStringContainsString('Se activará automáticamente el 02/05/2028', SetupWizard::verifactuText());
+        $this->assertStringContainsString('antes del 02/05/2028', SetupWizard::certificateText());
 
-        // Llega la fecha sin certificado: se activa, pero no se puede emitir.
-        $this->travelTo(Carbon::parse('2027-07-01 09:00', 'Europe/Madrid'));
-        $this->assertTrue(VerifactuState::active($s->fresh()));
-        $this->assertSame('verifactu_required', EmissionGuard::blocker()['code']);
+        $this->artisan('tpv:verifactu:fecha', ['fecha' => 'ninguna'])->assertSuccessful();
+        $this->assertFalse((bool) Setting::current()->verifactu_enabled);
+        $this->assertSame([['fecha' => null], ['fecha' => '02/05/2028 00:00']],
+            AuditLog::query()->where('action', ActivationDate::AUDIT)->orderBy('id')->get()->pluck('old_values')->all());
 
-        // Con el certificado subido después, ya se emite.
-        $this->certificate();
-        $this->assertNull(EmissionGuard::blocker());
+        foreach (['2028-02-30', '02/05/2028', '2026-11-01'] as $bad) {
+            $this->artisan('tpv:verifactu:fecha', ['fecha' => $bad])->assertFailed();
+        }
+        $this->assertNull(Setting::current()->verifactu_started_at);
     }
 
-    public function test_after_the_date_without_verifactu_issuing_is_blocked(): void
+    public function test_once_active_the_date_cannot_be_changed_or_removed(): void
     {
-        $this->certificate();
-        $this->travelTo(Carbon::parse('2027-07-02', 'Europe/Madrid'));
-        $this->assertStringContainsString('no está activo', EmissionGuard::blocker()['message']);
+        $this->artisan('tpv:verifactu:fecha', ['fecha' => '2026-11-02'])->expectsOutputToContain('activo desde')->assertSuccessful();   // hoy
+        $this->assertTrue(VerifactuState::active());
+        foreach (['ninguna', '2030-01-01'] as $change) {
+            $this->artisan('tpv:verifactu:fecha', ['fecha' => $change])->expectsOutputToContain('no se puede cambiar ni quitar')->assertFailed();
+        }
+        $this->assertTrue(VerifactuState::active());
+    }
 
-        // Pasada la fecha, «en la fecha» activa en el momento.
-        Livewire::test(Verifactu::class)->callAction('activate', ['when' => 'fecha', 'environment' => 'produccion'])
-            ->assertNotified('VERI*FACTU activado');
-        $this->assertNull(EmissionGuard::blocker());
+    public function test_the_date_needs_the_fiscal_data_and_is_refused_in_demo(): void
+    {
+        Setting::current()->update(['tax_id' => 'PENDIENTE']);
+        $this->artisan('tpv:verifactu:fecha', ['fecha' => '2028-05-02'])->expectsOutputToContain('Faltan datos fiscales')->assertFailed();
+        config(['tpv.install_mode' => 'demo']);
+        $this->artisan('tpv:verifactu:fecha', ['fecha' => '2028-05-02'])->expectsOutputToContain('demostración')->assertFailed();
+    }
+
+    /** Actualización a la 1.1.5: $before es el ajuste con el que llega el equipo. */
+    private function upgrade(array $before): Setting
+    {
+        $migration = require database_path('migrations/2026_12_03_000001_verifactu_without_legal_dates.php');
+        $migration->down();
+        Setting::current()->update($before);
+        $migration->up();
+
+        return Setting::current();
+    }
+
+    public function test_upgrade_cancels_activations_scheduled_for_the_old_dates(): void
+    {
+        foreach (['2027-01-01', '2027-07-01'] as $i => $old) {
+            $s = $this->upgrade(['verifactu_enabled' => true, 'verifactu_environment' => 'produccion', 'verifactu_started_at' => Carbon::parse($old, 'Europe/Madrid')]);
+            $this->assertFalse((bool) $s->verifactu_enabled);
+            $this->assertNull($s->verifactu_started_at);
+            $logs = AuditLog::query()->where('action', 'verifactu.programacion_anulada')->orderBy('id')->get();
+            $this->assertCount($i + 1, $logs);
+            $this->assertStringStartsWith($old, $logs->last()->old_values['verifactu_started_at']);
+        }
+    }
+
+    public function test_upgrade_keeps_production_active_and_stops_a_client_active_in_the_test_environment(): void
+    {
+        $active = ['verifactu_enabled' => true, 'verifactu_started_at' => now()->subDay()];
+        $this->assertTrue((bool) $this->upgrade($active + ['verifactu_environment' => 'produccion'])->verifactu_enabled);
+        $this->assertSame(0, AuditLog::query()->where('action', 'like', 'verifactu.%')->count());
+
+        $this->assertFalse((bool) $this->upgrade($active + ['verifactu_environment' => 'pruebas'])->verifactu_enabled);
+        $this->assertSame(1, AuditLog::query()->where('action', 'verifactu.pruebas_desactivado')->count());
     }
 
     public function test_certificate_can_be_uploaded_later_and_shows_holder_nif_and_expiry(): void

@@ -449,7 +449,8 @@ para cada cliente. SAI: [docs/sai-nut.md](docs/sai-nut.md).
   **Crear administrador** (solo mientras no hay usuarios) y **Puesta en marcha**
   (empresa, fiscal, pedidos, impresoras, copias, Tailscale y VERI\*FACTU).
 - **Tipo de instalación** (`TPV_INSTALL_MODE`): `cliente` (no emite sin datos
-  fiscales; aplica las fechas de VERI\*FACTU) o `demo` (datos de ejemplo,
+  fiscales; VERI\*FACTU solo contra producción), `pruebas` (igual, pero solo contra
+  el entorno de pruebas de la AEAT) o `demo` (datos de ejemplo,
   VERI\*FACTU apagado). Pruebas del instalador: `scripts/test-installer.sh`
   (debian:13, con y sin escritorio) y `scripts/test-systemd-units.sh` (servicio
   de Tailscale con systemd y tailscale reales).

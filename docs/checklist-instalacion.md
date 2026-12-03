@@ -12,7 +12,6 @@ abrir `/admin` (**Crear administrador**) → **Puesta en marcha**.
 - [ ] (Opcional) clave de Tailscale de un solo uso
 - [ ] Datos fiscales del local (razón social, NIF, dirección) y lista de personal con PIN
 - [ ] **Confirmar el régimen de IVA con el cliente o su gestor**: 01 general / 20 simplificado → ____
-- [ ] ¿Declara el Impuesto sobre Sociedades? (sí → VERI\*FACTU obligatorio el 01/01/2027; no → 01/07/2027) → ____
 - [ ] (Si ya lo tiene) certificado electrónico (`.p12`/`.pfx`) del titular o de su representante, y su contraseña
 
 ## Equipo
@@ -40,7 +39,7 @@ abrir `/admin` (**Crear administrador**) → **Puesta en marcha**.
 - [ ] 4 Impresoras: USB detectadas y de red dadas de alta; **Imprimir prueba** en todas (acentos, ñ, €, corte)
 - [ ] 5 Copias: clave age, destino; en SFTP, clave SSH copiada al servidor y **huella del servidor** comparada; **Probar copia** → «subida al destino ✓»
 - [ ] 6 Acceso remoto: Tailscale «Conectado como tpv-<local>» (u omitido); *key expiry* desactivado
-- [ ] 7 Certificado subido (titular, NIF y caducidad correctos) y VERI\*FACTU **activado ahora** o **en la fecha de obligación**
+- [ ] 7 Certificado subido (titular, NIF y caducidad correctos) (si ya lo tiene); fecha de activación de VERI\*FACTU, si toca: `tpv:verifactu:fecha`
 - [ ] Panel: «Puesta en marcha: 7 de 7 pasos»
 
 ## TPV

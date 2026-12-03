@@ -29,7 +29,7 @@ return [
     // «Apagar TPV» solo se acepta desde la caja del propio equipo (App\Support\LocalRequest).
     'host_gateway' => env('TPV_HOST_GATEWAY'),
 
-    'install_mode' => env('TPV_INSTALL_MODE', 'cliente') === 'demo' ? 'demo' : 'cliente',
+    'install_mode' => in_array(env('TPV_INSTALL_MODE'), ['demo', 'pruebas'], true) ? env('TPV_INSTALL_MODE') : 'cliente',
 
     // Soporte técnico (iCOREBYTE): sale abajo en la entrada de la TPV y de /admin, y en «Acerca de».
     'support' => [

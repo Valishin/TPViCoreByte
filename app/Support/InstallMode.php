@@ -3,9 +3,9 @@
 namespace App\Support;
 
 /**
- * Tipo de instalación (TPV_INSTALL_MODE, lo pone install.sh):
- *  - cliente: documentos reales; sin datos fiscales no se emite y se aplican
- *    las fechas de VERI*FACTU (EmissionGuard).
+ * Tipo de instalación (TPV_INSTALL_MODE, en el .env de root: no se cambia desde /admin):
+ *  - cliente: documentos reales; sin datos fiscales no se emite. VERI*FACTU, solo contra producción.
+ *  - pruebas: como un cliente, pero VERI*FACTU solo contra el entorno de pruebas de la AEAT.
  *  - demo: datos de ejemplo; VERI*FACTU apagado, sin avisos ni bloqueos.
  */
 final class InstallMode
@@ -15,8 +15,13 @@ final class InstallMode
         return config('tpv.install_mode') === 'demo';
     }
 
+    public static function isTest(): bool
+    {
+        return config('tpv.install_mode') === 'pruebas';
+    }
+
     public static function isClient(): bool
     {
-        return ! self::isDemo();
+        return ! self::isDemo() && ! self::isTest();
     }
 }

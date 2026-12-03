@@ -16,7 +16,9 @@ use Illuminate\Support\Carbon;
  *  - registros rechazados o pendientes de subsanar;
  *  - alarmas de cadena, de envío o de conciliación (OM 6.f y 7.j);
  *  - certificado ausente, caducado o a punto de caducar (30 días);
- *  - obligación de VERI*FACTU no activo en producción (decisión Q5).
+ *  - fecha de activación configurada y sin certificado válido.
+ *
+ * Avisan; nunca impiden vender (eso solo lo hace EmissionGuard sin datos fiscales).
  */
 final class VerifactuStatus
 {
@@ -25,14 +27,16 @@ final class VerifactuStatus
     {
         $settings ??= Setting::current();
         $head = VerifactuChain::head();
-        $pending = FiscalRecordState::query()->whereIn('status', [FiscalRecordState::PENDING, FiscalRecordState::SENT]);
+        $pending = FiscalRecordState::query()->whereIn('status', [FiscalRecordState::PENDING, FiscalRecordState::SENT])
+            ->where('environment', Verifactu::environment());
         $oldest = (clone $pending)->orderBy('fiscal_record_id')->first();
 
         return [
             'active' => Verifactu::active($settings),
             'enabled' => (bool) $settings->verifactu_enabled,
-            'environment' => Verifactu::environment($settings),
+            'environment' => Verifactu::environment(),
             'started_at' => $settings->verifactu_started_at,
+            'scheduled_at' => Verifactu::scheduledAt($settings),
             'first_sent_at' => $settings->verifactu_first_sent_at,
             'end_date' => $settings->verifactu_end_date,
             'certificate' => CertificateStore::installed($settings),
@@ -79,21 +83,14 @@ final class VerifactuStatus
             $notices[] = ['level' => $s['certificate_days'] < 0 ? 'danger' : 'warning',
                 'text' => $s['certificate_days'] < 0 ? 'El certificado de VERI*FACTU ha caducado: renuévalo.' : "El certificado de VERI*FACTU caduca en {$s['certificate_days']} días: renuévalo."];
         }
-        // Instalación «cliente» (en «demo», nada): bloqueo de emisión y avisos previos.
-        if (EmissionGuard::enforced()) {
-            $date = Verifactu::obligationDate($settings)->format('d/m/Y');
-            if ($block = EmissionGuard::blocker($settings)) {
-                $notices[] = ['level' => 'danger', 'text' => $block['message']];
-            } else {
-                $days = EmissionGuard::warningDaysLeft($settings);
-                $left = $days !== null ? " (faltan {$days} días)" : '';
-                if (! EmissionGuard::certificateValid($settings)) {
-                    if ($audience === 'admin' || $days !== null) {
-                        $notices[] = ['level' => 'warning', 'text' => "Falta el certificado electrónico de VERI*FACTU: es obligatorio desde el {$date}{$left}. Súbelo en /admin → VERI*FACTU."];
-                    }
-                } elseif (! $s['active'] && $days !== null) {
-                    $notices[] = ['level' => 'warning', 'text' => "VERI*FACTU será obligatorio el {$date}{$left} y no está activo."];
-                }
+        if ($block = EmissionGuard::blocker($settings)) {
+            $notices[] = ['level' => 'danger', 'text' => $block['message']];
+        }
+        if ($s['scheduled_at'] && ! EmissionGuard::certificateValid($settings)) {
+            $days = (int) now('Europe/Madrid')->startOfDay()->diffInDays($s['scheduled_at'], false);
+            if ($audience === 'admin' || $days <= (int) config('verifactu.activation_warning_days')) {
+                $notices[] = ['level' => 'warning', 'text' => 'VERI*FACTU se activa el '.$s['scheduled_at']->timezone('Europe/Madrid')->format('d/m/Y')
+                    ." (faltan {$days} días) y no hay un certificado electrónico válido: súbelo en /admin → VERI*FACTU."];
             }
         }
         if ($s['end_date']) {

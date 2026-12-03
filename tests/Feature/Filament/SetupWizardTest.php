@@ -6,7 +6,6 @@ use App\Enums\PrinterType;
 use App\Filament\Pages\SetupWizard;
 use App\Models\Printer;
 use App\Models\Setting;
-use App\Services\Verifactu\Verifactu;
 use App\Support\SetupProgress;
 use Livewire\Livewire;
 
@@ -44,18 +43,17 @@ class SetupWizardTest extends FilamentTestCase
         $this->assertTrue(SetupProgress::steps()['empresa']['complete']);
     }
 
-    public function test_fiscal_step_sets_regime_and_obligation_date(): void
+    public function test_fiscal_step_sets_regime(): void
     {
         Setting::current()->update(['tax_id' => 'B12345674', 'address' => 'Carrer Major, 1']);
 
         Livewire::test(SetupWizard::class)->assertWizardCurrentStep(2)
-            ->goToNextWizardStep()->assertHasFormErrors(['corporate_tax'])
-            ->fillForm(['vat_regime_key' => '20', 'corporate_tax' => true])
+            ->assertDontSee('Impuesto sobre Sociedades')
+            ->fillForm(['vat_regime_key' => '20'])
             ->goToNextWizardStep()->assertHasNoFormErrors()->assertWizardCurrentStep(3);
 
-        $s = Setting::current();
-        $this->assertSame(['20', true], [$s->vat_regime_key, $s->corporate_tax]);
-        $this->assertSame('2027-01-01', Verifactu::obligationDate($s)->toDateString());
+        $this->assertSame('20', Setting::current()->vat_regime_key);
+        $this->assertTrue(SetupProgress::steps()['fiscal']['complete']);
     }
 
     public function test_resumes_at_the_first_pending_step_and_counts_progress(): void
@@ -111,10 +109,12 @@ class SetupWizardTest extends FilamentTestCase
         $page->call('skipStep', 'verifactu')->assertNotDispatched('next-wizard-step');
     }
 
-    public function test_demo_does_not_need_verifactu_and_client_does(): void
+    public function test_verifactu_step_is_pending_only_with_a_date_and_no_certificate(): void
     {
         $this->assertTrue(SetupProgress::steps()['verifactu']['complete']);   // tests en demo
         config(['tpv.install_mode' => 'cliente']);
+        $this->assertTrue(SetupProgress::steps()['verifactu']['complete']);   // sin fecha: nada que hacer
+        Setting::current()->update(['verifactu_enabled' => true, 'verifactu_started_at' => now()->addMonth()]);
         $this->assertFalse(SetupProgress::steps()['verifactu']['complete']);
     }
 

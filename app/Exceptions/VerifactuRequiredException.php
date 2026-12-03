@@ -11,7 +11,7 @@ use LogicException;
  */
 class VerifactuRequiredException extends LogicException
 {
-    public function __construct(string $message, public readonly string $reason = 'verifactu_required')
+    public function __construct(string $message, public readonly string $reason = 'fiscal_data_required')
     {
         parent::__construct($message);
     }

@@ -201,20 +201,26 @@ Qué hace (se puede volver a lanzar sin perder datos ni cambiar claves):
 2. Se abre **Puesta en marcha** (7 pasos; cada uno se guarda al pulsar
    «Siguiente» y se puede dejar a medias; el panel muestra «X de 7 pasos»):
    1. **Datos de la empresa**: nombre comercial, razón social, NIF, dirección, logo y pie de ticket.
-   2. **Fiscal**: régimen de IVA (**confírmalo con el cliente o su gestor**) y si
-      declara Sociedades → VERI\*FACTU obligatorio el 01/01/2027 (sí) o el 01/07/2027 (no).
+   2. **Fiscal**: régimen de IVA (**confírmalo con el cliente o su gestor**).
    3. **Tipos de pedido** activos.
    4. **Impresoras**: las USB conectadas aparecen solas; da de alta al menos la de
       tickets y pulsa «Imprimir prueba».
    5. **Copias de seguridad**: clave pública age y destino (S3 compatible o SFTP;
       en SFTP, «Generar clave SSH», «Obtener huella del servidor») y «Probar copia».
    6. **Acceso remoto** (opcional): clave de Tailscale o «Omitir».
-   7. **Certificado y VERI\*FACTU**: sube el `.p12`/`.pfx` en /admin → VERI\*FACTU
-      y elige «Activar ahora» o «Activar automáticamente en la fecha de obligación».
+   7. **Certificado y VERI\*FACTU**: el `.p12`/`.pfx` se puede subir ya o más adelante en
+      /admin → VERI\*FACTU. **No se activa hasta que tú pones la fecha** (ver abajo).
 3. **En «cliente», sin los pasos 1 y 2 no se emiten tickets ni facturas** (la caja
-   lo avisa). Sin certificado: aviso en /admin siempre y en la caja desde 30 días
-   antes de la fecha; desde la fecha, sin certificado o sin VERI\*FACTU activo, no
-   se emite. En demo se vende con los datos de ejemplo.
+   lo avisa). **VERI\*FACTU nunca impide vender**: sin certificado, sin conexión o con
+   errores, los registros se guardan en cola y se avisa. En demo se vende con los datos de
+   ejemplo.
+
+   **Fecha de activación de VERI\*FACTU** (solo desde la línea de órdenes del equipo; por
+   defecto, ninguna):
+   `cd /opt/tpv && sudo docker compose exec app php artisan tpv:verifactu:fecha 2028-05-02`
+   (`ninguna` la quita; sin nada, la enseña). Se puede cambiar hasta que llega; **una vez
+   activo no se puede desactivar**. El entorno de la AEAT depende del tipo de instalación: un
+   equipo de cliente solo envía a producción.
 4. **Usuarios** (camareros con PIN), **carta** y **sala** en /admin como siempre.
 5. **Guarda en el gestor de contraseñas**, por cliente: la APP_KEY (con ella se
    descifran en las copias el certificado, la contraseña SMTP y las claves de las

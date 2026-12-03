@@ -5,7 +5,6 @@ namespace App\Services\Verifactu;
 use App\Models\Setting;
 use App\Support\InstallMode;
 use Carbon\CarbonInterface;
-use Illuminate\Support\Carbon;
 
 /**
  * Estado de VERI*FACTU en esta instalación y datos fijos del sistema.
@@ -35,7 +34,7 @@ final class Verifactu
         $at ??= now();
 
         // En demo nunca, aunque la base de datos diga otra cosa (p. ej. una copia de un cliente).
-        return InstallMode::isClient()
+        return ! InstallMode::isDemo()
             && $settings->verifactu_enabled
             && $settings->verifactu_started_at !== null
             && $settings->verifactu_started_at->lessThanOrEqualTo($at)
@@ -43,22 +42,22 @@ final class Verifactu
             && ($settings->verifactu_end_date === null || $at->lessThanOrEqualTo($settings->verifactu_end_date->copy()->endOfDay()));
     }
 
-    public static function environment(?Setting $settings = null): string
+    /**
+     * Entorno de la AEAT. Lo decide el tipo de instalación, no un ajuste: un equipo
+     * de cliente solo envía a producción y uno de pruebas, solo a pruebas.
+     */
+    public static function environment(): string
     {
-        return ($settings ?? Setting::current())->verifactu_environment === 'produccion' ? 'produccion' : 'pruebas';
+        return InstallMode::isClient() ? 'produccion' : 'pruebas';
     }
 
-    /** Fecha desde la que el cliente está obligado (RDL 15/2025): según declare o no Sociedades (paso 2). */
-    public static function obligationDate(?Setting $settings = null): Carbon
+    /** Fecha de activación configurada y aún no alcanzada (null = ninguna). */
+    public static function scheduledAt(?Setting $settings = null): ?CarbonInterface
     {
-        $settings ??= Setting::query()->first();
-        $date = match ($settings?->corporate_tax) {
-            true => config('verifactu.obligation_dates.sociedades'),
-            false => config('verifactu.obligation_dates.resto'),
-            default => config('verifactu.obligation_date'),
-        };
+        $settings ??= Setting::current();
 
-        return Carbon::parse((string) $date, 'Europe/Madrid')->startOfDay();
+        return ! InstallMode::isDemo() && $settings->verifactu_enabled && $settings->verifactu_started_at?->isFuture()
+            ? $settings->verifactu_started_at : null;
     }
 
     /** Bloque SistemaInformatico (Diseños de registro, hoja 5). */

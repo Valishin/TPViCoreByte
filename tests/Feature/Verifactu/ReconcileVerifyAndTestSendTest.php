@@ -29,7 +29,7 @@ class ReconcileVerifyAndTestSendTest extends InvoiceTestCase
     protected function setUp(): void
     {
         parent::setUp();
-        config(['tpv.install_mode' => 'cliente']);   // VERI*FACTU solo en instalaciones reales
+        config(['tpv.install_mode' => 'pruebas']);   // entorno de pruebas de la AEAT
         Queue::fake();
         Setting::current()->update(['verifactu_enabled' => true, 'verifactu_started_at' => now()->subMinute(), 'tax_id' => 'B12345674', 'legal_name' => 'Pizzeria Bella Napoli SL']);
         app(CertificateStore::class)->import(CertificateTest::p12(['organizationIdentifier' => 'VATES-B12345674']), 'secreto');
@@ -118,7 +118,11 @@ class ReconcileVerifyAndTestSendTest extends InvoiceTestCase
             return Http::response('<env:Envelope xmlns:env="http://schemas.xmlsoap.org/soap/envelope/"><env:Body>'
                 .FakeAeat::body([], 'Correcto').'</env:Body></env:Envelope>');
         });
-        Setting::current()->update(['verifactu_environment' => 'produccion']);   // aun así, va a pruebas
+        // En un equipo real no se crean documentos ficticios.
+        config(['tpv.install_mode' => 'cliente']);
+        $this->artisan('tpv:verifactu:test-send')->expectsOutputToContain('Solo en instalaciones de pruebas')->assertFailed();
+        $this->assertSame([], $sent);
+        config(['tpv.install_mode' => 'pruebas']);
 
         $this->artisan('tpv:verifactu:test-send', ['--rectify' => true])->expectsOutputToContain('Entorno de PRUEBAS')->assertSuccessful();
         $this->artisan('tpv:verifactu:test-send')->assertSuccessful();

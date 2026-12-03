@@ -15,6 +15,7 @@ use App\Services\Verifactu\ResponseParser;
 use App\Services\Verifactu\SubmissionXml;
 use App\Services\Verifactu\TaxQr;
 use App\Services\Verifactu\Verifactu;
+use App\Support\InstallMode;
 use Illuminate\Console\Attributes\Description;
 use Illuminate\Console\Attributes\Signature;
 use Illuminate\Console\Command;
@@ -34,6 +35,11 @@ class VerifactuTestSendCommand extends Command
 {
     public function handle(AeatClient $client, RecordBuilder $builder): int
     {
+        if (! InstallMode::isTest()) {
+            $this->error('Solo en instalaciones de pruebas (TPV_INSTALL_MODE=pruebas): en un equipo real no se crean documentos ficticios.');
+
+            return self::FAILURE;
+        }
         $settings = Setting::current();
         $endpoint = config('verifactu.endpoints.pruebas.'.($settings->verifactu_certificate_kind === 'sello' ? 'sello' : 'personal'));
         $this->warn("Entorno de PRUEBAS: {$endpoint}");

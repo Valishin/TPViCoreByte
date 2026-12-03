@@ -17,8 +17,10 @@ Abreviaturas de las citas (todas las fuentes están en `docs/verifactu/oficial/`
 | DR | Diseños de registro, v1.0 (28/10/2024) — `DsRegistroVeriFactu.xlsx` |
 | XSD | Esquemas `tikeV1.0` (SuministroLR, SuministroInformacion, RespuestaSuministro, ConsultaLR, RespuestaConsultaLR) |
 
-Plazos vigentes (FAQ 1, RDL 15/2025): sistemas adaptados antes del **1/1/2027** (contribuyentes del
-Impuesto sobre Sociedades) y del **1/7/2027** (resto). Los servicios VERI*FACTU de la AEAT están en
+Plazo vigente (RDL 43/2026, BOE 25/11/2026, pendiente de convalidación): sistemas adaptados **antes del
+6/10/2028**, para todos. **Desde la 1.1.5 no hay ninguna fecha legal en el código** ni VERI*FACTU impide
+emitir: la fecha de activación la pone el productor (`tpv:verifactu:fecha`). Esto sustituye a lo que diga
+Q5 más abajo. Los servicios VERI*FACTU de la AEAT están en
 producción desde el 23/04/2025.
 
 ---

@@ -13,6 +13,10 @@ Estados: **✓ cumple** · **⚠ parcial** · **✗ falta** · **— no aplica**
 
 ---
 
+> **Al día:** F1 (fechas antiguas y bloqueo) queda resuelto en la **1.1.5**; de F5, el
+> entorno ya depende del tipo de instalación y se guarda en cada registro. El resto del documento
+> describe el código de antes.
+
 ## 1. Resumen
 
 - **La parte central está bien**: registros de alta y anulación, huella encadenada, QR, tipos de

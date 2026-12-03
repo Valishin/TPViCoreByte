@@ -125,15 +125,14 @@ class SetupWizard extends Page
                             Radio::make('vat_regime_key')->label('Régimen de IVA')->required()
                                 ->options(['01' => 'Régimen general', '20' => 'Régimen simplificado (módulos)'])
                                 ->formatStateUsing(fn ($state) => $state === null ? null : str_pad((string) $state, 2, '0', STR_PAD_LEFT)),
-                            Radio::make('corporate_tax')->label('¿Declara el Impuesto sobre Sociedades?')->required()->live()
-                                ->boolean('Sí (sociedad)', 'No (autónomo o comunidad de bienes)')
-                                ->helperText(fn ($state) => $state === null ? 'Decide desde cuándo es obligatorio VERI*FACTU.'
-                                    : 'VERI*FACTU será obligatorio desde el '.SetupProgress::obligationLabel((bool) $state).'.'),
                             // Primer número de cada serie (continuar la de un sistema anterior); se guarda con su propio botón.
                             SeriesNumbering::section(),
                             $this->skipActions('fiscal'),
                         ])
-                        ->afterValidation(fn (Step $component) => $this->saveStep($component, 'fiscal', ['vat_regime_key', 'corporate_tax'])),
+                        ->afterValidation(function (Step $component) {
+                            $this->saveStep($component, 'fiscal', ['vat_regime_key']);
+                            SetupProgress::mark('fiscal');
+                        }),
 
                     $this->step('pedidos', Heroicon::OutlinedClipboardDocumentList)
                         ->schema([
@@ -200,12 +199,12 @@ class SetupWizard extends Page
                             }
                         }),
 
-                    $this->step('verifactu', Heroicon::OutlinedShieldCheck, 'Obligatorio desde la fecha del paso 2.')
+                    $this->step('verifactu', Heroicon::OutlinedShieldCheck, 'Se puede dejar para más adelante.')
                         ->schema([
                             TextEntry::make('cert_status')->label('Certificado electrónico')->state(fn () => self::certificateText())
                                 ->hidden(fn () => InstallMode::isDemo()),
                             TextEntry::make('verifactu_status')->label('VERI*FACTU')->state(fn () => self::verifactuText()),
-                            Text::make(new HtmlString('Sube el certificado (.p12 o .pfx) y elige «Activar ahora» o «Activar automáticamente en la fecha de obligación» en '
+                            Text::make(new HtmlString('La fecha de activación la pone iCOREBYTE. El certificado (.p12 o .pfx) se puede subir cuando quieras en '
                                 .'<a class="underline" href="'.e(Verifactu::getUrl()).'">VERI*FACTU</a>.'))->hidden(fn () => InstallMode::isDemo()),
                         ]),
                 ])
@@ -271,7 +270,7 @@ class SetupWizard extends Page
     {
         $s = Setting::current();
         if (! CertificateStore::installed($s)) {
-            return 'Sin certificado (se puede subir cuando quieras; es obligatorio desde el '.VerifactuState::obligationDate($s)->format('d/m/Y').').';
+            return 'Sin certificado (se puede subir cuando quieras'.(($at = VerifactuState::scheduledAt($s)) ? '; hace falta antes del '.$at->timezone('Europe/Madrid')->format('d/m/Y') : '').').';
         }
         $days = CertificateStore::daysToExpiry($s);
 

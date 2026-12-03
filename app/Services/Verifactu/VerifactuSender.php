@@ -52,7 +52,8 @@ class VerifactuSender
 
     public static function pendingQuery()
     {
-        return FiscalRecordState::query()->where('status', FiscalRecordState::PENDING);
+        // Nunca se envía a un entorno un registro generado para el otro.
+        return FiscalRecordState::query()->where('status', FiscalRecordState::PENDING)->where('environment', Verifactu::environment());
     }
 
     /** Segundos que faltan para poder enviar (0 = ya), según el control de flujo. */
@@ -88,7 +89,7 @@ class VerifactuSender
         ]));
         $endpoint = AeatClient::endpoint($settings);
         $submission = VerifactuSubmission::create([
-            'environment' => Verifactu::environment($settings), 'endpoint' => $endpoint, 'record_count' => $batch->count(),
+            'environment' => Verifactu::environment(), 'endpoint' => $endpoint, 'record_count' => $batch->count(),
             'incident' => $incident, 'request_xml' => $xml, 'sent_at' => now(),
         ]);
         FiscalRecordState::query()->whereIn('fiscal_record_id', $batch->pluck('id'))->update([

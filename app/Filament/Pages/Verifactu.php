@@ -5,17 +5,16 @@ namespace App\Filament\Pages;
 use App\Models\FiscalRecord;
 use App\Models\FiscalRecordState;
 use App\Models\Setting;
+use App\Services\Verifactu\ActivationDate;
 use App\Services\Verifactu\CertificateStore;
 use App\Services\Verifactu\ChainVerifier;
 use App\Services\Verifactu\CorrectionService;
-use App\Services\Verifactu\EmissionGuard;
 use App\Services\Verifactu\Reconciler;
 use App\Services\Verifactu\Verifactu as VerifactuState;
 use App\Services\Verifactu\VerifactuSender;
 use App\Services\Verifactu\VerifactuStatus;
 use App\Support\Format;
 use App\Support\InstallMode;
-use App\Support\TaxId;
 use App\Support\VerifactuAlarm;
 use BackedEnum;
 use DOMDocument;
@@ -42,10 +41,11 @@ use Filament\Tables\Table;
 use Illuminate\Support\HtmlString;
 use InvalidArgumentException;
 use Livewire\Features\SupportFileUploads\TemporaryUploadedFile;
+use LogicException;
 use UnitEnum;
 
 /**
- * VERI*FACTU: certificado, entorno y régimen de IVA (solo admin). El estado de
+ * VERI*FACTU: certificado y régimen de IVA (solo admin). El estado de
  * los envíos y de cada registro se muestra en la misma página (docs/verifactu/PLAN.md).
  *
  * @property-read Schema $form
@@ -78,7 +78,7 @@ class Verifactu extends Page implements HasTable
 
     public function mount(): void
     {
-        $this->form->fill(Setting::current()->only(['verifactu_environment', 'vat_regime_key']));
+        $this->form->fill(Setting::current()->only(['vat_regime_key']));
     }
 
     public function form(Schema $schema): Schema
@@ -94,7 +94,7 @@ class Verifactu extends Page implements HasTable
                     ->color($status['active'] ? 'success' : ($status['enabled'] ? 'warning' : 'gray'))
                     ->helperText(fn () => InstallMode::isDemo() ? 'Instalación de demostración: VERI*FACTU no se activa.'
                         : ($status['started_at'] ? ($status['active'] ? 'Desde el ' : 'Se activará el ').$status['started_at']->format('d/m/Y H:i')
-                            : 'Obligatorio desde el '.VerifactuState::obligationDate($settings)->format('d/m/Y').'.')),
+                            : 'Sin fecha de activación.')),
                 TextEntry::make('st_env')->label('Entorno')->state($status['environment'] === 'produccion' ? 'Producción' : 'Pruebas'),
                 TextEntry::make('st_pending')->label('Pendientes de enviar')->state($status['pending'])
                     ->color($status['pending'] ? 'warning' : null)
@@ -120,9 +120,9 @@ class Verifactu extends Page implements HasTable
                     TextEntry::make('cert_kind')->label('Tipo')->state(fn () => $settings->verifactu_certificate_kind === CertificateStore::KIND_SEAL ? 'Sello' : 'Personal'),
                 ]),
             Section::make('Envío')->columns(2)->columnSpanFull()->schema([
-                Select::make('verifactu_environment')->label('Entorno de la AEAT')->required()
-                    ->options(['pruebas' => 'Pruebas (portal de pruebas externas)', 'produccion' => 'Producción'])
-                    ->helperText('Por defecto, pruebas. En producción los registros tienen efectos fiscales.'),
+                TextEntry::make('env_info')->label('Entorno de la AEAT')
+                    ->state(VerifactuState::environment() === 'produccion' ? 'Producción' : 'Pruebas (sin efectos fiscales)')
+                    ->helperText('Depende del tipo de instalación: no se puede cambiar aquí.'),
                 Select::make('vat_regime_key')->label('Régimen de IVA (clave de régimen)')->required()
                     ->options(['01' => '01 · Régimen general', '20' => '20 · Régimen simplificado (módulos)'])
                     ->helperText('Se informa en cada registro (RD 1007/2023, art. 10.1.m). Confírmalo con el cliente o su gestor.'),
@@ -148,7 +148,6 @@ class Verifactu extends Page implements HasTable
         abort_unless(static::canAccess(), 403);
         $data = $this->form->getState();
         Setting::current()->update([
-            'verifactu_environment' => $data['verifactu_environment'] === 'produccion' ? 'produccion' : 'pruebas',
             // Las claves numéricas de las opciones llegan como entero (20): se normalizan a 2 cifras.
             'vat_regime_key' => in_array($key = str_pad((string) $data['vat_regime_key'], 2, '0', STR_PAD_LEFT), ['01', '20'], true) ? $key : '01',
         ]);
@@ -191,56 +190,25 @@ class Verifactu extends Page implements HasTable
         ];
     }
 
-    /** Activar VERI*FACTU: desde ese momento cada documento genera su registro y se remite (RRSIF 15 y 16). */
     /**
-     * Activar VERI*FACTU: ahora (con certificado válido) o automáticamente en la
-     * fecha de obligación (RDL 15/2025: 1/1/2027 con Sociedades, 1/7/2027 en el
-     * resto). Desde ese momento cada documento genera su registro y se remite
-     * (RRSIF 15 y 16); tras el primer envío no se puede desactivar hasta el
-     * 31 de diciembre (RRSIF 16.5). En demo no se activa.
+     * Activar ya, solo en instalaciones de pruebas. En un cliente la fecha la pone
+     * el productor (tpv:verifactu:fecha): su admin no activa ni renuncia.
      */
     public function activateAction(): Action
     {
-        $date = fn () => VerifactuState::obligationDate(Setting::current());
-
-        return Action::make('activate')->label('Activar VERI*FACTU')->icon('heroicon-o-power')->color('success')
-            ->visible(fn () => ! Setting::current()->verifactu_enabled && InstallMode::isClient())
-            ->modalHeading('Activar VERI*FACTU')
-            ->modalDescription('Cada ticket y factura generará su registro de facturación y se enviará a la AEAT. '
-                .'Una vez hecho el primer envío, NO se puede desactivar hasta el 31 de diciembre de ese año (RD 1007/2023, art. 16.5).')
-            ->modalSubmitActionLabel('Sí, activar')
-            ->schema([
-                Radio::make('when')->label('¿Cuándo?')->required()->default('fecha')->options(fn () => [
-                    'ahora' => 'Activar ahora',
-                    'fecha' => 'Activar automáticamente el '.$date()->format('d/m/Y').' (fecha de obligación)',
-                ]),
-                Radio::make('environment')->label('Entorno de la AEAT')->required()->default('produccion')->options([
-                    'produccion' => 'Producción (con efectos fiscales)',
-                    'pruebas' => 'Pruebas (portal de pruebas, sin efectos fiscales)',
-                ]),
-            ])
-            ->action(function (array $data) use ($date) {
-                $settings = Setting::current();
-                if (! TaxId::isValidSpanish($settings->tax_id)) {
-                    Notification::make()->danger()->title('El NIF del local no es válido: complétalo en Puesta en marcha → Datos de la empresa.')->send();
+        return Action::make('activate')->label('Activar VERI*FACTU (pruebas)')->icon('heroicon-o-power')->color('success')
+            ->visible(fn () => InstallMode::isTest() && ! VerifactuState::active())
+            ->requiresConfirmation()
+            ->modalDescription('Cada ticket y factura generará su registro y se enviará al entorno de PRUEBAS de la AEAT, sin efectos fiscales.')
+            ->action(function () {
+                try {
+                    ActivationDate::set(now('Europe/Madrid')->toDateString(), auth()->user());
+                } catch (LogicException $e) {
+                    Notification::make()->danger()->title($e->getMessage())->send();
 
                     return;
                 }
-                $now = $data['when'] === 'ahora' || now()->greaterThanOrEqualTo($date());
-                if ($now && ! EmissionGuard::certificateValid($settings)) {
-                    Notification::make()->danger()->title('Sube antes un certificado electrónico válido y sin caducar.')->send();
-
-                    return;
-                }
-                $settings->update([
-                    'verifactu_enabled' => true, 'verifactu_environment' => $data['environment'],
-                    'verifactu_started_at' => $now ? now() : $date(), 'verifactu_end_date' => null,
-                ]);
-                $note = Notification::make()->success()->title($now ? 'VERI*FACTU activado' : 'VERI*FACTU se activará el '.$date()->format('d/m/Y'));
-                if (! $now && ! EmissionGuard::certificateValid($settings)) {
-                    $note->warning()->body('Sube el certificado antes de esa fecha: sin él, desde ese día no se podrán emitir tickets ni facturas.');
-                }
-                $note->send();
+                Notification::make()->success()->title('VERI*FACTU activado en pruebas')->send();
                 $this->redirect(static::getUrl());
             });
     }
@@ -253,16 +221,13 @@ class Verifactu extends Page implements HasTable
     public function renounceAction(): Action
     {
         return Action::make('renounce')->label('Renunciar a VERI*FACTU')->icon('heroicon-o-no-symbol')->color('danger')
-            ->visible(fn () => Setting::current()->verifactu_enabled && ! Setting::current()->verifactu_end_date)
+            ->visible(fn () => InstallMode::isTest() && Setting::current()->verifactu_enabled && ! Setting::current()->verifactu_end_date)
             ->requiresConfirmation()
             ->modalDescription(function () {
                 $settings = Setting::current();
                 $text = $settings->verifactu_first_sent_at
                     ? 'Ya hubo envíos a la AEAT: seguirá funcionando como VERI*FACTU hasta el 31/12/'.now('Europe/Madrid')->year.' y la renuncia se comunicará en los envíos (Orden HAC/1177/2024, art. 17).'
                     : 'Aún no hubo ningún envío efectivo: se desactiva ahora.';
-                if (EmissionGuard::enforced()) {
-                    $text .= ' Este sistema solo funciona como VERI*FACTU: cuando deje de serlo, desde la fecha de obligación ('.VerifactuState::obligationDate()->format('d/m/Y').') no podrá emitir tickets ni facturas.';
-                }
 
                 return $text;
             })
@@ -328,7 +293,7 @@ class Verifactu extends Page implements HasTable
                     ->action(function (FiscalRecord $r) {
                         try {
                             $new = app(CorrectionService::class)->correct($r);
-                        } catch (\LogicException $e) {
+                        } catch (LogicException $e) {
                             Notification::make()->danger()->title($e->getMessage())->send();
 
                             return;

@@ -34,7 +34,7 @@ final class SystemDeclaration
                 'producer_address' => $system['producer_address'],
                 'only_verifactu' => true,
             ],
-            'verifactu' => ['active' => Verifactu::active($s), 'environment' => Verifactu::environment($s)],
+            'verifactu' => ['active' => Verifactu::active($s), 'environment' => Verifactu::environment()],
             'support' => config('tpv.support'),
             'declaration_html' => self::html(),
         ];

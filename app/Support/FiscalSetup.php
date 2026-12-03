@@ -7,7 +7,7 @@ use App\Models\Setting;
 /**
  * Datos fiscales obligatorios para emitir (pasos 1 y 2 de la puesta en
  * marcha): los que salen en cada ticket (RD 1619/2012, art. 7) y los que
- * decide el régimen y la fecha de VERI*FACTU.
+ * decide el régimen de IVA.
  */
 final class FiscalSetup
 {
@@ -33,7 +33,6 @@ final class FiscalSetup
 
         return array_keys(array_filter([
             'régimen de IVA' => ! in_array($s->vat_regime_key, ['01', '20'], true),
-            'si declara Sociedades' => $s->corporate_tax === null,
         ]));
     }
 

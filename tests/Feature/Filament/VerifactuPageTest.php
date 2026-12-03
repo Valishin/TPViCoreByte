@@ -23,7 +23,7 @@ class VerifactuPageTest extends FilamentTestCase
         $this->get('/admin/verifactu')->assertForbidden();
     }
 
-    public function test_admin_uploads_certificate_and_saves_environment_and_regime(): void
+    public function test_admin_uploads_certificate_and_saves_regime(): void
     {
         Setting::current()->update(['tax_id' => 'B12345674']);
         $file = UploadedFile::fake()->createWithContent('cert.p12', CertificateTest::p12(['organizationIdentifier' => 'VATES-B12345674']));
@@ -35,14 +35,15 @@ class VerifactuPageTest extends FilamentTestCase
         $this->assertSame('B12345674', Setting::current()->verifactu_certificate_nif);
 
         Livewire::test(Verifactu::class)
-            ->fillForm(['verifactu_environment' => 'produccion', 'vat_regime_key' => '20'])
+            ->assertFormFieldDoesNotExist('verifactu_environment')   // el entorno no se elige
+            ->fillForm(['vat_regime_key' => '20'])
             ->call('save')->assertHasNoFormErrors();
-        $this->assertSame('produccion', Setting::current()->verifactu_environment);
         $this->assertSame('20', Setting::current()->vat_regime_key);
     }
 
     public function test_renouncing_before_any_send_disables_and_after_a_send_lasts_until_31_december(): void
     {
+        config(['tpv.install_mode' => 'pruebas']);
         Setting::current()->update(['verifactu_enabled' => true, 'verifactu_started_at' => now()->subDay()]);
         Livewire::test(Verifactu::class)->callAction('renounce')->assertNotified('VERI*FACTU desactivado');
         $this->assertFalse((bool) Setting::current()->verifactu_enabled);

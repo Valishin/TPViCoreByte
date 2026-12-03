@@ -120,7 +120,8 @@ class Reconciler
     private function localInvoices(int $year, int $month): array
     {
         $result = [];
-        $records = FiscalRecord::query()->with(['state', 'ticket'])->orderBy('id')->get();
+        $records = FiscalRecord::query()->whereHas('state', fn ($q) => $q->where('environment', Verifactu::environment()))
+            ->with(['state', 'ticket'])->orderBy('id')->get();
         foreach ($records as $record) {
             $ticket = $record->ticket;
             $imputation = Carbon::parse($ticket->operation_date ?? $ticket->issued_at)->setTimezone('Europe/Madrid');

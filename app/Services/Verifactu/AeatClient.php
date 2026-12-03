@@ -4,8 +4,10 @@ namespace App\Services\Verifactu;
 
 use App\Exceptions\AeatConnectionException;
 use App\Models\Setting;
+use App\Support\InstallMode;
 use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Support\Facades\Http;
+use RuntimeException;
 
 /**
  * Cliente de los servicios web de la AEAT: SOAP 1.1 por HTTPS con
@@ -20,17 +22,23 @@ class AeatClient
         $settings ??= Setting::current();
         $kind = $settings->verifactu_certificate_kind === CertificateStore::KIND_SEAL ? 'sello' : 'personal';
 
-        return (string) config('verifactu.endpoints.'.Verifactu::environment($settings).'.'.$kind);
+        return (string) config('verifactu.endpoints.'.Verifactu::environment().'.'.$kind);
     }
 
     /**
      * @return array{status: int, body: string}
      *
+     * @throws RuntimeException la dirección no es del entorno de esta instalación
      * @throws AeatConnectionException sin conexión, tiempo agotado o error de TLS
      */
     public function post(string $soapXml, ?string $endpoint = null, ?Setting $settings = null): array
     {
         $settings ??= Setting::current();
+        $endpoint ??= self::endpoint($settings);
+        // Última barrera: solo se envía a una dirección del entorno de esta instalación.
+        if (InstallMode::isDemo() || ! in_array($endpoint, config('verifactu.endpoints.'.Verifactu::environment()), true)) {
+            throw new RuntimeException('Envío impedido: esta instalación no puede enviar a '.parse_url($endpoint, PHP_URL_HOST).'.');
+        }
         $pem = CertificateStore::pem($settings);
         try {
             $response = Http::withOptions(['curl' => [
@@ -42,7 +50,7 @@ class AeatClient
                 ->withHeaders(['SOAPAction' => '""', 'Accept' => 'text/xml'])
                 ->withBody($soapXml, 'text/xml; charset=utf-8')
                 ->timeout((int) config('verifactu.timeout'))
-                ->post($endpoint ?? self::endpoint($settings));
+                ->post($endpoint);
         } catch (ConnectionException $e) {
             throw new AeatConnectionException('Sin conexión con la AEAT: '.$e->getMessage(), previous: $e);
         }

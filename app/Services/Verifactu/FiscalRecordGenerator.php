@@ -74,7 +74,7 @@ class FiscalRecordGenerator
             'xml' => $xml,
         ]);
         // Generado durante una incidencia de envío: irá con Incidencia = S (OM 16.4).
-        FiscalRecordState::create(['fiscal_record_id' => $record->id, 'status' => FiscalRecordState::PENDING, 'incident' => $head->incident_since !== null]);
+        FiscalRecordState::create(['fiscal_record_id' => $record->id, 'environment' => Verifactu::environment(), 'status' => FiscalRecordState::PENDING, 'incident' => $head->incident_since !== null]);
         $head->update(['last_record_id' => $record->id]);
         // Se intenta enviar en cuanto se confirme la transacción (respetando el control de flujo).
         DB::afterCommit(fn () => SendVerifactuRecords::dispatch()->onQueue('verifactu'));

@@ -102,18 +102,39 @@ class CertificateTest extends TestCase
         $this->assertTrue(openssl_pkcs12_read(base64_decode(Setting::current()->verifactu_certificate), $converted, 'secreto'));
     }
 
-    public function test_client_uses_the_endpoint_of_environment_and_certificate_kind(): void
+    /** El entorno lo decide el tipo de instalación, diga lo que diga el ajuste guardado. */
+    public function test_client_uses_the_endpoint_of_install_mode_and_certificate_kind(): void
     {
         $settings = Setting::current();
-        $this->assertSame('https://prewww1.aeat.es/wlpl/TIKE-CONT/ws/SistemaFacturacion/VerifactuSOAP', AeatClient::endpoint($settings));   // pruebas por defecto
+        config(['tpv.install_mode' => 'pruebas']);
         $settings->update(['verifactu_environment' => 'produccion']);
+        $this->assertSame('https://prewww1.aeat.es/wlpl/TIKE-CONT/ws/SistemaFacturacion/VerifactuSOAP', AeatClient::endpoint($settings));
+        config(['tpv.install_mode' => 'cliente']);
+        $settings->update(['verifactu_environment' => 'pruebas']);
         $this->assertSame('https://www1.agenciatributaria.gob.es/wlpl/TIKE-CONT/ws/SistemaFacturacion/VerifactuSOAP', AeatClient::endpoint($settings));
         $settings->update(['verifactu_certificate_kind' => 'sello']);
         $this->assertSame('https://www10.agenciatributaria.gob.es/wlpl/TIKE-CONT/ws/SistemaFacturacion/VerifactuSOAP', AeatClient::endpoint($settings));
     }
 
+    public function test_client_refuses_the_other_environment_and_demo(): void
+    {
+        app(CertificateStore::class)->import(self::p12(['organizationIdentifier' => 'VATES-B12345674']), 'secreto');
+        Http::fake();
+        foreach ([['cliente', 'pruebas'], ['pruebas', 'produccion'], ['demo', 'pruebas'], ['demo', 'produccion']] as [$mode, $target]) {
+            config(['tpv.install_mode' => $mode]);
+            try {
+                app(AeatClient::class)->post('<soap/>', config("verifactu.endpoints.{$target}.personal"));
+                $this->fail("{$mode} ha enviado a {$target}");
+            } catch (\RuntimeException $e) {
+                $this->assertStringContainsString('Envío impedido', $e->getMessage());
+            }
+        }
+        Http::assertNothingSent();
+    }
+
     public function test_client_posts_soap_and_maps_connection_errors(): void
     {
+        config(['tpv.install_mode' => 'cliente']);
         app(CertificateStore::class)->import(self::p12(['organizationIdentifier' => 'VATES-B12345674']), 'secreto');
         Http::fake(['*' => Http::response('<ok/>', 200)]);
 
