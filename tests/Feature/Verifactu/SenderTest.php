@@ -159,6 +159,38 @@ class SenderTest extends InvoiceTestCase
         $this->assertStringNotContainsString('Incidencia', VerifactuSubmission::query()->latest('id')->first()->request_xml);
     }
 
+    /** Se va la luz después de marcar el lote como «enviado» y antes de guardar la respuesta. */
+    public function test_records_of_an_interrupted_send_go_back_to_the_queue_and_are_sent_once(): void
+    {
+        $record = $this->record();
+        $this->aeat = fn () => throw new \Error('corte de luz');   // ni siquiera lo recoge el envío, como un proceso muerto
+        try {
+            app(VerifactuSender::class)->run();
+            $this->fail('Tenía que cortarse.');
+        } catch (\Error) {
+        }
+        $this->assertSame(FiscalRecordState::SENT, $this->stateOf($record));
+
+        // Nada más volver aún podría estar en curso: no se toca.
+        $this->acceptEverything();
+        app(VerifactuSender::class)->run(force: true);
+        $this->assertSame(FiscalRecordState::SENT, $this->stateOf($record));
+
+        // Al minuto y medio, el planificador lo recupera solo. La AEAT ya lo tenía: «duplicado».
+        $this->travel(95)->seconds();
+        $this->aeat = fn () => Http::response(FakeAeat::response([
+            ['record' => $record, 'status' => 'Incorrecto', 'code' => '3000', 'error' => 'Registro de facturación duplicado.', 'duplicate' => ['status' => 'Correcta']],
+        ], 'Incorrecto'));
+        $this->artisan('tpv:verifactu:send')->assertSuccessful();
+
+        $this->assertSame(FiscalRecordState::ACCEPTED, $this->stateOf($record));
+        [$cut, $retry] = VerifactuSubmission::query()->orderBy('id')->get()->all();
+        $this->assertSame('interrumpido', $cut->result);
+        $this->assertStringContainsString('<sf:Incidencia>S</sf:Incidencia>', $retry->request_xml);
+        $this->assertNull(VerifactuChain::head()->incident_since);
+        $this->assertSame(0, FiscalRecordState::query()->where('status', FiscalRecordState::SENT)->count());
+    }
+
     public function test_each_record_status_from_the_response(): void
     {
         [$ok, $warn, $exempt, $bad, $dupOk, $dupAnnulled] = [$this->record(), $this->record($this->company), $this->record(), $this->record(), $this->record(), $this->record()];

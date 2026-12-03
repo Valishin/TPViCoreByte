@@ -71,6 +71,7 @@ class VerifactuSender
     {
         $settings = Setting::current();
         $head = VerifactuChain::head();
+        $this->recoverInterrupted($head);
         if (! self::pendingQuery()->exists()) {
             return 'No hay registros pendientes.';
         }
@@ -120,6 +121,28 @@ class VerifactuSender
         }
 
         return $this->applyResponse($submission, $batch, $head, $settings, $parsed);
+    }
+
+    /**
+     * Envíos cortados entre mandar el lote y guardar la respuesta (apagón, proceso
+     * muerto): sus registros quedaron en «enviado» y nadie los recogería. Vuelven a
+     * la cola con incidencia. Si la AEAT ya los tenía, contesta «duplicado» y se dan
+     * por aceptados. Solo hay un envío a la vez (bloqueo), así que pasado el tiempo
+     * máximo de una petición ya no puede estar en curso.
+     */
+    private function recoverInterrupted(VerifactuChain $head): void
+    {
+        $stuck = FiscalRecordState::query()->where('status', FiscalRecordState::SENT)->where('environment', Verifactu::environment())
+            ->where('updated_at', '<', now()->subSeconds((int) config('verifactu.timeout') + 60));
+        $submissions = (clone $stuck)->distinct()->pluck('last_submission_id');
+        $error = 'Envío interrumpido antes de guardar la respuesta (¿corte de luz?): se vuelve a enviar.';
+        $count = $stuck->update(['status' => FiscalRecordState::PENDING, 'incident' => true, 'error_message' => $error, 'updated_at' => now()]);
+        if ($count === 0) {
+            return;
+        }
+        VerifactuSubmission::query()->whereIn('id', $submissions)->whereNull('result')->update(['result' => 'interrumpido', 'error' => $error]);
+        $head->update(['incident_since' => $head->incident_since ?? now()]);
+        Log::warning("VERI*FACTU: {$count} registros de un envío interrumpido vuelven a la cola.");
     }
 
     /**
