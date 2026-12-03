@@ -72,7 +72,7 @@ git -C "$SRC" clean -fdxq && git -C "$SRC" checkout -q --force "$TAG"
 
 step "Imagen tpv-hosteleria:$VERSION"
 docker build -q -f "$SRC/docker/production/Dockerfile" \
-    --build-arg "APP_VERSION=$VERSION" --build-arg "APP_COMMIT=$COMMIT" \
+    --build-arg "APP_VERSION=$VERSION" --build-arg "APP_COMMIT=$COMMIT" --build-arg "APP_DATE=$(git -C "$REPO" log -1 --format=%cs "$TAG^{commit}")" \
     -t "tpv-hosteleria:$VERSION" "$SRC" >/dev/null
 inner="$(docker inspect -f '{{ index .Config.Labels "org.opencontainers.image.version" }}' "tpv-hosteleria:$VERSION")"
 revision="$(docker inspect -f '{{ index .Config.Labels "org.opencontainers.image.revision" }}' "tpv-hosteleria:$VERSION")"

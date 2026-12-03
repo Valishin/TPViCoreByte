@@ -14,7 +14,7 @@ const routes = [
     { path: '/pedidos/:orderId(\\d+)/cobrar', name: 'takeaway-checkout', component: () => import('@/views/CheckoutView.vue') },
     { path: '/repartos', name: 'my-deliveries', component: () => import('@/views/MyDeliveriesView.vue'), meta: { courier: true } },
     { path: '/repartidores', name: 'couriers', component: () => import('@/views/CouriersView.vue') },
-    { path: '/acerca', name: 'about', component: () => import('@/views/AboutView.vue') },
+    { path: '/acerca', name: 'about', component: () => import('@/views/AboutView.vue'), meta: { anyone: true } },
     { path: '/estado', name: 'estado', component: () => import('@/views/EstadoView.vue'), meta: { public: true } },
     { path: '/:pathMatch(.*)*', redirect: '/' },
 ];
@@ -31,8 +31,8 @@ router.beforeEach(async (to) => {
     if (to.meta.public) return true;
     if (!session.isLoggedIn) return { name: 'login', query: to.name !== 'home' ? { redirect: to.fullPath } : {} };
     if (to.name === 'home') return session.home;
-    // El repartidor solo ve sus repartos; el resto del personal, todo menos eso.
-    if (session.isCourier !== !!to.meta.courier) return session.home;
+    // El repartidor solo ve sus repartos (y «Acerca de»); el resto del personal, todo menos eso.
+    if (!to.meta.anyone && session.isCourier !== !!to.meta.courier) return session.home;
     return true;
 });
 

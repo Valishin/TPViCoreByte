@@ -4,6 +4,7 @@
 #
 #   docker buildx build --platform linux/amd64 -f docker/production/Dockerfile \
 #     --build-arg APP_VERSION=$(cat VERSION) --build-arg APP_COMMIT=$(git rev-parse --short HEAD) \
+#     --build-arg APP_DATE=$(git log -1 --format=%cs) \
 #     -t ghcr.io/<usuario>/tpv-hosteleria:$(cat VERSION) .
 #
 # (o scripts/build-image.sh). Una sola imagen para todos los servicios: app
@@ -82,8 +83,11 @@ RUN set -eux; \
 # Versión y commit AL FINAL: cambian en cada build y no deben invalidar las capas de arriba.
 ARG APP_VERSION=dev
 ARG APP_COMMIT=
+# Fecha de la versión (la del commit, AAAA-MM-DD).
+ARG APP_DATE=
 ENV APP_VERSION=${APP_VERSION} \
-    APP_COMMIT=${APP_COMMIT}
+    APP_COMMIT=${APP_COMMIT} \
+    APP_DATE=${APP_DATE}
 LABEL org.opencontainers.image.title="TPV Hostelería" \
       org.opencontainers.image.version="${APP_VERSION}" \
       org.opencontainers.image.revision="${APP_COMMIT}"

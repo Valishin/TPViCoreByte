@@ -3,7 +3,6 @@
 namespace App\Console\Commands;
 
 use App\Support\SystemDeclaration;
-use Barryvdh\DomPDF\Facade\Pdf;
 use Illuminate\Console\Attributes\Description;
 use Illuminate\Console\Attributes\Signature;
 use Illuminate\Console\Command;
@@ -35,7 +34,8 @@ class DeclarationCommand extends Command
         $template = SystemDeclaration::template();
         if ($this->option('borrador')) {
             $file = config('verifactu.declaration.output_dir')."/declaracion-{$version}-borrador.pdf";
-            $this->pdf($file, SystemDeclaration::fill($template, $version), $version, true);
+            File::ensureDirectoryExists(dirname($file));
+            File::put($file, SystemDeclaration::render(SystemDeclaration::fill($template, $version), $version, 'BORRADOR'));
             $this->info("Borrador para el asesor: {$file}");
 
             return self::SUCCESS;
@@ -45,7 +45,7 @@ class DeclarationCommand extends Command
         if (is_file("{$dir}/{$version}.pdf")) {
             return $this->refuse("La {$version} ya tiene su declaración firmada: no se cambia. Si algo está mal, publica otra versión.");
         }
-        if (SystemDeclaration::isDraft(str_replace(['{{version}}', '{{fecha}}'], '', $template))) {
+        if (SystemDeclaration::isDraft(SystemDeclaration::fill($template, $version, now()))) {
             return $this->refuse('El texto sigue siendo un borrador. Cuando el asesor lo apruebe, quita el aviso del principio de docs/verifactu/declaracion-responsable.md.');
         }
         try {
@@ -59,7 +59,7 @@ class DeclarationCommand extends Command
         $markdown = SystemDeclaration::fill($template, $version, $date);
         File::ensureDirectoryExists($dir);
         File::put("{$dir}/{$version}.md", $markdown);
-        $this->pdf("{$dir}/{$version}-sin-firmar.pdf", $markdown, $version);
+        File::put("{$dir}/{$version}-sin-firmar.pdf", SystemDeclaration::render($markdown, $version));
         $this->info("Lista para firmar: {$dir}/{$version}-sin-firmar.pdf");
         $this->line("1. Fírmala con AutoFirma (PAdES) y guárdala al lado como {$version}.pdf");
         $this->line("2. git add docs/verifactu/declaraciones && git commit -m \"Declaración responsable de la {$version}\" && git push");
@@ -88,13 +88,6 @@ class DeclarationCommand extends Command
         $this->info("Página para la web: {$out} ({$versions->count()} versiones). Cómo subirla: docs/verifactu/web-icorebyte.md");
 
         return self::SUCCESS;
-    }
-
-    private function pdf(string $file, string $markdown, string $version, bool $draft = false): void
-    {
-        File::ensureDirectoryExists(dirname($file));
-        File::put($file, Pdf::loadView('pdf.declaration', ['html' => SystemDeclaration::toHtml($markdown), 'version' => $version, 'draft' => $draft])
-            ->setPaper('a4')->setOption('isFontSubsettingEnabled', true)->output());
     }
 
     private function refuse(string $message): int

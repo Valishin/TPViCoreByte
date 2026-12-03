@@ -105,29 +105,11 @@ class StatusAndAboutTest extends InvoiceTestCase
         $this->assertFalse(Verifactu::active($settings->fresh()));
     }
 
-    public function test_pos_endpoints_return_notices_and_the_declaration(): void
+    public function test_pos_endpoint_returns_notices(): void
     {
         $this->asWaiter()->getJson('/api/verifactu/status')->assertOk()
             ->assertJsonPath('notices.0.level', 'danger');
 
-        $about = $this->asWaiter()->getJson('/api/about')->assertOk();
-        $about->assertJsonPath('obliged.nif', 'B12345674')
-            ->assertJsonPath('system.name', 'iCOREBYTE TPV')
-            ->assertJsonPath('system.id', 'IC')
-            ->assertJsonPath('system.only_verifactu', true)
-            ->assertJsonPath('system.producer', 'Alex Valishin Abubekirov')
-            ->assertJsonPath('system.producer_nif', '49298273G')
-            ->assertJsonPath('system.producer_address', 'Carretera de Palamós 57, bajos, local. 17220 Sant Feliu de Guíxols (Girona). España')
-            ->assertJsonPath('support.phone', '678 758 210')
-            ->assertJsonPath('support.email', 'info@icorebyte.com')
-            ->assertJsonPath('support.web', 'icorebyte.com');
-        $html = $about->json('declaration_html');
-        $this->assertStringContainsString('49298273G', $html);
-        $this->assertStringNotContainsString('{{version}}', $html);
-        $this->assertStringContainsString(Verifactu::system()['version'], $html);
-
-        $this->app['auth']->forgetGuards();
-        $this->getJson('/api/about')->assertUnauthorized();
     }
 
     public function test_admin_records_table_shows_detail_and_retries_send_errors(): void

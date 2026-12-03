@@ -1,26 +1,63 @@
 @use '../tokens' as *;
 
-// «Acerca de»: datos del sistema y declaración responsable (AboutView.vue)
+// «Acerca de»: producto, fabricante, declaración responsable y textos legales (AboutView.vue)
 .v-about {
     &__body {
         max-width: 900px;
         margin: 0 auto;
         padding: $space-4;
+        overflow-wrap: anywhere;
+    }
+
+    &__title {
+        margin: $space-6 0 $space-3;
+        font-size: $font-size-lg;
+
+        &:first-child {
+            margin-top: 0;
+        }
     }
 
     &__facts {
         display: grid;
-        grid-template-columns: max-content 1fr;
+        grid-template-columns: 11rem 1fr;
         gap: $space-2 $space-4;
-        margin-bottom: $space-6;
+        margin: 0 0 $space-4;
 
         dt {
             font-weight: $font-weight-bold;
             color: $color-text-muted;
         }
+
+        dd {
+            margin: 0;
+        }
+
+        .c-support {
+            justify-content: flex-start;
+            margin: 0;
+            padding: 0;
+            text-align: left;
+        }
+
+        html[data-layout='mobile'] & {
+            grid-template-columns: 1fr;
+            gap: 0;
+
+            dd {
+                margin-bottom: $space-3;
+            }
+        }
     }
 
-    &__declaration {
+    &__sections {
+        display: grid;
+        gap: $space-3;
+        margin-top: $space-6;
+    }
+
+    // Texto que viene de un Markdown: etiquetas sin clase.
+    &__text {
         line-height: 1.5;
 
         h1 {
@@ -28,7 +65,8 @@
             margin-bottom: $space-3;
         }
 
-        h2 {
+        h2,
+        h3 {
             font-size: $font-size-base;
             margin: $space-4 0 $space-2;
         }
@@ -38,5 +76,80 @@
         blockquote {
             margin-bottom: $space-2;
         }
+
+        ul {
+            margin: 0 0 $space-2;
+            padding-left: $space-5;
+            list-style: disc;
+        }
+
+        blockquote {
+            margin-left: 0;
+            padding-left: $space-3;
+            border-left: 4px solid $color-warning;
+        }
+    }
+
+    &__list {
+        margin: 0;
+        padding: 0;
+        list-style: none;
+    }
+
+    &__row,
+    &__package {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: $space-4;
+        width: 100%;
+        min-height: $touch-target;
+        padding: $space-2 0;
+        border: 0;
+        border-bottom: 1px solid $color-border;
+        background: none;
+        color: inherit;
+        font: inherit;
+        text-align: left;
+    }
+
+    &__package {
+        cursor: pointer;
+    }
+
+    &__license {
+        padding: $space-3;
+        background: $color-surface-2;
+        font-family: $font-family-mono;
+        font-size: $font-size-xs;
+        white-space: pre-wrap;
+    }
+}
+
+// Apartado plegable (AboutSection.vue)
+.c-about-section {
+    border: 2px solid $color-border;
+    border-radius: $radius-md;
+    background: $color-surface;
+
+    &__toggle {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: $space-3;
+        width: 100%;
+        min-height: $touch-target;
+        padding: $space-2 $space-4;
+        border: 0;
+        background: none;
+        color: inherit;
+        font: inherit;
+        font-weight: $font-weight-bold;
+        text-align: left;
+        cursor: pointer;
+    }
+
+    &__body {
+        padding: $space-2 $space-4 $space-4;
     }
 }

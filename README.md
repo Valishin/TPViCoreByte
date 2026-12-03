@@ -146,7 +146,12 @@ El modelo de datos completo (tablas, diagrama ER y reglas de cálculo) está en
 Filament 5 en español. Menú: **Carta** (productos, categorías, grupos de
 modificadores) · **Sala** (salas y mesas) · **Clientes y reparto** (clientes,
 zonas) · **Ventas** (pedidos, tickets, cierres: solo consulta) ·
-**Configuración** (ajustes del local, series, usuarios, impresoras).
+**Configuración** (ajustes del local, series, usuarios, impresoras, Acerca de).
+
+**Acerca de** (aquí y en la caja, para todos los empleados): producto, fabricante,
+declaración responsable, textos legales y licencias de terceros. Los datos del
+fabricante están solo en `config/fabricante.php` y los textos legales en
+[docs/legal/](docs/legal/LEEME.md).
 
 ### Diseñador de salas (Sala → Salas → Diseñar)
 

@@ -9,6 +9,7 @@ case "$1" in
         case " ${FAKE_TAGS:-} " in *" $tag "*) ;; *) exit 1 ;; esac
         [[ "$*" == *--short* ]] && echo abc1234
         exit 0 ;;
+    log) echo 2026-12-01; exit 0 ;;
     worktree)
         case "$2" in
             add) dest="${*: -2:1}"; mkdir -p "$dest"; cp -r /src/scripts /src/docker /src/install.sh /src/docker-compose.prod.yml "$dest/"; exit 0 ;;

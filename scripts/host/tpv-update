@@ -107,6 +107,10 @@ write_pending() { # write_pending <estado> <motivo> <intentos>
     write_json "$f" "{\"version\":\"$(json_get "$f" version)\",\"release\":\"$(json_get "$f" release)\",\"sha256\":\"$(json_get "$f" sha256)\",\"depositada\":\"$(json_get "$f" depositada)\",\"desde\":\"$(now)\",\"intentos\":$3,\"estado\":\"$1\",\"motivo\":\"$(json_str "$2")\"}"
 }
 result() { # result <resultado> <motivo>: ultima.json y la pendiente (si era esta versión)
+    # Versiones que ha tenido el equipo («Acerca de» enseña sus declaraciones responsables).
+    if [ "$1" = ok ] && [ "$(tail -n1 "$STATE_DIR/versiones.txt" 2>/dev/null | cut -d' ' -f1)" != "$VERSION" ]; then
+        echo "$VERSION $(now)" >> "$STATE_DIR/versiones.txt"; chmod 644 "$STATE_DIR/versiones.txt"
+    fi
     write_json "$STATE_DIR/ultima.json" "{\"resultado\":\"$1\",\"version\":\"$VERSION\",\"anterior\":\"$PREVIOUS\",\"fase\":\"$PHASE\",\"inicio\":\"$STARTED\",\"fin\":\"$(now)\",\"motivo\":\"$(json_str "$2")\"}"
     local pending="$STATE_DIR/pendiente.json" tries
     [ -f "$pending" ] && [ "$(json_get "$pending" version)" = "$VERSION" ] || return 0

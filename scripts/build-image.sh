@@ -24,6 +24,7 @@ echo "→ ${IMAGE}:${VERSION} (commit ${COMMIT}${DIRTY}) para linux/amd64"
 
 args=(buildx build --platform linux/amd64 -f docker/production/Dockerfile
     --build-arg "APP_VERSION=${VERSION}" --build-arg "APP_COMMIT=${COMMIT}${DIRTY}"
+    --build-arg "APP_DATE=$(git log -1 --format=%cs 2>/dev/null)"
     --label "org.opencontainers.image.source=${SOURCE}"
     -t "${IMAGE}:${VERSION}" -t "${IMAGE}:latest")
 

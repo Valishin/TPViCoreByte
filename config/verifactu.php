@@ -1,7 +1,7 @@
 <?php
 
 /*
- * VERI*FACTU — configuración del PRODUCTOR y de la instalación.
+ * VERI*FACTU — configuración del sistema y de la instalación. El productor está en config/fabricante.php.
  *
  * Estos datos los fija el productor (iCOREBYTE) en el código o el instalador
  * (variables de entorno del .env de /opt/tpv, propiedad de root). El cliente no
@@ -10,15 +10,6 @@
  * Bloque SistemaInformatico (Diseños de registro, hoja 5; Validaciones 3.1.5).
  */
 return [
-    'producer' => [
-        // Persona o entidad productora del sistema (NombreRazon / NIF, Alfanumérico 120 / NIF 9).
-        'name' => env('VERIFACTU_PRODUCER_NAME', 'Alex Valishin Abubekirov'),
-        'nif' => env('VERIFACTU_PRODUCER_NIF', '49298273G'),
-        'address' => env('VERIFACTU_PRODUCER_ADDRESS', 'Carretera de Palamós 57, bajos, local. 17220 Sant Feliu de Guíxols (Girona). España'),
-        // Lugar de firma de la declaración responsable (OM 15.1.l): localidad y país.
-        'signature_place' => env('VERIFACTU_PRODUCER_SIGNATURE_PLACE', 'Sant Feliu de Guíxols, España'),
-    ],
-
     // Declaración responsable (OM 15): el texto, y las firmadas de cada versión (tpv:declaracion).
     'declaration' => [
         'template' => base_path('docs/verifactu/declaracion-responsable.md'),

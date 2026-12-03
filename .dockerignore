@@ -28,3 +28,6 @@ docker-compose*.yml
 compose.yaml
 # Las declaraciones firmadas las lleva tpv-desplegar a cada equipo, con su versión.
 docs/verifactu/declaraciones
+# Borrador del contrato con los clientes: no va en los equipos.
+docs/legal/contrato-clausulas.md
+docs/legal/LEEME.md

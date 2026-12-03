@@ -70,6 +70,8 @@ check "scripts del equipo de la versión nueva instalados" '! grep -q viejo "$RO
 check "se quedan la imagen actual y la anterior; la más antigua, fuera" '[ -f "$FAKE/img/tpv-hosteleria:1.3.0" ] && [ -f "$FAKE/img/tpv-hosteleria:1.2.0" ] && [ ! -f "$FAKE/img/tpv-hosteleria:1.1.0" ]'
 check "resultado y progreso «ok»; la pendiente desaparece" '[ "$(jget $TPV_DIR/estado/ultima.json resultado)" = ok ] && [ "$(jget $TPV_DIR/estado/progreso.json estado)" = ok ] && [ ! -f $TPV_DIR/estado/pendiente.json ]'
 check "registro local" 'grep -q "Actualizado a 1.3.0" "$TPV_DIR/estado/actualizaciones.log"'
+update --release "$TPV_DIR/releases/1.3.0"
+check "la versión queda una vez en el histórico del equipo («Acerca de»)" '[ "$(cut -d" " -f1 "$TPV_DIR/estado/versiones.txt")" = 1.3.0 ]'
 check "sin diario de «en curso»" '[ ! -f "$TPV_DIR/estado/en-curso.json" ]'
 
 echo "▸ Suma que no coincide"
@@ -94,6 +96,7 @@ check "falla y vuelve atrás" '[ "$CODE" = 1 ] && grep -q "vuelta atrás a 1.2.0
 check "versión, compose y base de datos de antes" '[ "$(envv TPV_VERSION)" = 1.2.0 ] && cmp -s /tmp/compose-original "$TPV_DIR/compose.yaml" && [ "$(cat $FAKE/db)" = esquema-1.2.0 ] && [ "$(running app)" = 1.2.0 ]'
 check "«puerta» (que no existía) retirada" '[ -z "$(running puerta)" ]'
 check "scripts del equipo de antes" 'grep -q viejo "$ROOT_PREFIX/usr/local/bin/tpv-update" && [ ! -f "$ROOT_PREFIX/etc/systemd/system/tpv-recuperar.service" ]'
+check "una versión que no se queda no entra en el histórico" '[ ! -e "$TPV_DIR/estado/versiones.txt" ]'
 check "resultado «vuelta_atras» y la pantalla lo dice" '[ "$(jget $TPV_DIR/estado/ultima.json resultado)" = vuelta_atras ] && [ "$(jget $TPV_DIR/estado/progreso.json estado)" = vuelta_atras ]'
 check "fallo de la versión: la pendiente pasa a «fallida» con el motivo (no se reintenta)" '[ "$(jget $TPV_DIR/estado/pendiente.json estado)" = fallida ] && grep -q "health check" $TPV_DIR/estado/pendiente.json'
 check "se puede volver atrás sin enviar nada: las dos imágenes siguen" '[ -f "$FAKE/img/tpv-hosteleria:1.2.0" ] && [ -f "$FAKE/img/tpv-hosteleria:1.3.0" ]'
@@ -382,7 +385,7 @@ publicar() { # publicar <args…>: en un taller de prueba vacío
 publicar v1.1.0 --sin-instalar
 check "proyecto de compose válido, sin puntos (tpv-tests-1-1-0)" '[ "$(sort -u /tmp/fakepub/proyectos)" = tpv-tests-1-1-0 ] && ! grep -q "invalid project name" <<<"$OUT"'
 check "publica la release 1.1.0 con su imagen, su tpv-update, el instalador y las sumas" '[ "$CODE" = 0 ] && (cd /tmp/pub/releases/1.1.0 && sha256sum -c --quiet SHA256SUMS) && [ -x /tmp/pub/releases/1.1.0/tpv-update ] && [ -f /tmp/pub/releases/1.1.0/tpv-instalador-1.1.0.tar.gz ]'
-check "la imagen lleva la versión 1.1.0 y el commit de la etiqueta" 'grep -q "APP_VERSION=1.1.0" /tmp/fakepub/llamadas && grep -q "APP_COMMIT=abc1234" /tmp/fakepub/llamadas'
+check "la imagen lleva la versión 1.1.0, el commit de la etiqueta y su fecha" 'grep -q "APP_VERSION=1.1.0" /tmp/fakepub/llamadas && grep -q "APP_COMMIT=abc1234" /tmp/fakepub/llamadas && grep -q "APP_DATE=2026-12-01" /tmp/fakepub/llamadas'
 check "sin la copia de trabajo de la etiqueta al acabar" '[ ! -d /tmp/pub/build/1.1.0 ]'
 FAKE_TESTS_RC=1 publicar v1.1.0
 check "si las pruebas fallan, no publica" '[ "$CODE" != 0 ] && grep -q "Las pruebas fallan" <<<"$OUT" && [ ! -d /tmp/pub/releases/1.1.0 ]'

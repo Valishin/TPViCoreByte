@@ -2,6 +2,7 @@ import { defineConfig, loadEnv } from 'vite';
 import laravel from 'laravel-vite-plugin';
 import vue from '@vitejs/plugin-vue';
 import os from 'node:os';
+import licencias from './resources/vite/licencias.js';
 
 const PRIVATE = /^(10\.|192\.168\.|172\.(1[6-9]|2\d|3[01])\.)/;
 
@@ -46,6 +47,7 @@ export default defineConfig(({ mode }) => {
                 refresh: true,
             }),
             lanIpEndpoint,
+            licencias(),
             vue({
                 template: {
                     transformAssetUrls: { base: null, includeAbsolute: false },

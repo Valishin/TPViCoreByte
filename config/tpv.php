@@ -34,12 +34,4 @@ return [
     'host_gateway' => env('TPV_HOST_GATEWAY'),
 
     'install_mode' => in_array(env('TPV_INSTALL_MODE'), ['demo', 'pruebas'], true) ? env('TPV_INSTALL_MODE') : 'cliente',
-
-    // Soporte técnico (iCOREBYTE): sale abajo en la entrada de la TPV y de /admin, y en «Acerca de».
-    'support' => [
-        'name' => 'iCOREBYTE',
-        'phone' => env('TPV_SUPPORT_PHONE', '678 758 210'),       // también WhatsApp
-        'email' => env('TPV_SUPPORT_EMAIL', 'info@icorebyte.com'),
-        'web' => env('TPV_SUPPORT_WEB', 'icorebyte.com'),
-    ],
 ];

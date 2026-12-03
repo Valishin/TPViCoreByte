@@ -2,15 +2,18 @@
 
 namespace App\Filament\Pages;
 
-use App\Services\Verifactu\Verifactu;
+use App\Support\AboutInfo;
+use App\Support\LegalText;
 use App\Support\SystemDeclaration;
+use App\Support\ThirdPartyLicenses;
 use BackedEnum;
 use Filament\Actions\Action;
 use Filament\Pages\Page;
 use Filament\Support\Icons\Heroicon;
+use Symfony\Component\HttpFoundation\StreamedResponse;
 use UnitEnum;
 
-/** «Acerca de»: datos del sistema y declaración responsable (RRSIF 13.2; OM 15.3). Visible para todo el backoffice. */
+/** «Acerca de»: lo mismo que en la caja (AboutInfo). Visible para todo el backoffice; solo lectura. */
 class About extends Page
 {
     protected static string|BackedEnum|null $navigationIcon = Heroicon::OutlinedInformationCircle;
@@ -31,15 +34,27 @@ class About extends Page
     protected function getHeaderActions(): array
     {
         return [
-            Action::make('declaration')->label('Declaración firmada (PDF)')->icon(Heroicon::OutlinedArrowDownTray)
-                ->visible(fn () => SystemDeclaration::signedFile('pdf') !== null)
-                ->action(fn () => response()->download(SystemDeclaration::signedFile('pdf'), 'declaracion-responsable-'.Verifactu::system()['version'].'.pdf')),
+            Action::make('declaration')->label('Declaración responsable (PDF)')->icon(Heroicon::OutlinedArrowDownTray)
+                ->action(fn () => $this->downloadDeclaration()),
         ];
+    }
+
+    public function downloadDeclaration(?string $version = null): StreamedResponse
+    {
+        $pdf = SystemDeclaration::pdf($version);
+        abort_if($pdf === null, 404);
+
+        return response()->streamDownload(fn () => print ($pdf), SystemDeclaration::filename($version), ['Content-Type' => 'application/pdf']);
+    }
+
+    public function downloadLicenses(): StreamedResponse
+    {
+        return response()->streamDownload(fn () => print (ThirdPartyLicenses::document()), 'licencias-de-terceros.txt', ['Content-Type' => 'text/plain; charset=UTF-8']);
     }
 
     /** @return array<string, mixed> */
     public function getViewData(): array
     {
-        return SystemDeclaration::data();
+        return AboutInfo::data() + ['licenses' => ThirdPartyLicenses::all(), 'licenses_html' => LegalText::html('licencias-terceros')];
     }
 }

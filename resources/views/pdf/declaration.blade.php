@@ -16,7 +16,7 @@
 </head>
 <body>
     <div class="pie">Declaración responsable · iCOREBYTE TPV · versión {{ $version }}</div>
-    @if ($draft)<div class="borrador">BORRADOR</div>@endif
+    @if ($watermark)<div class="borrador">{{ $watermark }}</div>@endif
     {!! $html !!}
 </body>
 </html>

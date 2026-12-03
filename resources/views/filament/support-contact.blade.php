@@ -1,4 +1,4 @@
-@php($s = config('tpv.support'))
+@php($s = App\Support\Manufacturer::support())
 @php($digits = preg_replace('/\D/', '', $s['phone']))
 @if (empty($inline))
 <div style="margin-top:1.5rem;padding-top:1rem;border-top:1px solid rgba(127,127,127,.25);text-align:center;font-size:.85rem;line-height:1.6;opacity:.85">

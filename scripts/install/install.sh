@@ -598,6 +598,7 @@ else
     elif [ "$SOURCE" = build ]; then
         docker build -q -f "$REPO/docker/production/Dockerfile" \
             --build-arg "APP_VERSION=$TPV_VERSION" --build-arg "APP_COMMIT=$(git -C "$REPO" rev-parse --short HEAD 2>/dev/null || echo local)" \
+            --build-arg "APP_DATE=$(git -C "$REPO" log -1 --format=%cs 2>/dev/null || date -r "$REPO/composer.lock" +%F)" \
             -t "$TPV_IMAGE:$TPV_VERSION" "$REPO" >/dev/null
         ok "Imagen construida: $TPV_IMAGE:$TPV_VERSION"
     else
@@ -644,6 +645,8 @@ SQL
         ok "Ajustes preparados; el administrador se crea en /admin (primer acceso)"
     fi
     compose up -d
+    # Versiones que ha tenido este equipo (histórico de declaraciones responsables en «Acerca de»).
+    [ "$(tail -n1 /opt/tpv/estado/versiones.txt 2>/dev/null | cut -d' ' -f1)" = "$TPV_VERSION" ] || echo "$TPV_VERSION $(date -Iseconds)" >> /opt/tpv/estado/versiones.txt
     ok "Servicios en marcha (arrancan solos con el equipo)"
 fi
 

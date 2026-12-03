@@ -19,7 +19,7 @@
 <script setup>
 import { computed } from 'vue';
 
-/** Contacto del soporte técnico (config tpv.support, en la página): teléfono, WhatsApp, web y email. */
+/** Contacto del soporte técnico (config/fabricante.php, en la página): teléfono, WhatsApp, web y email. */
 function read() {
     try {
         return JSON.parse(document.querySelector('meta[name="tpv-support"]')?.content || 'null');

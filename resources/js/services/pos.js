@@ -109,6 +109,8 @@ const pos = {
 
     verifactuStatus: () => api.get('/verifactu/status').then((r) => r.data.notices),
     about: () => api.get('/about').then((r) => r.data),
+    licenses: () => api.get('/about/licencias').then((r) => r.data),
+    license: (type, name) => api.get('/about/licencia', { params: { type, name } }).then((r) => r.data.text),
     printers: () => api.get('/printers').then((r) => r.data.data),
     failedJobs: () => api.get('/print-jobs/failed').then((r) => r.data.data),
     retryJob: (id) => api.post(`/print-jobs/${id}/retry`).then((r) => r.data.data),

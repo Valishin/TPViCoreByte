@@ -3,6 +3,7 @@
 use App\Http\Controllers\Api\DiagnosticsController;
 use App\Http\Controllers\Api\HealthController;
 use App\Http\Controllers\Api\NetworkController;
+use App\Http\Controllers\Pos\AboutController;
 use App\Http\Controllers\Pos\AuthController;
 use App\Http\Controllers\Pos\BillingCustomerController;
 use App\Http\Controllers\Pos\CashController;
@@ -40,6 +41,12 @@ Route::middleware(['auth:sanctum', 'pos.staff:any'])->group(function () {
     Route::post('/logout', [AuthController::class, 'logout'])->name('pos.logout');
     Route::get('/managers', [AuthController::class, 'managers'])->name('pos.managers');
     Route::post('/authorize', [AuthController::class, 'grantAuthorization'])->middleware('throttle:30,1')->name('pos.authorize');
+
+    // «Acerca de»: producto, fabricante, declaración responsable, textos legales y licencias.
+    Route::get('/about', [AboutController::class, 'show'])->name('pos.about');
+    Route::get('/about/declaracion/{version?}', [AboutController::class, 'declaration'])->where('version', '\d+\.\d+\.\d+')->name('pos.about.declaration');
+    Route::get('/about/licencias', [AboutController::class, 'licenses'])->name('pos.about.licenses');
+    Route::get('/about/licencia', [AboutController::class, 'license'])->name('pos.about.license');
 });
 
 // Repartidor: solo sus repartos (el dinero se liquida en caja).
@@ -130,7 +137,6 @@ Route::middleware(['auth:sanctum', 'pos.staff'])->group(function () {
     Route::get('/printers', [PrintController::class, 'printers'])->name('pos.printers');
     Route::get('/print-jobs/failed', [PrintController::class, 'failed'])->name('pos.print-jobs.failed');
     Route::get('/verifactu/status', [VerifactuController::class, 'status'])->name('pos.verifactu.status');
-    Route::get('/about', [VerifactuController::class, 'about'])->name('pos.about');
     Route::post('/print-jobs/{printJob}/retry', [PrintController::class, 'retry'])->name('pos.print-jobs.retry');
     Route::post('/print-jobs/{printJob}/redirect', [PrintController::class, 'redirect'])->name('pos.print-jobs.redirect');
 });

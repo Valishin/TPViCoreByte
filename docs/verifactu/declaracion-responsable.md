@@ -4,10 +4,10 @@
 > de la Orden HAC/1177/2024 y el ejemplo 1 («solo VERI*FACTU») publicado por la AEAT.
 
 **1.a) Nombre del sistema informático a que se refiere esta declaración responsable:**
-iCOREBYTE TPV
+{{sistema.nombre}}
 
 **1.b) Código identificador del sistema informático a que se refiere el apartado a) de esta declaración responsable:**
-IC
+{{sistema.codigo}}
 
 **1.c) Identificador completo de la versión concreta del sistema informático a que se refiere esta declaración responsable:**
 {{version}}
@@ -43,13 +43,13 @@ realiza una firma electrónica expresa de los registros de facturación (artícu
 Reglamento).
 
 **1.h) Nombre y apellidos de la persona productora del sistema informático a que se refiere esta declaración responsable:**
-Alex Valishin Abubekirov
+{{fabricante.nombre}}
 
 **1.i) Número de identificación fiscal (NIF) español de la persona productora del sistema informático a que se refiere esta declaración responsable:**
-49298273G
+{{fabricante.nif}}
 
 **1.j) Dirección postal completa de contacto de la persona productora del sistema informático a que se refiere esta declaración responsable:**
-Carretera de Palamós 57, bajos, local. 17220 Sant Feliu de Guíxols (Girona). España.
+{{fabricante.domicilio}}. {{fabricante.pais}}.
 
 **1.k)** La persona productora del sistema informático a que se refiere esta declaración
 responsable hace constar que dicho sistema informático, en la versión indicada en ella, cumple
@@ -62,13 +62,23 @@ sede electrónica de la Agencia Estatal de Administración Tributaria para todo 
 complete las especificaciones de dicha orden.
 
 **1.l) Fecha y lugar en que la persona productora del sistema informático suscribe esta declaración responsable:**
-{{fecha}}, en Sant Feliu de Guíxols (España).
+Fecha: {{fecha}}.
+
+Lugar: {{fabricante.localidad}} ({{fabricante.provincia}}), {{fabricante.pais}}.
 
 ---
 
 ## Anexo (información adicional recomendada, art. 15.2 de la Orden)
 
-**Cómo cumple el sistema las especificaciones técnicas** (resumen):
+**2.a) Otras formas de contacto con la persona productora del sistema informático:**
+Nombre comercial: {{fabricante.marca}}. Teléfono y WhatsApp: {{fabricante.telefono}}. Correo electrónico:
+{{fabricante.email}}.
+
+**2.b) Direcciones de internet de la persona productora del sistema informático:**
+Sitio web: https://{{fabricante.web}}. Declaraciones responsables de todas las versiones:
+https://{{fabricante.web}}/tpv/declaracion-responsable/
+
+**2.c) Cómo cumple el sistema las especificaciones técnicas** (resumen):
 
 - Registro de facturación de alta o anulación generado en la misma transacción que la factura,
   con huella SHA-256 encadenada al registro anterior (arts. 7, 10, 11 y 13 de la Orden) y una sola
@@ -81,3 +91,8 @@ complete las especificaciones de dicha orden.
 - Numeración correlativa por serie y año; los documentos y los registros no se pueden modificar
   ni borrar (bloqueo en la base de datos).
 - Comprobación de la cadena de registros bajo demanda y automática.
+
+**2.d) Otra información:**
+{{fabricante.nombre}} ({{fabricante.marca}}) es también quien comercializa el sistema informático. Las
+características de cada instalación (número de instalación, versión y estado de VERI*FACTU) se consultan en el
+propio sistema, en «Acerca de».

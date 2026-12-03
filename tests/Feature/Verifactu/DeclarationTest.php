@@ -82,32 +82,70 @@ class DeclarationTest extends PosTestCase
         $this->assertCount(2, File::glob("{$out}/*.pdf"));
     }
 
-    public function test_the_tpv_shows_the_signed_one_of_its_version(): void
+    public function test_the_tpv_shows_and_downloads_the_signed_one_of_its_version(): void
     {
         config(['verifactu.system.version' => '1.1.5']);
         $about = fn () => $this->asWaiter()->getJson('/api/about')->assertOk();
-        $this->assertStringContainsString('(pendiente de firma)', $about()->json('declaration_html'));
-        $about()->assertJsonPath('declaration_signed', false);
-        $admin = User::factory()->role(UserRole::Admin)->create();
-        $this->actingAs($admin);
-        Livewire::test(About::class)->assertActionHidden('declaration');
+        $this->assertStringContainsString('(pendiente de firma)', $about()->json('declaration.html'));
+        $about()->assertJsonPath('declaration.signed', false);
+        $this->asWaiter()->get('/api/about/declaracion')->assertOk()->assertHeader('Content-Type', 'application/pdf');   // el texto, con «SIN FIRMAR»
 
-        File::ensureDirectoryExists("{$this->dir}/estado/declaraciones");
-        File::put("{$this->dir}/estado/declaraciones/1.1.4.md", 'la de otra versión');
-        $about()->assertJsonPath('declaration_signed', false);
-        File::put("{$this->dir}/estado/declaraciones/1.1.5.md", "1.1.5\n\n5 de diciembre de 2026");
-        File::put("{$this->dir}/estado/declaraciones/1.1.5.pdf", self::SIGNED);
-        $about()->assertJsonPath('declaration_signed', true);
-        $this->assertStringContainsString('5 de diciembre de 2026', $about()->json('declaration_html'));
-        $this->actingAs($admin);
-        Livewire::test(About::class)->assertActionVisible('declaration')->callAction('declaration')->assertFileDownloaded('declaracion-responsable-1.1.5.pdf');
+        $this->deliver('1.1.5');
+        $about()->assertJsonPath('declaration.signed', true);
+        $this->assertStringContainsString('texto firmado de la 1.1.5', $about()->json('declaration.html'));
+        $pdf = $this->asWaiter()->get('/api/about/declaracion?descargar=1')->assertOk();
+        $this->assertSame(self::SIGNED.'1.1.5', $pdf->getContent());
+        $this->assertStringContainsString('attachment; filename="declaracion-responsable-icorebyte-tpv-1.1.5.pdf"', $pdf->headers->get('Content-Disposition'));
+        $this->actingAs(User::factory()->role(UserRole::Admin)->create());
+        Livewire::test(About::class)->assertSee('Firmada')->callAction('declaration')->assertFileDownloaded('declaracion-responsable-icorebyte-tpv-1.1.5.pdf');
     }
 
-    public function test_the_real_text_has_the_producer_data(): void
+    public function test_it_keeps_the_declarations_of_the_previous_versions_of_this_machine(): void
     {
-        $text = File::get(base_path('docs/verifactu/declaracion-responsable.md'));
-        $this->assertStringContainsString('Carretera de Palamós 57, bajos, local. 17220 Sant Feliu de Guíxols (Girona). España.', $text);
-        $this->assertStringContainsString("\n{{version}}\n", $text);
-        $this->assertStringContainsString('{{fecha}}, en Sant Feliu de Guíxols', $text);
+        config(['verifactu.system.version' => '1.2.0']);
+        foreach (['1.1.5', '1.1.7', '1.2.0'] as $v) {
+            $this->deliver($v);   // la 1.1.7 llegó pero no se instaló
+        }
+        File::put("{$this->dir}/estado/versiones.txt", "1.1.5 2026-12-10T10:00:00+01:00\n1.1.6 2026-12-20T10:00:00+01:00\nbasura\n1.2.0 2027-01-09T10:00:00+01:00\n");
+
+        $this->asWaiter()->getJson('/api/about')->assertJsonPath('declaration.history', [
+            ['version' => '1.1.6', 'installed_at' => '2026-12-20', 'signed' => false],
+            ['version' => '1.1.5', 'installed_at' => '2026-12-10', 'signed' => true],
+        ]);
+        $this->assertSame(self::SIGNED.'1.1.5', $this->asWaiter()->get('/api/about/declaracion/1.1.5')->assertOk()->getContent());
+        foreach (['1.1.6', '1.1.7', '9.9.9', '..%2F..%2F.env'] as $bad) {
+            $this->asWaiter()->get("/api/about/declaracion/{$bad}")->assertNotFound();
+        }
+        $this->actingAs(User::factory()->role(UserRole::Manager)->create());
+        Livewire::test(About::class)->assertSee('instalada el 10/12/2026')
+            ->call('downloadDeclaration', '1.1.5')->assertFileDownloaded('declaracion-responsable-icorebyte-tpv-1.1.5.pdf');
+        Livewire::test(About::class)->call('downloadDeclaration', '../../x')->assertNotFound();
+    }
+
+    private function deliver(string $version): void
+    {
+        File::ensureDirectoryExists("{$this->dir}/estado/declaraciones");
+        File::put("{$this->dir}/estado/declaraciones/{$version}.md", "texto firmado de la {$version}");
+        File::put("{$this->dir}/estado/declaraciones/{$version}.pdf", self::SIGNED.$version);
+    }
+
+    /** Orden HAC/1177/2024, art. 15.1 (a-l, en ese orden y con su texto) y 15.2 (anexo recomendado). */
+    public function test_the_real_text_has_everything_the_order_requires_and_no_gaps(): void
+    {
+        $real = File::get(base_path('docs/verifactu/declaracion-responsable.md'));
+        $text = SystemDeclaration::fill($real, '1.1.5', Carbon::parse('2026-12-10'));
+        $this->assertStringStartsWith("# DECLARACIÓN RESPONSABLE DEL SISTEMA INFORMÁTICO DE FACTURACIÓN\n", $text);
+        $at = 0;
+        foreach ([...array_map(fn ($l) => "**1.{$l})", range('a', 'l')), '**2.a)', '**2.b)', '**2.c)', '**2.d)'] as $item) {
+            $this->assertNotFalse($next = strpos($text, $item, $at), "Falta {$item} o está desordenado.");
+            $at = $next;
+        }
+        foreach (["\niCOREBYTE TPV\n", "\nIC\n", "\n1.1.5\n", "\nAlex Valishin Abubekirov\n", "\n49298273G\n",
+            'Carretera de Palamós, 57, bajos, local — 17220 Sant Feliu de Guíxols (Girona). España.',
+            'Fecha: 10 de diciembre de 2026.', 'Lugar: Sant Feliu de Guíxols (Girona), España.',
+            'artículo 29.2.j) de la Ley 58/2003', 'Real Decreto 1007/2023', 'Orden HAC/1177/2024', 'info@icorebyte.com'] as $needed) {
+            $this->assertStringContainsString($needed, $text);
+        }
+        $this->assertStringNotContainsString('{{', $text);
     }
 }

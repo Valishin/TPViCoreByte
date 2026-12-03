@@ -178,12 +178,12 @@ requerimientos. Estimación: **20–30 jornadas**. No la recomiendo: con la moda
 | Requisito (RRSIF 13; OM 15) | Cómo lo cumplimos | Estado |
 |---|---|---|
 | Visible dentro del sistema | «Acerca de», en la caja y en /admin (`SystemDeclaration`) | ✓ |
-| Contenido: nombre, código, versión, componentes, productor, NIF, dirección… | `docs/verifactu/declaracion-responsable.md` | ⚠ borrador: falta confirmar el código postal |
+| Contenido: nombre, código, versión, componentes, productor, NIF, dirección… (OM 15.1) y anexo (otros contactos y webs) | `docs/verifactu/declaracion-responsable.md`; los datos del productor salen de `config/fabricante.php` | ⚠ completo, pero borrador hasta que lo revise el asesor |
 | Versión concreta | Sale de `APP_VERSION`, la misma de `tpv-publicar` y la que va en cada registro | ✓ |
-| Fecha y lugar de firma | La fecha está sin rellenar | ✗ |
-| **Cada versión publicada lleva la suya**, por pequeño que sea el cambio (FAQ de la Sede) | `tpv-publicar` ni la genera, ni la exige, ni la archiva | ✗ |
-| Disponible también fuera del programa (PDF, papel o web) | No existe | ✗ |
-| El productor conserva las de todas las versiones | Solo quedan en el historial de git, sin fecha ni firma | ✗ |
+| Fecha y lugar de firma | Los pone `tpv:declaracion X.Y.Z` al preparar la de cada versión | ✓ |
+| **Cada versión publicada lleva la suya**, por pequeño que sea el cambio (FAQ de la Sede) | `tpv-desplegar` no instala una versión en un cliente sin su declaración firmada | ✓ (falta firmar la primera) |
+| Disponible también fuera del programa (PDF, papel o web) | PDF desde «Acerca de»; página para icorebyte.com en `docs/verifactu/web-icorebyte.md` | ⚠ falta publicar la web |
+| El productor conserva las de todas las versiones | `docs/verifactu/declaraciones/` en git; en el equipo, el histórico de las instaladas en «Acerca de» | ✓ |
 | Solo en sistemas que cumplen (FAQ 3) | Se muestra también con VERI*FACTU apagado | ⚠ duda legal 1 |
 
 ### 4.8 Numeración, fechas, NIF e IVA

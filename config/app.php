@@ -63,6 +63,7 @@ return [
     // en /estado, y la versión va en cada registro de VERI*FACTU. En desarrollo: dev.
     'version' => env('APP_VERSION') ?: 'dev',
     'commit' => env('APP_COMMIT'),
+    'release_date' => env('APP_DATE') ?: null,   // fecha del commit publicado (AAAA-MM-DD)
 
     /*
     |--------------------------------------------------------------------------
