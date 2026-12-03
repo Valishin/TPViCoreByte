@@ -12,7 +12,11 @@ vi.mock('@/services/pos', () => ({
     errorMessage: (e) => e?.response?.data?.message ?? e?.message ?? 'error',
 }));
 
+vi.mock('@/utils/updateScreen', () => ({ goToRestartScreen: vi.fn() }));
+
 import pos from '@/services/pos';
+import { goToRestartScreen } from '@/utils/updateScreen';
+import { useUiStore } from '@/stores/ui';
 import PowerDialog from '@/components/PowerDialog.vue';
 import { resetLayers } from '@/composables/useLayer';
 import { useAuthorizeStore } from '@/stores/authorize';
@@ -61,6 +65,34 @@ describe('Apagar / reiniciar la TPV', () => {
         expect(text()).toContain('Apagando…');
         byText('Apagando').click();
         expect(pos.powerOff).toHaveBeenCalledTimes(1);
+    });
+
+    it('«Reiniciar»: solo la aplicación; va a «Reiniciando la TPV…»', async () => {
+        pos.powerStatus.mockResolvedValueOnce({ cash_open: true, open_orders: 0, update_in_progress: false, local: true });
+        pos.powerOff.mockResolvedValueOnce({ accion: 'reiniciar' });
+        await open('reiniciar');
+        expect(text()).toContain('Se reiniciará la aplicación TPV (no el equipo). Tardará menos de un minuto.');
+        expect(text()).toContain('no se pierde nada, seguirán así al volver.');
+        byText('Reiniciar').click();
+        await flushPromises();
+        expect(goToRestartScreen).toHaveBeenCalledTimes(1);
+        expect(useUiStore().powerOff).toBeFalsy();
+    });
+
+    it('«Apagar»: aunque no haya tiempo real, la pantalla lo dice', async () => {
+        pos.powerOff.mockResolvedValueOnce({ accion: 'apagar' });
+        await open();
+        byText('Apagar').click();
+        await flushPromises();
+        expect(useUiStore().powerOff).toBe(true);
+        expect(goToRestartScreen).not.toHaveBeenCalled();
+    });
+
+    it('con una restauración en marcha tampoco deja', async () => {
+        pos.powerStatus.mockResolvedValueOnce({ cash_open: false, open_orders: 0, update_in_progress: false, restore_in_progress: true, local: true });
+        await open('reiniciar');
+        expect(text()).toContain('Hay una restauración de copia en marcha; espera a que termine.');
+        expect(byText('Reiniciar').disabled).toBe(true);
     });
 
     it('si falla: se vuelven a habilitar y se ve el error', async () => {

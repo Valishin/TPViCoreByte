@@ -1,4 +1,4 @@
-import { goToUpdateScreen } from '@/utils/updateScreen';
+import { goToRestartScreen, goToUpdateScreen } from '@/utils/updateScreen';
 import { defineStore } from 'pinia';
 import echo from '@/services/echo';
 import { useFloorStore } from './floor';
@@ -43,8 +43,12 @@ export const useRealtimeStore = defineStore('realtime', {
 
             // El equipo se va a actualizar: todas las pantallas a «Actualizando» (también repartidores).
             echo.private('pos').listen('.update.starting', () => goToUpdateScreen());
-            // El equipo se apaga o reinicia: todas las pantallas lo dicen (después dejará de responder).
-            echo.private('pos').listen('.equipo.apagando', (e) => (useUiStore().powerOff = e.accion === 'reiniciar' ? 'reiniciar' : 'apagar'));
+            // El equipo se apaga: todas las pantallas lo dicen (después dejará de responder). Si solo
+            // se reinicia la TPV: a «Reiniciando la TPV…», que vuelve sola al PIN.
+            echo.private('pos').listen('.equipo.apagando', (e) => {
+                if (e.accion === 'reiniciar') goToRestartScreen();
+                else useUiStore().powerOff = true;
+            });
 
             // Repartidor: solo le interesan sus repartos ("Mis repartos" vigila takeaway.version).
             if (useSessionStore().isCourier) {

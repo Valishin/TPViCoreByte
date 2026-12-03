@@ -34,9 +34,9 @@ class PowerController extends Controller
             'authorization_token' => ['nullable', 'string'],
         ]);
         abort_unless(LocalRequest::fromEquipment($request), 403, 'Solo se puede apagar o reiniciar desde la caja del propio equipo.');
-        // Antes de gastar la autorización: con una actualización en marcha, no.
-        if ($this->power->status()['update_in_progress']) {
-            return response()->json(['message' => 'Hay una actualización en marcha; espera a que termine.', 'code' => 'update_in_progress'], 409);
+        // Antes de gastar la autorización: con una actualización o una restauración en marcha, no.
+        if ($reason = $this->power->blockedBy()) {
+            return response()->json(['message' => $reason, 'code' => 'update_in_progress'], 409);
         }
         $manager = $authorization->require(AuthorizationAction::PowerOff, $request->user(), $data['authorization_token'] ?? null);
         $this->power->request($data['accion'], $request->user(), $manager);

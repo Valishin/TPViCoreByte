@@ -23,7 +23,11 @@ if [ "$1" = compose ]; then
         stop)   # parado a mano: Docker no lo arranca al encender (unless-stopped)
             [ $# -gt 0 ] || set -- $(services)
             mkdir -p "$F/parado"; for s in "$@"; do rm -f "$F/run/$s"; touch "$F/parado/$s"; done; exit 0 ;;
-        restart) rm -f "$F/colgada"; exit 0 ;;
+        restart)   # para y arranca: no quedan como parados a mano
+            [ -z "${FAKE_RESTART_FAIL:-}" ] || { rm -f "$F/run/app"; echo "restart falló" >&2; exit 1; }
+            for s in "$@"; do echo "$(envv TPV_VERSION)" > "$F/run/$s"; rm -f "$F/parado/$s"; done
+            cp "${TPV_DIR:-/opt/tpv}/estado/energia.json" "$F/energia-durante" 2>/dev/null
+            rm -f "$F/colgada"; exit 0 ;;
         up)
             list=(); orphans=0
             [ ! -f "$F/up-falla" ] || { rm -f "$F/up-falla"; echo "dependency failed to start" >&2; exit 1; }

@@ -3,12 +3,19 @@
 # /opt/tpv/host/actualizacion/energia.json y systemd lanza esto (tpv-energia.path).
 #
 #   1. Recoge la orden (como la carpeta es de la app: solo un fichero normal, máx. 4 KB) y la borra.
-#   2. Con una actualización en marcha, no hace nada (lo deja en estado/energia.json).
+#   2. Con una actualización o una restauración en marcha, no hace nada (estado/energia.json). Toma
+#      el mismo bloqueo que tpv-update: nada puede empezar mientras tanto.
 #   3. Espera a que terminen la cola y la impresión (máx. TPV_ENERGIA_ESPERA s, 60 por defecto).
+#
+# «Reiniciar TPV» — solo la aplicación, no el equipo:
+#   4. docker compose restart de los servicios de la app. Ni la base de datos ni «puerta», que
+#      enseña «Reiniciando la TPV…» mientras tanto (lee estado/energia.json).
+#   5. Cuando responde, cierra Chromium: tpv-kiosk lo vuelve a abrir, en la pantalla de PIN.
+# «Apagar TPV» — el equipo:
 #   4. Cierra Chromium (cierre limpio: sin «¿Restaurar páginas?» al encender).
-#   5. systemctl poweroff/reboot, SIN «docker compose stop»: al apagarse el equipo, Docker para
-#      los contenedores de forma ordenada (cada uno con su plazo) y los arranca al encender. Si
-#      los parásemos nosotros quedarían como «parados a mano» y Docker no los volvería a arrancar
+#   5. systemctl poweroff, SIN «docker compose stop»: al apagarse el equipo, Docker para los
+#      contenedores de forma ordenada (cada uno con su plazo) y los arranca al encender. Si los
+#      parásemos nosotros quedarían como «parados a mano» y Docker no los volvería a arrancar
 #      (restart: unless-stopped). Por si acaso, lo vigila tpv-salud.
 # Funciona en cualquier PC con Debian 13 (TPV en /opt/tpv o TPV_DIR).
 set -uo pipefail
@@ -40,8 +47,14 @@ who="$(printf '%s' "$request" | sed -nE 's/.*"por"[[:space:]]*:[[:space:]]*"([^"
 [ -n "$action" ] || { log "Energía: orden no válida, ignorada."; exit 0; }
 
 mkdir -p "$TPV_DIR/estado"
-# Con una actualización en marcha, no (la app ya lo comprueba; esto es por si acaso).
-if [ -f "$TPV_DIR/estado/en-curso.json" ] || ! (exec 9>"$TPV_DIR/estado/.lock"; flock -n 9); then
+# Con una actualización o una restauración en marcha, no (la app ya lo comprueba; por si acaso).
+if [ -f "$TPV_DIR/estado/restaurando" ]; then
+    log "Energía: «$action» pedido por ${who:-?}, pero hay una restauración en marcha: no se hace."
+    state rechazada "$action" "Hay una restauración de copia en marcha; espera a que termine."
+    exit 0
+fi
+exec 9>"$TPV_DIR/estado/.lock"
+if [ -f "$TPV_DIR/estado/en-curso.json" ] || ! flock -n 9; then
     log "Energía: «$action» pedido por ${who:-?}, pero hay una actualización en marcha: no se hace."
     state rechazada "$action" "Hay una actualización en marcha; espera a que termine."
     exit 0
@@ -61,17 +74,43 @@ while [ "$waited" -lt "$WAIT" ]; do
     [ -z "$pending" ] || [ "$pending" = 0 ] && break
     sleep "$POLL"; waited=$((waited + POLL))
 done
-[ "$waited" -lt "$WAIT" ] || log "Energía: quedan trabajos en la cola tras ${WAIT} s; se guardan y siguen al encender."
+[ "$waited" -lt "$WAIT" ] || log "Energía: quedan trabajos en la cola tras ${WAIT} s; se guardan y siguen al volver."
 
-pkill -TERM -f "$KIOSK_BROWSER" 2>/dev/null
-for _ in 1 2 3 4 5 6 7 8 9 10; do
-    pgrep -f "$KIOSK_BROWSER" >/dev/null 2>&1 || break
-    sleep 1
-done
+close_browser() {
+    pkill -TERM -f "$KIOSK_BROWSER" 2>/dev/null
+    for _ in 1 2 3 4 5 6 7 8 9 10; do
+        pgrep -f "$KIOSK_BROWSER" >/dev/null 2>&1 || break
+        sleep 1
+    done
+}
 
-if [ "$action" = reiniciar ]; then order=reboot; log "Energía: reiniciando."; else order=poweroff; log "Energía: apagando."; fi
-if ! "$SYSTEMCTL" "$order"; then
-    log "Energía: systemctl $order ha fallado; la TPV sigue en marcha."
+if [ "$action" = reiniciar ]; then
+    services="$(compose config --services 2>/dev/null | grep -vxE 'pgsql|puerta' | tr '\n' ' ')"
+    log "Energía: reiniciando la aplicación (${services% }), no el equipo."
+    # shellcheck disable=SC2086  # una palabra por servicio
+    out="$(compose restart $services 2>&1)" || log "Energía: docker compose restart ha fallado: $(tail -3 <<<"$out" | tr '\n' ' ')"
+    compose up -d --no-recreate >/dev/null 2>&1      # por si algo estaba parado de antes
+    port="$(grep -E '^APP_HTTP_PORT=' .env | tail -1 | cut -d= -f2- | tr -dc '0-9')"
+    deadline=$((SECONDS + ${TPV_ENERGIA_SALUD:-120})); up=0
+    while [ "$SECONDS" -lt "$deadline" ]; do
+        curl -fsS -o /dev/null --max-time 5 "http://localhost:${port:-80}/api/health" 2>/dev/null && { up=1; break; }
+        sleep "$POLL"
+    done
+    if [ "$up" = 0 ]; then
+        log "Energía: ✗ la TPV no responde tras reiniciarla; sigue intentándolo tpv-salud."
+        state error "$action" "La TPV no responde tras reiniciarla."
+        exit 1
+    fi
+    close_browser
+    log "Energía: ✓ aplicación reiniciada."
+    state ok "$action" ""
+    exit 0
+fi
+
+close_browser
+log "Energía: apagando."
+if ! "$SYSTEMCTL" poweroff; then
+    log "Energía: systemctl poweroff ha fallado; la TPV sigue en marcha."
     state error "$action" "El equipo no ha podido apagarse."
     exit 1                  # vuelve el kiosko: los contenedores siguen en marcha
 fi

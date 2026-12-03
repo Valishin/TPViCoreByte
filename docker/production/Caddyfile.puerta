@@ -31,6 +31,14 @@
 		file_server
 	}
 
+	# «Reiniciar TPV» en marcha (lo escribe tpv-energia).
+	handle /actualizando/energia.json {
+		root * /var/tpv/estado
+		rewrite * /energia.json
+		header Cache-Control no-store
+		file_server
+	}
+
 	# Teléfono de soporte para la pantalla de «no arranca» (TPV_SUPPORT_PHONE del .env).
 	handle /actualizando/soporte {
 		header Content-Type "text/plain; charset=utf-8"

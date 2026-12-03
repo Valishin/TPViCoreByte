@@ -2,7 +2,7 @@
 
 namespace App\Events\Pos;
 
-/** El equipo se va a apagar o reiniciar («Apagar TPV» en la caja): las demás pantallas lo avisan. */
+/** El equipo se va a apagar («Apagar TPV») o se reinicia la aplicación («Reiniciar TPV»): todas las pantallas lo enseñan. */
 class EquipmentPowerOff extends PosEvent
 {
     public function __construct(public string $accion) {}

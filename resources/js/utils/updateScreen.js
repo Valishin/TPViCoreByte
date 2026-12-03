@@ -12,6 +12,14 @@ export function goToUpdateScreen() {
     window.location.assign(updateScreenUrl());
 }
 
+/** «Reiniciar TPV»: a la pantalla de «puerta», que vuelve sola al PIN cuando la TPV está lista. */
+export const RESTART_URL = '/actualizando/?desde=/&motivo=reiniciar';
+
+export function goToRestartScreen() {
+    if (window.location.pathname.startsWith('/actualizando')) return;
+    window.location.assign(RESTART_URL);
+}
+
 export function isUpdateResponse(response) {
     return response?.status === 503 && Boolean(response.headers?.['x-tpv-actualizando']);
 }

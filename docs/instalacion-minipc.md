@@ -481,12 +481,16 @@ sudo tpv-update --estado                             # resultado de la última
 
 En la caja del propio equipo, **⚙ Ajustes → Apagar TPV** (o **Reiniciar TPV**), al final.
 Encargado o admin (un camarero, con el PIN del encargado). Si hay caja o pedidos abiertos lo
-avisa, pero deja apagar: no se pierde nada y siguen así al encender. Con una actualización en
-marcha no apaga.
-- El equipo espera a que terminen la cola y la impresión (como mucho 60 s), cierra Chromium y
-  se apaga o reinicia (`tpv-energia`). Docker para los contenedores al apagarse y los arranca
-  al encender. Los móviles ven «La TPV se está
-  apagando». Queda en la auditoría quién lo hizo.
+avisa, pero deja hacerlo: no se pierde nada. Con una actualización o una restauración en marcha,
+no deja. Los dos esperan antes a que terminen la cola y la impresión (como mucho 60 s), y queda
+en la auditoría quién lo hizo.
+- **Reiniciar TPV** reinicia solo la aplicación, no el equipo (menos de un minuto). La caja y los
+  móviles ven «Reiniciando la TPV…» y vuelven solos a la pantalla de PIN.
+- **Apagar TPV** apaga el equipo. Docker para los contenedores al apagarse y los arranca al
+  encender. Los móviles ven «La TPV se está apagando».
+- **Siempre se vuelve a entrar con PIN**: al arrancar la aplicación (encendido, reinicio,
+  actualización) y al pulsar cualquiera de los dos, el servidor cierra todas las sesiones de la
+  TPV, también las de los móviles. Las de /admin no.
 - Solo sale y solo funciona en el propio equipo (entrando por `http://localhost`); desde un
   móvil o por la red, no. Si en un equipo concreto dijera «Solo se puede apagar… desde la caja
   del propio equipo» estando en la caja, abre `http://localhost/api/equipo/energia` (con la

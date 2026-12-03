@@ -1,9 +1,9 @@
-# Apagado o reinicio ordenado (ver tpv-energia).
+# Apagar el equipo o reiniciar la aplicación, en orden (ver tpv-energia).
 [Unit]
-Description=TPV: apagar o reiniciar el equipo (pedido desde la caja)
+Description=TPV: apagar el equipo o reiniciar la aplicación (pedido desde la caja)
 After=docker.service
 
 [Service]
 Type=oneshot
 ExecStart=/usr/local/sbin/tpv-energia
-TimeoutStartSec=300
+TimeoutStartSec=420

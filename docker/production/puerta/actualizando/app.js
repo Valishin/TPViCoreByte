@@ -15,6 +15,10 @@ export const PHASES = [
 export const GIVE_UP_MS = 5 * 60 * 1000;
 /** El resultado de una actualización deja de contar pasado este tiempo (progreso.json no se borra). */
 export const RESULT_TTL_MS = 10 * 60 * 1000;
+/** «Reiniciar TPV»: un «en curso» más viejo que esto se quedó a medias (corte de luz…) y no cuenta. */
+export const RESTART_TTL_MS = 6 * 60 * 1000;
+/** Recién pedido, el equipo puede tardar unos segundos en empezar. */
+export const RESTART_WAIT_MS = 20 * 1000;
 export const SUPPORT_PHONE = '678 758 210';
 
 const pad = (n) => String(n).padStart(2, '0');
@@ -36,11 +40,21 @@ export function returnUrl(search) {
 }
 
 /**
+ * ¿Se está reiniciando la TPV? energia: el JSON de tpv-energia; serverNow: la hora del equipo (la
+ * de un móvil puede no coincidir); asked: se viene de pulsar «Reiniciar TPV»; waited: hace cuánto.
+ */
+export function isRestarting(energia, serverNow, asked, waited) {
+    const running = energia?.accion === 'reiniciar' && energia.estado === 'en_curso' && serverNow - Date.parse(energia.at) < RESTART_TTL_MS;
+    return running || (asked && waited < RESTART_WAIT_MS);
+}
+
+/**
  * Qué enseñar. progreso: el JSON de tpv-update (o null); appUp: /api/health responde;
+ * restarting: se está reiniciando la aplicación («Reiniciar TPV»);
  * downSince: desde cuándo no responde la app; phone: teléfono de soporte.
  * @returns {{ kind, title, warn, msg, percent, steps, time, goHome, showBack }}
  */
-export function view(progreso, appUp, now, pageStart, downSince = pageStart, phone = SUPPORT_PHONE) {
+export function view(progreso, appUp, now, pageStart, downSince = pageStart, phone = SUPPORT_PHONE, restarting = false) {
     let p = progreso && typeof progreso === 'object' ? progreso : null;
     // Una actualización ya terminada hace rato no explica que ahora no responda.
     if (p && p.estado !== 'en_curso' && now - Date.parse(p.actualizado) > RESULT_TTL_MS) p = null;
@@ -62,6 +76,12 @@ export function view(progreso, appUp, now, pageStart, downSince = pageStart, pho
             percent: current < 0 ? 3 : Math.round(((current + 0.5) / PHASES.length) * 100),
             steps: steps('current'),
             time, goHome: false, showBack: false,
+        };
+    }
+    if (restarting) {
+        return {
+            kind: 'restart', title: 'Reiniciando la TPV…', warn: '', msg: 'Tardará menos de un minuto. Volverá sola a la pantalla de PIN.',
+            percent: 0, steps: [], time: `Tiempo: ${elapsed(now - pageStart)}`, goHome: false, showBack: false,
         };
     }
     if (p?.estado === 'ok') {
@@ -94,7 +114,7 @@ export function view(progreso, appUp, now, pageStart, downSince = pageStart, pho
 async function getJson(url) {
     try {
         const r = await fetch(url, { cache: 'no-store', headers: { Accept: 'application/json' } });
-        return r.ok ? { ok: true, data: await r.json().catch(() => null) } : { ok: false, data: null };
+        return { ok: r.ok, data: r.ok ? await r.json().catch(() => null) : null, date: Date.parse(r.headers.get('Date')) };
     } catch {
         return { ok: false, data: null };
     }
@@ -106,6 +126,7 @@ function start() {
     const $ = (sel) => root.querySelector(sel);
     const pageStart = Date.now();
     const back = returnUrl(location.search);
+    const asked = new URLSearchParams(location.search).get('motivo') === 'reiniciar';
     let failedSince = null;
     const goBack = () => location.replace(back);
     $('[data-back]').addEventListener('click', goBack);
@@ -113,13 +134,15 @@ function start() {
     let progreso = null;
     let appUp = false;
     let downSince = pageStart;
+    let restarting = asked;
+    let restartSeen = false;
     let phone = SUPPORT_PHONE;
     fetch('/actualizando/soporte', { cache: 'no-store' })
         .then((r) => (r.ok ? r.text() : ''))
         .then((t) => { phone = t.trim() || phone; })
         .catch(() => {});
     const render = () => {
-        const v = view(progreso, appUp, Date.now(), pageStart, downSince, phone);
+        const v = view(progreso, appUp, Date.now(), pageStart, downSince, phone, restarting);
         root.className = `u u--${v.kind}`;
         $('[data-title]').textContent = v.title;
         $('[data-warn]').textContent = v.warn;
@@ -127,7 +150,7 @@ function start() {
         $('[data-msg]').textContent = v.msg;
         $('[data-time]').textContent = v.time;
         $('[data-fill]').style.width = `${v.percent}%`;
-        $('[data-bar]').hidden = v.kind === 'down' || v.kind === 'stuck';
+        $('[data-bar]').hidden = ['down', 'stuck', 'restart'].includes(v.kind);
         $('[data-bar]').setAttribute('aria-valuenow', String(v.percent));
         $('[data-steps]').replaceChildren(...v.steps.map((s) => {
             const li = document.createElement('li');
@@ -144,11 +167,15 @@ function start() {
         }
     };
     const poll = async () => {
-        const [p, h] = await Promise.all([getJson('/actualizando/progreso.json'), getJson('/api/health')]);
+        const [p, e, h] = await Promise.all([getJson('/actualizando/progreso.json'), getJson('/actualizando/energia.json'), getJson('/api/health')]);
         progreso = p.data;
         appUp = h.ok;
+        const now = Date.now();
+        restarting = isRestarting(e.data, Number.isFinite(e.date) ? e.date : now, asked && !restartSeen, now - pageStart);
+        // Ya ha empezado: desde aquí manda lo que diga el equipo.
+        if (e.data?.accion === 'reiniciar' && e.data.estado === 'en_curso' && restarting) restartSeen = true;
         // Mientras se actualiza no cuenta como «no arranca».
-        if (appUp || progreso?.estado === 'en_curso') downSince = Date.now();
+        if (appUp || restarting || progreso?.estado === 'en_curso') downSince = Date.now();
         render();
     };
     poll();

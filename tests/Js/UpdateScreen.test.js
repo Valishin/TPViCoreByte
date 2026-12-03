@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { GIVE_UP_MS, PHASES, elapsed, returnUrl, safeReturn, view } from '../../docker/production/puerta/actualizando/app.js';
+import { GIVE_UP_MS, PHASES, RESTART_TTL_MS, RESTART_WAIT_MS, elapsed, isRestarting, returnUrl, safeReturn, view } from '../../docker/production/puerta/actualizando/app.js';
 import { isUpdateResponse, updateScreenUrl } from '@/utils/updateScreen';
 
 const now = Date.parse('2026-12-02T10:03:05Z');
@@ -51,6 +51,26 @@ describe('Pantalla «Actualizando» (puerta)', () => {
         const ok = { estado: 'ok', version: '1.3.0', actualizado: '2026-12-02T10:00:00Z' };
         expect(view(ok, false, start + 60_000, start).kind).toBe('ok');
         expect(view(ok, false, start + 24 * 3600_000, start).kind).toBe('stuck');
+    });
+
+    it('«Reiniciar TPV»: «Reiniciando…» hasta que el equipo termina, aunque la app aún responda', () => {
+        const at = '2026-12-02T10:00:00Z';
+        const t = Date.parse(at);
+        const running = { accion: 'reiniciar', estado: 'en_curso', at };
+        // Recién pulsado, antes de que el equipo empiece; pero no para siempre (pudo rechazarse).
+        expect(isRestarting(null, t, true, 1000)).toBe(true);
+        expect(isRestarting(null, t, true, RESTART_WAIT_MS)).toBe(false);
+        // Un móvil que llega sin haberlo pedido.
+        expect(isRestarting(running, t + 30_000, false, 0)).toBe(true);
+        expect(isRestarting({ ...running, estado: 'ok' }, t + 40_000, false, 60_000)).toBe(false);
+        expect(isRestarting({ ...running, accion: 'apagar' }, t, false, 0)).toBe(false);
+        // Se quedó a medias (corte de luz): no deja la pantalla atascada.
+        expect(isRestarting(running, t + RESTART_TTL_MS, false, 0)).toBe(false);
+
+        const v = view(null, true, now, start, start, '', true);
+        expect(v.title).toBe('Reiniciando la TPV…');
+        expect(v.goHome).toBe(false);
+        expect(view(null, true, now, start).goHome).toBe(true);
     });
 
     it('conserva ?kiosk=1 al volver', () => {

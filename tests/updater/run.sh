@@ -377,7 +377,7 @@ export TPV_APAGANDO=/tmp/tpv-apagando
 energia() { # energia <json de la orden>
     rm -f /tmp/systemctl-llamadas "$TPV_APAGANDO"; touch "$FAKE/chromium"
     mkdir -p "$TPV_DIR/host/actualizacion"; [ -n "$1" ] && printf '%s' "$1" > "$TPV_DIR/host/actualizacion/energia.json"
-    OUT="$(SYSTEMCTL=/fakebin/systemctl TPV_ENERGIA_POLL=1 TPV_ENERGIA_ESPERA="${ESPERA:-5}" bash "$ENERGIA" 2>&1)"; CODE=$?
+    OUT="$(SYSTEMCTL=/fakebin/systemctl TPV_ENERGIA_POLL=1 TPV_ENERGIA_SALUD=3 TPV_ENERGIA_ESPERA="${ESPERA:-5}" bash "$ENERGIA" 2>&1)"; CODE=$?
 }
 setup; : > "$FAKE/llamadas"
 FAKE_COLA="2 1 0" energia '{"accion":"apagar","por":"Marta","at":"x"}'
@@ -386,9 +386,6 @@ check "NUNCA para los contenedores a mano (no volverían al encender)" '! grep -
 check "…en orden: la cola, cerrar Chromium (cierre limpio, TERM) y apagar" 'awk "/cola-pendiente/{c=NR} /pkill -TERM/{k=NR} /systemctl poweroff/{s=NR} END{exit !(c && k && s && c<k && k<s)}" "$FAKE/llamadas"'
 check "…y el kiosko no lo relanza mientras se apaga" '[ -e "$TPV_APAGANDO" ]'
 check "la orden se recoge (se borra) y se registra quién" '[ ! -e "$TPV_DIR/host/actualizacion/energia.json" ] && grep -q "apagar pedido por Marta" "$TPV_DIR/estado/actualizaciones.log"'
-setup; rm -f "$FAKE/cola-i"
-energia '{"accion":"reiniciar","por":"Marta"}'
-check "reiniciar: systemctl reboot" 'grep -qx reboot /tmp/systemctl-llamadas'
 setup; rm -f "$FAKE/cola-i"
 FAKE_COLA="3" ESPERA=2 energia '{"accion":"apagar","por":"Marta"}'
 check "cola que no se vacía: no espera para siempre (y lo registra)" 'grep -qx poweroff /tmp/systemctl-llamadas && grep -q "quedan trabajos en la cola" "$TPV_DIR/estado/actualizaciones.log"'
@@ -422,14 +419,54 @@ salud() { # una pasada del vigilante, 2 minutos después de la anterior
     OUT="$(SYSTEMCTL=/fakebin/systemctl TPV_SALUD_AHORA=$T TPV_SALUD_ENCENDIDO=$ENCENDIDO TPV_SALUD_ARRANQUE=$BOOT_ID bash "$SRC/scripts/host/tpv-salud" 2>&1)"; CODE=$?
 }
 ups() { grep -c "compose up" "$FAKE/llamadas"; }
+equipo; energia '{"accion":"apagar","por":"Marta"}'
+check "apagar: el equipo se apaga con todo parado" '[ -z "$(up_now)" ]'
+docker_al_encender
+check "apagar → encender: Docker arranca todos los servicios él solo" '[ "$(up_now)" = "$ALL" ]'
+: > "$FAKE/llamadas"; salud
+check "…y el vigilante no tiene que hacer nada" '[ "$CODE" = 0 ] && [ "$(ups)" = 0 ] && [ "$(jget "$SALUD" estado)" = ok ] && ! grep -q "Salud:" "$DIARIO"'
+
+echo "▸ Reiniciar TPV: solo la aplicación, no el equipo"
+equipo; FAKE_COLA="2 1 0" energia '{"accion":"reiniciar","por":"Marta"}'
+check "todos los servicios vuelven a estar arriba" '[ "$CODE" = 0 ] && [ "$(up_now)" = "$ALL" ]'
+check "…sin reiniciar ni apagar el equipo" '[ ! -e /tmp/systemctl-llamadas ]'
+check "…con restart, nunca con stop, y sin tocar la base de datos ni «puerta»" 'grep -qx "docker compose restart app reverb queue printing scheduler" "$FAKE/llamadas" && ! grep -qE "compose (stop|down|kill)" "$FAKE/llamadas"'
+check "…en orden: la cola, reiniciar y, cuando ya responde, Chromium" '[ "$(grep -c cola-pendiente "$FAKE/llamadas")" = 3 ] && awk "/cola-pendiente/{c=NR} /compose restart/{r=NR} /pkill -TERM/{k=NR} END{exit !(c && r && k && c<r && r<k)}" "$FAKE/llamadas"'
+check "«puerta» lo sabe mientras dura y al terminar" '[ "$(jget "$FAKE/energia-durante" estado)" = en_curso ] && [ "$(jget "$TPV_DIR/estado/energia.json" estado)" = ok ]'
+check "el kiosko puede volver a abrirse" '[ ! -e "$TPV_APAGANDO" ]'
+docker_al_encender
+check "si después se apaga y se enciende, siguen volviendo todos" '[ "$(up_now)" = "$ALL" ]'
+equipo; docker compose stop printing; energia '{"accion":"reiniciar","por":"Marta"}'
+check "si algo estaba parado, también vuelve" '[ "$(up_now)" = "$ALL" ]'
+equipo; FAKE_RESTART_FAIL=1 energia '{"accion":"reiniciar","por":"Marta"}'
+check "si restart falla, lo registra y levanta lo que falte" '[ "$(up_now)" = "$ALL" ] && grep -q "restart ha fallado" "$DIARIO"'
+equipo; FAKE_RESTART_FAIL=1; export FAKE_RESTART_FAIL; touch "$FAKE/up-falla"; energia '{"accion":"reiniciar","por":"Marta"}'; unset FAKE_RESTART_FAIL
+check "si no vuelve a responder: error, y queda para el vigilante" '[ "$CODE" = 1 ] && [ "$(jget "$TPV_DIR/estado/energia.json" estado)" = error ] && [ ! -e "$TPV_APAGANDO" ]'
+salud; check "…que la levanta" '[ "$(up_now)" = "$ALL" ]'
 for accion in apagar reiniciar; do
-    equipo; energia "{\"accion\":\"$accion\",\"por\":\"Marta\"}"
-    check "$accion: el equipo se apaga con todo parado" '[ -z "$(up_now)" ]'
-    docker_al_encender
-    check "$accion → encender: Docker arranca todos los servicios él solo" '[ "$(up_now)" = "$ALL" ]'
-    : > "$FAKE/llamadas"; salud
-    check "…y el vigilante no tiene que hacer nada" '[ "$CODE" = 0 ] && [ "$(ups)" = 0 ] && [ "$(jget "$SALUD" estado)" = ok ] && ! grep -q "Salud:" "$DIARIO"'
+    equipo; touch "$TPV_DIR/estado/restaurando"; : > "$FAKE/llamadas"; energia "{\"accion\":\"$accion\",\"por\":\"Marta\"}"
+    check "$accion con una restauración en marcha: no hace nada" '[ ! -e /tmp/systemctl-llamadas ] && ! grep -q "compose restart" "$FAKE/llamadas" && [ "$(jget "$TPV_DIR/estado/energia.json" estado)" = rechazada ]'
 done
+equipo; echo '{"fase":"migraciones","pid":1}' > "$TPV_DIR/estado/en-curso.json"; : > "$FAKE/llamadas"; energia '{"accion":"reiniciar","por":"Marta"}'
+check "reiniciar con una actualización en marcha: no hace nada" '! grep -q "compose restart" "$FAKE/llamadas" && [ "$(jget "$TPV_DIR/estado/energia.json" estado)" = rechazada ]'
+
+echo "▸ Al arrancar la app se cierran las sesiones de la TPV"
+mkdir -p /app /tmp/ep
+cat > /tmp/ep/php <<'SH'
+#!/bin/sh
+echo "php $*" >> /tmp/ep/log
+case "$*" in *cerrar-sesiones*) n=$(cat /tmp/ep/faltan 2>/dev/null || echo 0); [ "$n" = 0 ] || { echo $((n - 1)) > /tmp/ep/faltan; exit 1; } ;; esac
+SH
+printf '#!/bin/sh\necho "SERVIDOR" >> /tmp/ep/log\n' > /tmp/ep/frankenphp; chmod +x /tmp/ep/*
+arranca() { : > /tmp/ep/log; OUT="$(PATH="/tmp/ep:$PATH" TPV_DB_SLEEP=0 TPV_DB_TRIES=3 sh "$SRC/docker/production/entrypoint.sh" "$@" 2>&1)"; CODE=$?; }
+arranca frankenphp run
+check "antes de atender a nadie" 'awk "/cerrar-sesiones/{c=NR} /SERVIDOR/{s=NR} END{exit !(c && s && c<s)}" /tmp/ep/log'
+echo 2 > /tmp/ep/faltan; arranca frankenphp run
+check "si la base de datos aún no responde (recién encendido), la espera" '[ "$CODE" = 0 ] && grep -q SERVIDOR /tmp/ep/log && [ "$(grep -c cerrar-sesiones /tmp/ep/log)" = 3 ]'
+echo 99 > /tmp/ep/faltan; arranca frankenphp run
+check "si no llega a responder, no arranca con las sesiones de antes" '[ "$CODE" != 0 ] && ! grep -q SERVIDOR /tmp/ep/log'
+rm -f /tmp/ep/faltan; arranca php artisan queue:work
+check "las colas (que se reinician solas cada hora) no cierran la sesión a nadie" '! grep -q cerrar-sesiones /tmp/ep/log && grep -q queue:work /tmp/ep/log'
 
 echo "▸ Vigilante tpv-salud"
 equipo; docker compose stop; docker_al_encender
