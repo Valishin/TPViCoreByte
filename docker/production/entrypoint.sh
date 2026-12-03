@@ -25,6 +25,8 @@ if [ "${1:-}" = frankenphp ]; then
         fi
         sleep "${TPV_DB_SLEEP:-1}"
     done
+    # Últimos números emitidos, anotados fuera de la base de datos (protegen la numeración al restaurar una copia).
+    php artisan tpv:numeracion --sincronizar >/dev/null 2>&1 || true
 fi
 
 exec "$@"

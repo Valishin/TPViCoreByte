@@ -79,7 +79,7 @@ class CashSessionService
             // Z-26-0001: correlativo por año natural del cierre (hora de Madrid), contador bloqueado.
             $closedAt = now();
             $year = DocumentNumber::yearOf($closedAt);
-            $z = DocumentNumber::make('Z', $year, TicketNumberService::increment('z_counters', ['year' => $year]), self::Z_DIGITS);
+            $z = DocumentNumber::make('Z', $year, TicketNumberService::increment('z_counters', ['year' => $year], 'Z'), self::Z_DIGITS);
             $session->forceFill(['z_number' => $z->number, 'z_year' => $z->year, 'z_full_number' => $z->full]);
 
             $report = $this->reports->build($session, $countedCash, $notes);

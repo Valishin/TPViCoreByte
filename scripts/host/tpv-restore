@@ -94,6 +94,22 @@ if [ -n "$FILES" ]; then
         --entrypoint bash app -c 'set -o pipefail; age -d -i /restore/key /restore/files | tar -x --no-same-owner -C /app/storage/app'
 fi
 
+# Una copia de una versión anterior: al esquema de la versión instalada.
+echo "→ Comprobando la versión de los datos…"
+compose run --rm --no-deps -T app php artisan migrate --force </dev/null >/dev/null \
+    || echo "ATENCIÓN: las migraciones han fallado: docker compose exec app php artisan migrate --force" >&2
+
+# Lo emitido después de la copia ya está en la calle: la numeración sigue detrás, sin repetir números.
+# En este mismo equipo se sabe solo; en otro, se pregunta (con --yes queda el aviso en la caja y /admin).
+echo "→ Numeración de tickets, facturas y cierres Z…"
+NUMBERING=(php artisan tpv:numeracion --tras-restaurar)
+if [ "$YES" != 1 ] && [ -t 0 ]; then
+    compose run --rm --no-deps app "${NUMBERING[@]}" || NUMBERING_FAILED=1
+else
+    compose run --rm --no-deps -T app "${NUMBERING[@]}" --no-interaction </dev/null || NUMBERING_FAILED=1
+fi
+[ -z "${NUMBERING_FAILED:-}" ] || echo "ATENCIÓN: no se ha podido comprobar la numeración. Antes de vender: docker compose exec app php artisan tpv:numeracion --tras-restaurar" >&2
+
 echo "→ Arrancando…"
 rm -f estado/restaurando
 compose up -d >/dev/null

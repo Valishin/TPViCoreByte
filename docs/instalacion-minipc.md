@@ -329,9 +329,11 @@ para completar el paso de copias; lo ideal es disco aparte **y** destino remoto.
 **Restaurar desde el disco en un equipo nuevo:** instala el TPV, conecta el
 disco y, con la clave privada age en un USB:
 `age -d -i clave.txt tpv-…-cierre_z.claves.env.age` (las de la copia que vas a restaurar)
-→ copia esas claves en `/opt/tpv/.env` (sustituyendo las nuevas) y
+→ copia esas claves en `/opt/tpv/.env` (sustituyendo las nuevas; **el número de instalación de
+VERI\*FACTU no**: el equipo nuevo conserva el suyo) y
 `sudo docker compose -f /opt/tpv/compose.yaml up -d`; después
-`sudo tpv-restore <copia>.dump.age --identity clave.txt`. Restaura también los
+`sudo tpv-restore <copia>.dump.age --identity clave.txt`. Pregunta el último
+número emitido de cada serie: ten a mano los últimos tickets en papel. Restaura también los
 **archivos de esa misma copia** (`…archivos.tar.age` al lado; o `--files ruta`). (age:
 `sudo apt install age`, o en el Mac con Homebrew.)
 
@@ -386,8 +388,21 @@ docker compose -f /opt/tpv/compose.yaml cp scheduler:/backups/tpv-20261104-23000
 tpv-restore /root/tpv-20261104-230000-cierre_z.dump.age --identity /media/usb/tpv-copias-age.txt
 ```
 
-Para la app, vacía la base de datos, la restaura y vuelve a arrancar. Si la
-copia es de una versión anterior: `cd /opt/tpv && docker compose exec app php artisan migrate --force`.
+Para la app, vacía la base de datos, la restaura, la pone al día si la copia es de una versión
+anterior, comprueba la numeración y vuelve a arrancar.
+
+**La numeración no se repite.** Lo emitido después de la copia ya no está en la TPV, pero sí en
+manos de los clientes:
+
+- **En el mismo equipo** es automático: los últimos números de cada serie y del cierre Z se guardan
+  fuera de la base de datos y la numeración sigue detrás del último emitido.
+- **En otro equipo** (o si se ha perdido el disco) `tpv-restore` pregunta el último número de cada
+  serie: míralo en los últimos tickets, facturas y cierres Z en papel. Con `--yes` no pregunta y
+  **queda un aviso** en la caja y en /admin hasta que se conteste:
+  `cd /opt/tpv && docker compose exec app php artisan tpv:numeracion --tras-restaurar`.
+- El salto queda en la auditoría, y los números que faltan, en el LEEME.txt de la exportación
+  fiscal. Guarda el papel de esos tickets: es lo único que queda de ellos.
+- Para ver por dónde va cada serie: `docker compose exec app php artisan tpv:numeracion`.
 
 **VERI\*FACTU al restaurar.** La copia lleva los registros de facturación
 encadenados, su estado en la AEAT y el certificado (cifrado con la APP_KEY).
@@ -398,9 +413,10 @@ restaurar, la cadena sigue desde el último registro de la copia (pendiente de
 confirmar con el asesor: duda Q6 de `docs/verifactu/dudas-asesor.md`). Pon la
 misma `APP_KEY` antes de restaurar o vuelve a subir el certificado en /admin →
 VERI\*FACTU. Después: `docker compose exec app php artisan tpv:verifactu:verify`
-(debe decir «Cadena correcta») y **no** emitas nada si la copia no es la última:
-los registros posteriores a la copia ya estarían en la AEAT y la cadena local
-quedaría por detrás (avisa al soporte).
+(debe decir «Cadena correcta»). Con VERI\*FACTU activo, si la copia no es la última,
+**avisa al soporte**: los números no se repiten, pero los registros posteriores a la copia
+ya están en la AEAT y la cadena local queda por detrás (pendiente: F3 de
+`docs/verifactu-cumplimiento.md`).
 
 ### Prueba de restauración (cada 3 meses)
 
@@ -427,7 +443,8 @@ pruebas), **nunca en el equipo del cliente**. Anótalo en la ficha del cliente.
    ```bash
    sudo tpv-restore prueba/tpv-…-cierre_z.dump.age --identity /media/usb/tpv-copias-age.txt
    ```
-   Si dice «No encuentro el archivo de clave …», revisa la ruta del USB.
+   Si dice «No encuentro el archivo de clave …», revisa la ruta del USB. Cuando pregunte los
+   últimos números emitidos, pulsa Intro en todos: aquí no se va a vender.
 6. Comprueba:
    - en /admin, los últimos tickets y el cierre Z de esa fecha;
    - los datos del local, el logo y los fondos de las salas;

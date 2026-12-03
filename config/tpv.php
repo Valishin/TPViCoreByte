@@ -9,6 +9,10 @@ return [
     // Atlantic/Canary.
     'fiscal_timezone' => env('TPV_FISCAL_TIMEZONE', 'Europe/Madrid'),
 
+    // Últimos números emitidos en este equipo, fuera de la base de datos y de las copias
+    // (App\Support\NumberingMarks). Vacío fuera de producción: migrate:fresh empieza de cero.
+    'numbering_marks' => env('TPV_NUMBERING_MARKS', env('APP_ENV') === 'production' ? storage_path('app/private/numeracion') : null),
+
     // Tipo de instalación (lo pone install.sh): «cliente» (por defecto) emite
     // documentos reales y aplica los bloqueos (datos fiscales, VERI*FACTU);
     // «demo» vende con datos de ejemplo, con VERI*FACTU apagado y sin avisos.

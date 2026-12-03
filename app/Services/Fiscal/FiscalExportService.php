@@ -5,10 +5,12 @@ namespace App\Services\Fiscal;
 use App\Enums\CashSessionStatus;
 use App\Enums\TicketStatus;
 use App\Enums\TicketType;
+use App\Models\AuditLog;
 use App\Models\CashSession;
 use App\Models\FiscalRecord;
 use App\Models\Setting;
 use App\Models\Ticket;
+use App\Services\Tickets\NumberingRecovery;
 use App\Support\AllowedInReadOnly;
 use App\Support\DocumentNumber;
 use App\Support\FiscalQuarter;
@@ -276,6 +278,19 @@ class FiscalExportService
             ."Los canjes (factura que sustituye a un ticket, art. 15.6 RD 1619/2012) no suman en el resumen de IVA:\n"
             ."su ticket ya está incluido; en tickets.csv figura como canjeado con la factura que lo sustituye.\n"
             ."Numeración: correlativa dentro de cada serie y año natural, SERIE-AA-NÚMERO (T-26-000001, Z-26-0001);\n"
-            ."vuelve a 1 el 1 de enero (hora peninsular). La clave de cada documento es serie + año + número.\n";
+            ."vuelve a 1 el 1 de enero (hora peninsular). La clave de cada documento es serie + año + número.\n"
+            .$this->missingNumbers($from, $to);
+    }
+
+    /** Números emitidos que no están en el sistema porque se restauró una copia anterior (NumberingRecovery). */
+    private function missingNumbers(Carbon $from, Carbon $to): string
+    {
+        $lines = AuditLog::query()->where('action', NumberingRecovery::AUDIT)->orderBy('id')->get()
+            ->filter(fn (AuditLog $log) => $log->new_values['anio'] >= $from->year && $log->new_values['anio'] <= $to->year)
+            ->map(fn (AuditLog $log) => sprintf("  %s-%02d: del %d al %d (copia restaurada el %s)\n", $log->new_values['serie'], $log->new_values['anio'] % 100,
+                $log->old_values['ultimo'] + 1, $log->new_values['ultimo'], $log->created_at->format('d/m/Y')));
+
+        return $lines->isEmpty() ? '' : "\nNúmeros que NO están en el sistema: se emitieron después de una copia de seguridad que hubo que\n"
+            ."restaurar, y no se han vuelto a usar. Consérvese el papel o el PDF de esos documentos.\n".$lines->implode('');
     }
 }

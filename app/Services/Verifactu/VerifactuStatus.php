@@ -86,6 +86,9 @@ final class VerifactuStatus
         if ($block = EmissionGuard::blocker($settings)) {
             $notices[] = ['level' => 'danger', 'text' => $block['message']];
         }
+        if ($settings->numbering_review_at) {
+            $notices[] = ['level' => 'danger', 'text' => 'Se ha restaurado una copia y falta confirmar el último número de ticket: se podrían repetir números. Avisa a soporte antes de seguir vendiendo.'];
+        }
         if ($s['scheduled_at'] && ! EmissionGuard::certificateValid($settings)) {
             $days = (int) now('Europe/Madrid')->startOfDay()->diffInDays($s['scheduled_at'], false);
             if ($audience === 'admin' || $days <= (int) config('verifactu.activation_warning_days')) {

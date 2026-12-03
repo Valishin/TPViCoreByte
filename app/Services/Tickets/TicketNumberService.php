@@ -4,6 +4,7 @@ namespace App\Services\Tickets;
 
 use App\Models\TicketSeries;
 use App\Support\DocumentNumber;
+use App\Support\NumberingMarks;
 use Carbon\CarbonInterface;
 use Illuminate\Support\Facades\DB;
 use LogicException;
@@ -35,17 +36,28 @@ class TicketNumberService
         }
         $year = DocumentNumber::yearOf($issuedAt ?? now());
 
-        return DocumentNumber::make($series->code, $year, self::increment('ticket_series_counters', ['ticket_series_id' => $series->id, 'year' => $year]), $series->digits ?? DocumentNumber::DEFAULT_DIGITS);
+        return DocumentNumber::make($series->code, $year, self::increment('ticket_series_counters', ['ticket_series_id' => $series->id, 'year' => $year], $series->code), $series->digits ?? DocumentNumber::DEFAULT_DIGITS);
     }
 
-    /** Siguiente número de un contador (fila bloqueada hasta el commit). */
-    public static function increment(string $table, array $key): int
+    /**
+     * Siguiente número de un contador (fila bloqueada hasta el commit). Si este equipo
+     * ya había emitido números mayores, es que se ha restaurado una copia antigua: se
+     * continúa detrás del último emitido, sin repetir ninguno (NumberingRecovery).
+     */
+    public static function increment(string $table, array $key, string $series): int
     {
         $now = now();
         DB::table($table)->insertOrIgnore($key + ['last_number' => 0, 'created_at' => $now, 'updated_at' => $now]);
         $row = DB::table($table)->where($key)->lockForUpdate()->first();
-        DB::table($table)->where($key)->update(['last_number' => $row->last_number + 1, 'updated_at' => $now]);
+        $last = (int) $row->last_number;
+        $emitted = NumberingMarks::get($series, $key['year']);
+        if ($emitted > $last) {
+            NumberingRecovery::record($series, $key['year'], $last, $emitted, 'equipo');
+            $last = $emitted;
+        }
+        DB::table($table)->where($key)->update(['last_number' => $last + 1, 'updated_at' => $now]);
+        DB::afterCommit(fn () => NumberingMarks::put($series, $key['year'], $last + 1));
 
-        return $row->last_number + 1;
+        return $last + 1;
     }
 }

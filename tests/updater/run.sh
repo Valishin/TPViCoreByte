@@ -476,6 +476,7 @@ printf '#!/bin/sh\necho "SERVIDOR" >> /tmp/ep/log\n' > /tmp/ep/frankenphp; chmod
 arranca() { : > /tmp/ep/log; OUT="$(PATH="/tmp/ep:$PATH" TPV_DB_SLEEP=0 TPV_DB_TRIES=3 sh "$SRC/docker/production/entrypoint.sh" "$@" 2>&1)"; CODE=$?; }
 arranca frankenphp run
 check "antes de atender a nadie" 'awk "/cerrar-sesiones/{c=NR} /SERVIDOR/{s=NR} END{exit !(c && s && c<s)}" /tmp/ep/log'
+check "…y se anotan los últimos números emitidos" 'grep -q "tpv:numeracion --sincronizar" /tmp/ep/log'
 echo 2 > /tmp/ep/faltan; arranca frankenphp run
 check "si la base de datos aún no responde (recién encendido), la espera" '[ "$CODE" = 0 ] && grep -q SERVIDOR /tmp/ep/log && [ "$(grep -c cerrar-sesiones /tmp/ep/log)" = 3 ]'
 echo 99 > /tmp/ep/faltan; arranca frankenphp run
@@ -549,6 +550,16 @@ check "usa los archivos de ESA copia (no los de otra ni los antiguos)" '[ "$CODE
 rm "$R/tpv-20261202-163601-cierre_z.archivos.tar.age"
 restore "$R/tpv-20261202-163601-cierre_z.dump.age" --identity "$R/clave.txt"
 check "copia antigua sin sus archivos: los antiguos tpv-archivos.tar.age" 'grep -q "archivos=$R/tpv-archivos.tar.age" <<<"$OUT"'
+
+echo "▸ tpv-restore: esquema y numeración antes de volver a vender"
+restaura() { : > "$FAKE/llamadas"; OUT="$(bash "$SRC/scripts/host/tpv-restore" "$@" </dev/null 2>&1)"; CODE=$?; }
+linea() { grep -n -- "$1" "$FAKE/llamadas" | head -1 | cut -d: -f1; }
+setup; printf 'DUMP:copia-antigua' > /tmp/vieja.dump; restaura /tmp/vieja.dump --yes
+check "una copia de una versión anterior pasa sola al esquema de la instalada" '[ "$CODE" = 0 ] && [ "$(cat "$FAKE/db")" = "esquema-1.2.0" ]'
+check "orden: restaurar, migrar, numeración y, al final, arrancar" '[ "$(linea pg_restore)" -lt "$(linea "migrate --force")" ] && [ "$(linea "migrate --force")" -lt "$(linea "tpv:numeracion --tras-restaurar")" ] && [ "$(linea "tpv:numeracion --tras-restaurar")" -lt "$(grep -n "up -d" "$FAKE/llamadas" | tail -1 | cut -d: -f1)" ]'
+check "con --yes no pregunta, y la TPV queda en marcha" 'grep -q "tpv:numeracion --tras-restaurar --no-interaction" "$FAKE/llamadas" && [ "$(running app)" = 1.2.0 ] && [ ! -e "$TPV_DIR/estado/restaurando" ]'
+export FAKE_NUMERACION_FAIL=1 FAKE_MIGRATE_FAIL=1.2.0; setup; restaura /tmp/vieja.dump --yes; unset FAKE_NUMERACION_FAIL FAKE_MIGRATE_FAIL
+check "si algo falla, lo dice con la orden que falta y arranca igual" '[ "$CODE" = 0 ] && grep -q "no se ha podido comprobar la numeración" <<<"$OUT" && grep -q "las migraciones han fallado" <<<"$OUT" && [ "$(running app)" = 1.2.0 ]'
 
 echo
 echo "Resultado: $PASS correctas, $FAIL fallidas"

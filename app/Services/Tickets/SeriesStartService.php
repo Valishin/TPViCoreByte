@@ -7,6 +7,7 @@ use App\Models\Ticket;
 use App\Models\TicketSeries;
 use App\Models\User;
 use App\Support\DocumentNumber;
+use App\Support\NumberingMarks;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
 
@@ -68,7 +69,7 @@ class SeriesStartService
             if ($this->issued($series, $year) > 0) {
                 throw ValidationException::withMessages(['first_number' => self::LOCKED.'.']);
             }
-            $lastIssued = $this->lastIssued($series, $year);
+            $lastIssued = max($this->lastIssued($series, $year), NumberingMarks::get($series->code, $year));
             if ($first <= $lastIssued) {
                 throw ValidationException::withMessages(['first_number' => 'Tiene que ser mayor que el último emitido ('
                     .DocumentNumber::format($series->code, $year, $lastIssued, $digits).').']);

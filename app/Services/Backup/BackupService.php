@@ -95,13 +95,14 @@ class BackupService
             'REVERB_APP_ID' => config('broadcasting.connections.reverb.app_id'),
             'REVERB_APP_KEY' => config('broadcasting.connections.reverb.key'),
             'REVERB_APP_SECRET' => config('broadcasting.connections.reverb.secret'),
-            'VERIFACTU_INSTALLATION_NUMBER' => config('verifactu.installation_number'),
             'TPV_INSTALL_MODE' => config('tpv.install_mode'),
         ];
         $text = '# Claves del TPV ('.now()->format('d/m/Y H:i')."): van en /opt/tpv/.env al restaurar en otro equipo.\n";
         foreach ($values as $key => $value) {
             $text .= "{$key}={$value}\n";
         }
+        // Solo informativo: en otro equipo, el número de instalación es el nuevo (no se puede repetir nunca, FAQ 4 de la AEAT).
+        $text .= '# Número de instalación de VERI*FACTU de aquel equipo (NO copiarlo a otro): '.config('verifactu.installation_number')."\n";
         $this->encrypt(['age', '-r', $recipient, '-o', "{$dir}/{$name}.tmp"], $text, 'las claves');
         File::move("{$dir}/{$name}.tmp", "{$dir}/{$name}");
     }
@@ -111,7 +112,7 @@ class BackupService
     {
         $out = "{$dir}/{$name}.tmp";
         $this->encrypt(['bash', '-c', sprintf(
-            'set -o pipefail; tar -C %s -cf - --exclude=./private/prints --exclude=./private/exports --exclude=./private/livewire-tmp . | age -r %s -o %s',
+            'set -o pipefail; tar -C %s -cf - --exclude=./private/prints --exclude=./private/exports --exclude=./private/livewire-tmp --exclude=./private/numeracion . | age -r %s -o %s',
             escapeshellarg(storage_path('app')), escapeshellarg($recipient), escapeshellarg($out),
         )], null, 'los archivos');
         File::move($out, "{$dir}/{$name}");

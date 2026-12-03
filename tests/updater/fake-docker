@@ -68,6 +68,7 @@ if [ "$1" = compose ]; then
                 *migrate*) v="$(envv TPV_VERSION)"
                     [ "${FAKE_MIGRATE_FAIL:-}" = "$v" ] && { echo "SQLSTATE fallo de migración" >&2; exit 1; }
                     echo "esquema-$v" > "$F/db"; exit 0 ;;
+                *tpv:numeracion*) [ -z "${FAKE_NUMERACION_FAIL:-}" ] || { echo "fallo" >&2; exit 1; }; exit 0 ;;
             esac
             exit 0 ;;
     esac
