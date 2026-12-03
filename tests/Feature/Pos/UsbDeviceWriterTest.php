@@ -109,10 +109,16 @@ class UsbDeviceWriterTest extends TestCase
         $out = tempnam(sys_get_temp_dir(), 'lp-out');
         $this->cleanup[] = $path;
         $this->cleanup[] = $out;
-        $code = sprintf('$in=fopen(%s,"r");$o=fopen(%s,"w");while(!feof($in)){$d=fread($in,%d);if($d===false||$d==="")break;fwrite($o,$d);usleep(%d);}',
-            var_export($path, true), var_export($out, true), $chunk, (int) ($pause * 1_000_000));
+        $this->cleanup[] = $ready = "{$out}.listo";
+        $code = sprintf('touch(%s);$in=fopen(%s,"r");$o=fopen(%s,"w");while(!feof($in)){$d=fread($in,%d);if($d===false||$d==="")break;fwrite($o,$d);usleep(%d);}',
+            var_export($ready, true), var_export($path, true), var_export($out, true), $chunk, (int) ($pause * 1_000_000));
         $proc = proc_open([PHP_BINARY, '-r', $code], [], $pipes);
-        usleep(200_000);   // que el lector abra el FIFO
+        // Que el lector abra el FIFO: con el equipo cargado, PHP puede tardar en arrancar.
+        for ($i = 0; $i < 200 && ! file_exists($ready); $i++) {
+            usleep(50_000);
+            clearstatcache();
+        }
+        usleep(100_000);
 
         return [$path, $out, $proc];
     }
