@@ -33,6 +33,7 @@ import ToastHost from '@/components/ToastHost.vue';
 import TopBar from '@/components/TopBar.vue';
 import { useInactivity } from '@/composables/useInactivity';
 import { layerOpen } from '@/composables/useLayer';
+import { onUnauthenticated } from '@/services/api';
 import { useCatalogStore } from '@/stores/catalog';
 import { useNoticesStore } from '@/stores/notices';
 import { useRealtimeStore } from '@/stores/realtime';
@@ -73,6 +74,11 @@ async function lock() {
     await session.lock(route.fullPath);
     router.replace('/entrar');
 }
+
+// Sesión cerrada en el servidor (la TPV ha arrancado de nuevo, ha caducado…): pantalla de PIN.
+onUnauthenticated(() => {
+    if (session.expire(route.fullPath)) router.replace('/entrar');
+});
 
 // Con una ventana abierta, la pantalla de debajo no recibe toques ni teclas.
 watch(layerOpen, (open) => document.getElementById('app')?.toggleAttribute('inert', open));

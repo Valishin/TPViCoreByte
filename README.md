@@ -203,7 +203,8 @@ La SPA en <http://localhost:8081> (o la IP del ordenador desde el móvil).
 - **Entrar:** se elige el usuario y se teclea su PIN (4 dígitos). Usan el TPV
   camareros, encargados y admin, y los repartidores (sección aparte, solo ven
   "Mis repartos"). 5 intentos fallidos por
-  usuario bloquean 5 minutos. La sesión del TPV es independiente de la de /admin.
+  usuario bloquean 5 minutos. La sesión del TPV es independiente de la de /admin
+  y se cierra cada vez que arranca la aplicación.
 - **PINs de demo:** bar → Ana 1111, Luis 2222, Marta 3333; pizzería → Carlos
   1111, repartidores Javi 4444 y Sara 5555; admin 0000 y encargado 9999.
 - **Disposiciones:** caja (pantalla horizontal ≥ 1024 px: la sala tal como se

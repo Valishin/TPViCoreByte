@@ -24,6 +24,16 @@ api.interceptors.response.use(undefined, (error) => {
     return Promise.reject(error);
 });
 
+// La sesión ya no vale (arranque de la TPV, «Reiniciar TPV», caducada…): lo decide App.vue.
+let unauthenticated = null;
+export function onUnauthenticated(handler) {
+    unauthenticated = handler;
+}
+api.interceptors.response.use(undefined, (error) => {
+    if (error?.response?.status === 401) unauthenticated?.();
+    return Promise.reject(error);
+});
+
 /** Pide la cookie CSRF antes de un login u otra petición con estado. */
 export function csrf() {
     return axios.get('/sanctum/csrf-cookie', { withCredentials: true });

@@ -8,6 +8,7 @@ use App\Http\Resources\Pos\StaffResource;
 use App\Models\Setting;
 use App\Models\User;
 use App\Services\Pos\AuthorizationService;
+use App\Services\Pos\PosSessions;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
@@ -64,6 +65,7 @@ class AuthController extends Controller
         RateLimiter::clear($userKey);
         Auth::guard('pos')->login($user);
         $request->session()->regenerate();
+        PosSessions::stamp($request);
 
         return $this->me($request->setUserResolver(fn () => $user));
     }

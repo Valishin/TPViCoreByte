@@ -64,6 +64,51 @@ class PosAuthTest extends PosTestCase
         $this->withHeader('Origin', 'http://localhost')->getJson('/api/me')->assertUnauthorized();
     }
 
+    private function me(): TestResponse
+    {
+        $this->app['auth']->forgetGuards(); // otra petición: la sesión se vuelve a leer
+
+        return $this->withHeader('Origin', 'http://localhost')->getJson('/api/me');
+    }
+
+    /** Al arrancar la app (entrypoint → tpv:cerrar-sesiones) hay que volver a entrar con PIN. */
+    public function test_pos_sessions_end_when_the_app_starts_and_the_pin_works_again(): void
+    {
+        $this->login($this->waiter->id, '1234')->assertOk();
+        $this->me()->assertOk();
+
+        $this->artisan('tpv:cerrar-sesiones')->assertSuccessful();
+        $this->me()->assertUnauthorized();
+        $this->me()->assertUnauthorized();
+
+        $other = User::factory()->withPin('2222')->create();
+        $this->login($other->id, '2222')->assertOk();
+        $this->me()->assertOk()->assertJsonPath('user.id', $other->id);
+        $this->me()->assertOk();
+    }
+
+    /** Las de versiones anteriores no llevan sello: tampoco valen. */
+    public function test_a_pos_session_without_stamp_is_not_valid(): void
+    {
+        $this->withSession([auth('pos')->getName() => $this->waiter->id]);
+
+        $this->me()->assertUnauthorized();
+    }
+
+    public function test_the_admin_session_in_the_same_browser_stays_open(): void
+    {
+        $admin = User::factory()->role(UserRole::Admin)->create();
+        $key = auth('web')->getName();
+        $this->withSession([$key => $admin->id]);
+        $this->login($this->waiter->id, '1234')->assertOk();
+
+        $this->artisan('tpv:cerrar-sesiones')->assertSuccessful();
+        $this->me()->assertUnauthorized();
+        $this->assertSame($admin->id, session($key));
+        $this->app['auth']->forgetGuards();
+        $this->get('/admin')->assertOk();
+    }
+
     public function test_wrong_pin_is_rejected_and_rate_limited_per_user(): void
     {
         foreach (range(1, 5) as $i) {

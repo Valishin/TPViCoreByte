@@ -57,10 +57,15 @@ export const useSessionStore = defineStore('session', {
             this.loginCount++;   // CashPrompt: al entrar, si la caja está cerrada, ofrece abrirla
             return { resume, sameUser };
         },
-        async lock(currentRoute) {
-            if (!this.user) return;
+        /** El servidor ya ha cerrado la sesión: al PIN, recordando dónde estaba (como al bloquear). */
+        expire(currentRoute) {
+            if (!this.user) return false;
             this.lockedBy = { userId: this.user.id, route: currentRoute };
             this.user = null;
+            return true;
+        },
+        async lock(currentRoute) {
+            if (!this.expire(currentRoute)) return;
             await pos.logout().catch(() => {});
         },
     },
