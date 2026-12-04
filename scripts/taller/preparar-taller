@@ -27,7 +27,8 @@ install -d -m 750 "$DIR" "$DIR/releases" "$DIR/build"
 [ -f "$DIR/equipos.txt" ] || cat > "$DIR/equipos.txt" <<'TXT'
 # Equipos para tpv-desplegar y tpv-estado: nombre (puede llevar espacios) y host de Tailscale.
 # Se añaden con «tpv-equipo-alta <nombre> <host>», que además guarda y comprueba la huella SSH.
-# nombre                     host de Tailscale
+# Grupos, opcionales, al final y entre corchetes: los usan «--grupo beta» y «--todos» (que no incluye [pruebas]).
+# nombre                     host de Tailscale      [grupos]
 TXT
 # Huellas SSH de los equipos (solo las que se confirman con tpv-equipo-alta).
 [ -f "$DIR/known_hosts" ] || install -m 600 /dev/null "$DIR/known_hosts"
@@ -62,7 +63,7 @@ for s in tpv-publicar tpv-desplegar tpv-estado tpv-equipo-alta; do install -m 75
 install -D -m 644 "$DIR/repo/scripts/taller/tpv-taller-comun.sh" /usr/local/lib/tpv-taller/comun.sh
 # El propio taller, en la lista (sin huella: se trabaja en local).
 me="$(tailscale status --self=true --peers=false 2>/dev/null | awk 'NR == 1 { print $2 }')"
-if [ -n "$me" ] && ! grep -qE "[[:space:]]$me[[:space:]]*$" "$DIR/equipos.txt"; then
+if [ -n "$me" ] && ! grep -qE "[[:space:]]$me([[:space:]]+\[[^]]*\])?[[:space:]]*$" "$DIR/equipos.txt"; then
     printf '%-28s %s\n' "Taller" "$me" >> "$DIR/equipos.txt"
 fi
 echo "✓ tpv-publicar, tpv-desplegar, tpv-estado y tpv-equipo-alta en /usr/local/bin. Equipos: $DIR/equipos.txt"

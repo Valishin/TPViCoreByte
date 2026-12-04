@@ -12,13 +12,29 @@ EQUIPOS="${TPV_EQUIPOS:-$TALLER_DIR/equipos.txt}"
 KNOWN_HOSTS="${TPV_KNOWN_HOSTS:-$TALLER_DIR/known_hosts}"
 TS="${TAILSCALE:-tailscale}"
 
-# «nombre  host» de equipos.txt (el host es la última palabra; el nombre puede llevar espacios).
-resolve() { # resolve <nombre o host> → «nombre<TAB>host»
+# Líneas de equipos.txt: «nombre  host  [grupo, grupo]». El nombre puede llevar espacios; los
+# grupos son opcionales y van al final, entre corchetes.
+list_equipos() { # → «nombre<TAB>host<TAB>,grupo,grupo,» (grupos en minúsculas; «,» si no tiene)
     [ -f "$EQUIPOS" ] || return 0
-    awk -v q="$1" 'BEGIN { ql = tolower(q) }
-        /^[[:space:]]*(#|$)/ { next }
-        { host = $NF; name = $0; sub(/[[:space:]]+[^[:space:]]+[[:space:]]*$/, "", name); gsub(/^[[:space:]]+/, "", name)
-          if (tolower(name) == ql || tolower(host) == ql) { print name "\t" host; exit } }' "$EQUIPOS"
+    awk '/^[[:space:]]*(#|$)/ { next }
+        { sub(/[[:space:]]+$/, ""); groups = ""
+          if (match($0, /[[:space:]]\[[^][]*\]$/)) {
+              groups = tolower(substr($0, RSTART + 2, RLENGTH - 3)); $0 = substr($0, 1, RSTART - 1)
+              gsub(/[[:space:],]+/, ",", groups); gsub(/^,|,$/, "", groups)
+          }
+          host = $NF; name = $0; sub(/[[:space:]]+[^[:space:]]+[[:space:]]*$/, "", name); gsub(/^[[:space:]]+/, "", name)
+          print name "\t" host "\t," (groups == "" ? "" : groups ",") }' "$EQUIPOS"
+}
+resolve() { # resolve <nombre o host> → «nombre<TAB>host»
+    list_equipos | awk -F '\t' -v q="$1" 'BEGIN { ql = tolower(q) }
+        !found && (tolower($1) == ql || tolower($2) == ql) { print $1 "\t" $2; found = 1 }'
+}
+# Un grupo mal escrito no puede pasar por «ningún equipo»: lo dice, con los que hay.
+check_group() { # check_group <grupo>
+    list_equipos | awk -F '\t' -v g="${1,,}" 'index($3, "," g ",") { f = 1 } END { exit !f }' && [ -n "$1" ] && return 0
+    local all; all="$(list_equipos | cut -f3 | tr ',' '\n' | sort -u | awk 'NF' | paste -sd ' ' -)"
+    echo "Ningún equipo tiene el grupo «$1» en $EQUIPOS. Grupos: ${all:-ninguno (se ponen al final de la línea: [beta])}." >&2
+    return 1
 }
 
 # En línea según Tailscale («IP  host  usuario  so  estado»; «offline» si no está).

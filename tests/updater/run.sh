@@ -286,7 +286,15 @@ taller
 desplegar Apagado 1.3.0
 check "equipo apagado: lo dice y no envía nada" '[ "$CODE" != 0 ] && grep -q "apagado o sin conexión" <<<"$OUT"'
 desplegar "Bar X" Apagado "Bar Y" 1.3.0 --ahora
-check "varios: uno detrás de otro, para en el que falla" '[ "$CODE" != 0 ] && [ "$(eqv tpv-bar-x)" = 1.3.0 ] && [ "$(eqv tpv-bar-y)" = 1.2.0 ] && grep -q "Paro aquí" <<<"$OUT"'
+check "varios: uno detrás de otro; el apagado se salta y sale en el resumen" '[ "$CODE" != 0 ] && [ "$(eqv tpv-bar-x)" = 1.3.0 ] && [ "$(eqv tpv-bar-y)" = 1.3.0 ] && grep -q "Actualizados (2)" <<<"$OUT" && grep -q "No se ha podido contactar (1)" <<<"$OUT" && grep -q "solo esos: tpv-desplegar \"Apagado\" 1.3.0 --ahora" <<<"$OUT"'
+taller; echo 'export FAKE_UNHEALTHY="app@1.3.0"' > /tmp/eq/tpv-bar-x/env
+desplegar "Bar X" "Bar Y" 1.3.0 --ahora
+check "si la versión no se puede instalar en uno, no sigue con los demás" '[ "$CODE" != 0 ] && [ "$(eqv tpv-bar-y)" = 1.2.0 ] && grep -q "Paro aquí" <<<"$OUT" && grep -A1 "Sin intentar (1)" <<<"$OUT" | grep -q "Bar Y"'
+taller; echo 'export FAKE_CHECK_FAIL="La caja está abierta: haz el cierre Z."' > /tmp/eq/tpv-bar-x/env
+desplegar "Bar X" "Bar Y" 1.3.0 --ahora
+check "con la caja abierta en uno, sí sigue con los demás" '[ "$CODE" != 0 ] && [ "$(eqv tpv-bar-x)" = 1.2.0 ] && [ "$(eqv tpv-bar-y)" = 1.3.0 ] && grep -A1 "Han fallado (1)" <<<"$OUT" | grep -q "Bar X: no se cumplen las condiciones"'
+desplegar "Bar X" "Bar Q" 1.3.0 --ahora
+check "varios con un nombre mal escrito: no toca ninguno" '[ "$CODE" != 0 ] && grep -q "«Bar Q» no está en" <<<"$OUT" && [ "$(eqv tpv-bar-x)" = 1.2.0 ] && ! grep -q "== Bar X" <<<"$OUT"'
 desplegar "Bar Z" 1.3.0
 check "equipo que no está en la lista" '[ "$CODE" != 0 ] && grep -q "no está en" <<<"$OUT"'
 
@@ -356,6 +364,66 @@ desplegar "Bar Z" 1.3.0 --ahora
 check "equipo sin huella: «Equipo sin dar de alta: usa tpv-equipo-alta» y no envía nada" '[ "$CODE" != 0 ] && grep -q "Equipo sin dar de alta: usa tpv-equipo-alta" <<<"$OUT" && ! grep -q enviando <<<"$OUT" && [ "$(eqv tpv-bar-z)" = 1.2.0 ]'
 OUT="$(bash "$ESTADO" "Bar Z" 2>&1)"
 check "tpv-estado: «sin dar de alta» y cómo hacerlo" 'grep -q "sin dar de alta" <<<"$OUT" && grep -q "Equipo sin dar de alta: usa tpv-equipo-alta" <<<"$OUT"'
+
+echo "▸ Todos los equipos y grupos (--todos, --grupo, --excepto)"
+todos() { # el taller, dos clientes (Bar Y, beta), uno apagado, uno sin dar de alta y dos de pruebas (por etiqueta y por su .env)
+    taller
+    printf '# nombre  host  [grupos]\nTaller  tpv-taller\nBar X   tpv-bar-x\nBar [Y]   tpv-bar-y   [Beta, costa]\nApagado  tpv-off  [costa]\nBar Z  tpv-bar-z\nBanco 1  tpv-banco-1  [pruebas]\nBanco 2  tpv-banco-2  [beta]\n' > /tmp/taller/equipos.txt
+    printf '100.64.0.7  tpv-bar-z  tagged-devices linux  -\n100.64.0.8  tpv-banco-1  tagged-devices linux  -\n100.64.0.9  tpv-banco-2  tagged-devices linux  -\n' >> /tmp/ts-status
+    printf 'tpv-banco-1 ssh-ed25519 A\ntpv-banco-2 ssh-ed25519 A\n' >> /tmp/taller/known_hosts
+    equipo tpv-bar-z; equipo tpv-banco-1; equipo tpv-banco-2; echo TPV_INSTALL_MODE=pruebas >> /tmp/eq/tpv-banco-2/opt/tpv/.env
+    local h; for h in tpv-bar-x tpv-bar-y tpv-banco-1 tpv-banco-2; do
+        echo 'export FAKE_HAS_VIGILAR=1' > /tmp/eq/$h/env; mkdir -p /tmp/eq/$h/raiz/usr/local/sbin
+        cp "$SRC/scripts/host/tpv-vigilante" /tmp/eq/$h/raiz/usr/local/sbin/; chmod +x /tmp/eq/$h/raiz/usr/local/sbin/tpv-vigilante
+    done
+}
+responde() { local r="$1"; shift; OUT="$(printf '%s\n' "$r" | bash "$DESPLEGAR" "$@" 2>&1)"; CODE=$?; }
+pend() { (cd /tmp/eq; ls -d */opt/tpv/estado/pendiente.json 2>/dev/null | cut -d/ -f1 | paste -sd ' ' -); }
+intacto() { [ "$CODE" != 0 ] && [ -z "$(pend)" ] && ! ls -d /tmp/eq/*/opt/tpv/releases/1.3.0 >/dev/null 2>&1; }
+
+todos; responde no --todos 1.3.0
+check "--todos: enseña la lista, sin el taller ni las de pruebas, y sin SI no hace nada" 'intacto && grep -q "1. Bar X (tpv-bar-x) · en línea" <<<"$OUT" && grep -q "2. Bar \[Y\] (tpv-bar-y) · en línea" <<<"$OUT" && grep -q "3. Apagado (tpv-off) · apagado" <<<"$OUT" && grep -q "4. Bar Z (tpv-bar-z) · sin dar de alta" <<<"$OUT" && grep -q "Fuera: Taller (el taller), Banco 1 (pruebas), Banco 2 (pruebas)" <<<"$OUT" && grep -q Cancelado <<<"$OUT"'
+responde si --todos 1.3.0
+check "…«si» en minúsculas no vale" intacto
+desplegar --todos 1.3.0 </dev/null
+check "…ni sin terminal" 'intacto && grep -q Cancelado <<<"$OUT"'
+responde SI --todos 1.3.0
+check "con SI: pendiente en los clientes; apagados y sin alta se saltan" '[ "$CODE" = 1 ] && [ "$(pend)" = "tpv-bar-x tpv-bar-y" ]'
+check "resumen: pendientes, sin contactar y cómo repetirlo solo con esos" 'grep -A2 "Pendiente: se instala tras el próximo cierre Z (2)" <<<"$OUT" | grep -q "Bar \[Y\]" && grep -A2 "No se ha podido contactar (2)" <<<"$OUT" | grep -q "Apagado: apagado" && grep -q "Bar Z: sin dar de alta: tpv-equipo-alta" <<<"$OUT" && grep -q "solo esos: tpv-desplegar \"Apagado\" \"Bar Z\" 1.3.0$" <<<"$OUT"'
+responde SI --cancelar --todos
+check "--cancelar --todos: quita la pendiente" '[ -z "$(pend)" ] && grep -q "Sin actualización pendiente (2)" <<<"$OUT"'
+todos; responde SI --todos --excepto "bar x" --excepto tpv-off --excepto "Bar Z" 1.3.0
+check "--excepto: por nombre o host y repetido; todo bien, sale con 0" '[ "$CODE" = 0 ] && [ "$(pend)" = tpv-bar-y ] && grep -q "Bar X (--excepto)" <<<"$OUT"'
+todos; responde SI --todos --excepto "Bar Pepe" 1.3.0
+check "--excepto con un nombre que no existe: no empieza" 'intacto && grep -q "«Bar Pepe» no está en" <<<"$OUT"'
+responde SI --todos --excepto "Bar X" "Bar Z" 1.3.0
+check "--todos con un nombre suelto: no empieza" 'intacto && grep -q "sobra: «Bar Z»" <<<"$OUT"'
+responde SI --todos --grupo beta 1.3.0
+check "--todos y --grupo a la vez: no" intacto
+responde SI "Bar X" --excepto "Bar Z" 1.3.0
+check "--excepto sin --todos ni --grupo: no" intacto
+responde SI --todos --excepto --ahora 1.3.0
+check "--excepto sin nombre: no" 'intacto && grep -q "Falta el nombre detrás de --excepto" <<<"$OUT"'
+responde SI --grupo betta 1.3.0
+check "grupo que no existe: lo dice, con los que hay" 'intacto && grep -q "«betta»" <<<"$OUT" && grep -q "Grupos: beta costa pruebas" <<<"$OUT"'
+responde SI --grupo beta 1.3.0
+check "--grupo: solo los suyos (con las de pruebas que lo lleven)" '[ "$CODE" = 0 ] && [ "$(pend)" = "tpv-banco-2 tpv-bar-y" ]'
+todos; responde SI --grupo beta --grupo costa --excepto "Banco 2" 1.3.0 --ahora
+check "varios grupos, sin repetir equipos, con --excepto y --ahora" '[ "$CODE" = 1 ] && [ "$(eqv tpv-bar-y)" = 1.3.0 ] && [ "$(eqv tpv-banco-2)" = 1.2.0 ] && grep -q "Actualizados (1)" <<<"$OUT" && grep -q "AHORA" <<<"$OUT"'
+todos; rm -r "$DEC"; responde SI --todos 1.3.0
+check "--todos sin declaración firmada: se para antes de preguntar" 'intacto && grep -q "Falta la declaración responsable firmada" <<<"$OUT" && ! grep -q "Escribe SI" <<<"$OUT"'
+todos; desplegar "Bar [Y]" 1.3.0
+check "por su nombre, un equipo con grupos funciona igual y sin preguntar" '[ "$CODE" = 0 ] && [ "$(pend)" = tpv-bar-y ]'
+todos; mv /tmp/eq/tpv-bar-x /tmp/eq-x; responde SI --todos 1.3.0; rm -rf /tmp/eq-x
+check "en línea pero sin responder por SSH: sin contactar, y sigue" '[ "$(pend)" = tpv-bar-y ] && grep -q "Bar X: no responde por SSH" <<<"$OUT"'
+OUT="$(bash "$ESTADO" --grupo BETA 2>&1)"; CODE=$?
+check "tpv-estado --grupo: solo los suyos" '[ "$CODE" = 0 ] && grep -q "^Bar \[Y\]" <<<"$OUT" && grep -q "^Banco 2" <<<"$OUT" && ! grep -q "^Bar X\|^Apagado\|^Banco 1" <<<"$OUT" && grep -q "no se ha visto a todos" <<<"$OUT"'
+OUT="$(bash "$ESTADO" --grupo betta 2>&1)"; CODE=$?
+check "…y un grupo que no existe" '[ "$CODE" != 0 ] && grep -q "Grupos: beta costa pruebas" <<<"$OUT"'
+# Desde el Mac: los mismos argumentos, tal cual, en el taller.
+mkdir -p /tmp/mac; printf '#!/bin/sh\necho "$*"\n' > /tmp/mac/tailscale; chmod +x /tmp/mac/tailscale
+OUT="$(PATH="/tmp/mac:$PATH" bash "$SRC/scripts/taller/tpv" desplegar --todos --excepto "Bar Pepe" 1.3.0)"
+check "atajo del Mac: pasa las opciones y los nombres con espacios" '[ "$OUT" = "ssh -t root@taller tpv-desplegar --todos --excepto Bar\ Pepe 1.3.0" ]'
 
 echo "▸ tpv-equipo-alta"
 ALTA="$SRC/scripts/taller/tpv-equipo-alta"

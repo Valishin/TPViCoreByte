@@ -3,7 +3,9 @@
 #
 #   scripts/taller/tpv publicar v1.3.0
 #   scripts/taller/tpv desplegar "Bar X" 1.3.0 [--ahora | --cancelar]
-#   scripts/taller/tpv estado
+#   scripts/taller/tpv desplegar --todos 1.3.0 [--excepto "Bar Pepe"]     todos los clientes (pide confirmación)
+#   scripts/taller/tpv desplegar --grupo beta 1.3.0
+#   scripts/taller/tpv estado [--grupo beta]
 #   scripts/taller/tpv alta "Bar X" tpv-bar-x        (tpv-equipo-alta: huella y conexión)
 #
 # TPV_TALLER: el host de Tailscale del taller (por defecto «taller»).
@@ -14,7 +16,7 @@ cmd="${1:-}"; shift || true
 case "$cmd" in
     publicar|desplegar|estado) ;;
     alta) cmd=equipo-alta ;;
-    *) sed -n '2,9p' "$0" >&2; exit 2 ;;
+    *) sed -n '2,11p' "$0" >&2; exit 2 ;;
 esac
 args=""; for a in "$@"; do args+=" $(printf '%q' "$a")"; done
 exec "$TS" ssh -t "root@$TALLER" "tpv-$cmd$args"

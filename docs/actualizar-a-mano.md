@@ -7,7 +7,7 @@ aplazado: [actualizaciones-remotas.md](actualizaciones-remotas.md).
 | Pieza | Dónde | Qué hace |
 |---|---|---|
 | `tpv-publicar vX.Y.Z` | taller | Construye la etiqueta tras pasar **todas** las pruebas; deja la release y actualiza el taller |
-| `tpv-desplegar <equipo> X.Y.Z` | taller (o `scripts/taller/tpv` desde el Mac) | Exige la declaración responsable firmada (a clientes), envía la release, comprueba la suma y la deja **pendiente** (o `--ahora`) |
+| `tpv-desplegar <equipo> X.Y.Z` (o `--todos`, `--grupo beta`) | taller (o `scripts/taller/tpv` desde el Mac) | Exige la declaración responsable firmada (a clientes), envía la release, comprueba la suma y la deja **pendiente** (o `--ahora`) |
 | `tpv-estado` | taller | Salud (si responde), versión, caja, pedidos, copia, VERI\*FACTU (activo, programado, fecha y Sociedades), pendiente y última actualización de cada equipo |
 | `tpv-update` | cada equipo | La actualización en sí: comprobaciones, copia, migraciones, health check, vuelta atrás |
 | `tpv-vigilante` (timer) | cada equipo | Instala la pendiente tras el cierre Z |
@@ -89,10 +89,13 @@ enviárselo: `./vendor/bin/sail artisan tpv:declaracion 1.3.0 --borrador` (queda
 
 ```bash
 scripts/taller/tpv desplegar "Bar X" 1.3.0                 # PENDIENTE: tras el próximo cierre Z
-scripts/taller/tpv desplegar "Bar X" "Bar Y" 1.3.0         # varios, uno detrás de otro (para si uno falla)
+scripts/taller/tpv desplegar "Bar X" "Bar Y" 1.3.0         # varios, uno detrás de otro
+scripts/taller/tpv desplegar --todos 1.3.0                 # todos los clientes
+scripts/taller/tpv desplegar --todos --excepto "Bar Pepe" 1.3.0
+scripts/taller/tpv desplegar --grupo beta 1.3.0            # los de un grupo
 scripts/taller/tpv desplegar "Bar X" 1.3.0 --ahora         # ya (con la caja cerrada y sin pedidos)
 scripts/taller/tpv desplegar --cancelar "Bar X"            # quitar la pendiente
-scripts/taller/tpv estado
+scripts/taller/tpv estado                                  # o: estado --grupo beta
 ```
 
 Los equipos salen de `/srv/tpv/equipos.txt`: una línea por equipo, con el nombre (puede
@@ -101,6 +104,39 @@ llevar espacios) y el host de Tailscale al final. **Se dan de alta con
 `tpv-desplegar` y `tpv-estado` dicen «Equipo sin dar de alta: usa tpv-equipo-alta» y no se
 conectan. El propio taller no necesita huella: lo que haya que hacer en él se hace en local,
 sin ssh.
+
+### Todos los clientes o un grupo
+
+- **`--todos`**: todos los de `equipos.txt` menos el taller y las instalaciones de pruebas. Estas se
+  reconocen por `TPV_INSTALL_MODE=pruebas` en el equipo o por el grupo `[pruebas]` en la lista.
+- **`--grupo beta`**: exactamente los que llevan ese grupo. Se puede repetir (`--grupo beta --grupo costa`).
+- **`--excepto "Bar Pepe"`**: deja uno fuera, con `--todos` o `--grupo`. Para varios, se repite.
+- También valen con `--ahora` y con `--cancelar` (`--cancelar --todos` retira una versión que aún no se
+  ha instalado).
+
+Los grupos se escriben a mano en `/srv/tpv/equipos.txt`, al final de la línea y entre corchetes:
+
+```
+Bar X          tpv-bar-x
+Bar Y          tpv-bar-y       [beta]
+Bar Pepe       tpv-bar-pepe    [beta, costa]
+Banco          tpv-banco       [pruebas]
+```
+
+Antes de empezar enseña la lista de equipos y los que quedan fuera, y pide escribir `SI`. Un grupo o un
+nombre que no existe (también en `--excepto`) para antes de tocar nada.
+
+**Si algo va mal en un equipo** (también al escribir varios nombres):
+- Apagado, sin dar de alta o que no responde: se salta.
+- Falla algo solo suyo (caja abierta con `--ahora`, envío dañado…): se apunta y se sigue.
+- Con `--ahora`, la versión **no se ha podido instalar**: se para ahí, porque podría fallar en todos.
+
+Al final, el resumen: pendientes, actualizados, fallidos con su motivo, sin contactar y sin intentar. Para
+los que no se han podido contactar da la orden ya escrita. Usa esa y no repitas `--todos`: volvería a
+dejar pendiente la versión en los equipos donde ya hubiera fallado.
+
+**Costumbre recomendada:** primero `--grupo beta`; unos días después, si `tpv-estado --grupo beta` sale bien,
+`--todos`.
 
 ### Dar de alta un equipo
 
@@ -202,7 +238,7 @@ hacia atrás). Una versión marcada «sin vuelta atrás de imagen» se arregla p
 ## 6. Equipo apagado o sin conexión
 
 `tpv-desplegar` dice «está apagado o sin conexión» y **no envía nada**. Con varios equipos,
-para ahí y no sigue con los demás. Repítelo cuando esté en línea: `tpv-estado` lo enseña.
+lo salta, sigue con los demás y lo lista al final. Repítelo cuando esté en línea: `tpv-estado` lo enseña.
 Si se apaga a mitad de un envío, no queda nada a medias (se envía a una carpeta temporal y
 se comprueba la suma antes de dejarla).
 

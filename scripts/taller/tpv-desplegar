@@ -4,11 +4,20 @@
 #   tpv-desplegar "Bar X" 1.3.0              la deja PENDIENTE: se instala tras el próximo cierre Z
 #   tpv-desplegar "Bar X" 1.3.0 --al-cerrar  (lo mismo; es el modo por defecto)
 #   tpv-desplegar "Bar X" 1.3.0 --ahora      la instala ya (con la caja cerrada y sin pedidos)
-#   tpv-desplegar "Bar X" "Bar Y" 1.3.0      varios, uno detrás de otro; para en el primero que falle
-#   tpv-desplegar --cancelar "Bar X"         quita la pendiente
+#   tpv-desplegar "Bar X" "Bar Y" 1.3.0      varios, uno detrás de otro
+#   tpv-desplegar --todos 1.3.0              todos los clientes (sin el taller ni las instalaciones de pruebas)
+#   tpv-desplegar --grupo beta 1.3.0         los de ese grupo de equipos.txt (se puede repetir --grupo)
+#   tpv-desplegar --todos --excepto "Bar Pepe" 1.3.0     todos menos ese (se puede repetir --excepto)
+#   tpv-desplegar --cancelar "Bar X"         quita la pendiente (también con --todos o --grupo)
+#
+# Con --todos y --grupo enseña antes la lista de equipos y pide confirmación (SI). Con varios, los
+# apagados, sin dar de alta o que no responden se saltan, y si uno falla se sigue con el siguiente.
+# Solo se para si con --ahora la versión no se ha podido instalar en uno: puede ser mala para todos.
+# Al final, un resumen: hechos, fallidos, sin contactar y sin intentar.
 #
 # Los equipos, por nombre o por su host de Tailscale, salen de /srv/tpv/equipos.txt (se dan de
-# alta con tpv-equipo-alta, que guarda su huella SSH). El propio taller se despliega en local.
+# alta con tpv-equipo-alta, que guarda su huella SSH). Grupos: al final de la línea, entre
+# corchetes («Bar X  tpv-bar-x  [beta]»); con [pruebas], --todos no lo incluye. El propio taller se despliega en local.
 # En cada equipo: si no tiene ya la release (con la suma buena), la envía y comprueba la
 # suma allí. Con --al-cerrar escribe /opt/tpv/estado/pendiente.json y termina enseguida; con
 # --ahora ejecuta allí el tpv-update de esa versión (copia, migraciones, health check y
@@ -27,25 +36,39 @@ REMOTE_DIR=/opt/tpv
 # shellcheck source=tpv-taller-comun.sh
 . "${TPV_TALLER_LIB:-/usr/local/lib/tpv-taller/comun.sh}"
 
-MODE=al-cerrar; ARGS=()
-for a in "$@"; do
-    case "$a" in
+usage() { sed -n '2,/^set -euo/p' "$0" | sed '$d'; }
+MODE=al-cerrar; ARGS=(); ALL=0; GROUPS_SEL=(); EXCEPT=()
+while [ $# -gt 0 ]; do
+    case "$1" in
         --al-cerrar) MODE=al-cerrar ;;
         --ahora) MODE=ahora ;;
         --cancelar) MODE=cancelar ;;
-        -h|--help) sed -n '2,21p' "$0"; exit 0 ;;
-        -*) echo "Opción desconocida: $a" >&2; exit 2 ;;
-        *) ARGS+=("$a") ;;
+        --todos) ALL=1 ;;
+        --grupo|--excepto)
+            [ -n "${2:-}" ] && [[ "$2" != -* ]] || { echo "Falta el nombre detrás de $1." >&2; exit 2; }
+            if [ "$1" = --grupo ]; then GROUPS_SEL+=("$2"); else EXCEPT+=("$2"); fi
+            shift ;;
+        -h|--help) usage; exit 0 ;;
+        -*) echo "Opción desconocida: $1" >&2; exit 2 ;;
+        *) ARGS+=("$1") ;;
     esac
+    shift
 done
 if [ "$MODE" = cancelar ]; then
     VERSION=""; TARGETS=("${ARGS[@]}")
 else
-    [ "${#ARGS[@]}" -ge 2 ] || { sed -n '2,9p' "$0" >&2; exit 2; }
+    [ "${#ARGS[@]}" -ge 1 ] || { usage >&2; exit 2; }
     VERSION="${ARGS[${#ARGS[@]}-1]}"; VERSION="${VERSION#v}"
     TARGETS=("${ARGS[@]:0:${#ARGS[@]}-1}")
 fi
-[ "${#TARGETS[@]}" -gt 0 ] || { echo "¿A qué equipo?" >&2; exit 2; }
+MANY=0; if [ "$ALL" = 1 ] || [ "${#GROUPS_SEL[@]}" -gt 0 ]; then MANY=1; fi
+if [ "$MANY" = 1 ]; then
+    [ "$ALL" = 0 ] || [ "${#GROUPS_SEL[@]}" -eq 0 ] || { echo "O --todos o --grupo, no los dos." >&2; exit 2; }
+    [ "${#TARGETS[@]}" -eq 0 ] || { echo "Con --todos o --grupo no se escriben equipos (sobra: «${TARGETS[0]}»). Para dejar fuera varios, repite --excepto." >&2; exit 2; }
+else
+    [ "${#EXCEPT[@]}" -eq 0 ] || { echo "--excepto va con --todos o con --grupo." >&2; exit 2; }
+    [ "${#TARGETS[@]}" -gt 0 ] || { echo "¿A qué equipo? (o --todos, o --grupo <grupo>)" >&2; exit 2; }
+fi
 red() { printf '\033[31m%s\033[0m\n' "$*"; }
 green() { printf '\033[32m%s\033[0m\n' "$*"; }
 
@@ -64,14 +87,76 @@ fi
 
 [ -f "$EQUIPOS" ] || { echo "Falta $EQUIPOS: da de alta los equipos con tpv-equipo-alta <nombre> <host>." >&2; exit 1; }
 remote_eq() { remote "$HOST" "$@"; }
+is_test() { remote "$1" "grep -qx 'TPV_INSTALL_MODE=pruebas' $REMOTE_DIR/.env" </dev/null >/dev/null 2>&1; }
+in_except() { # in_except <nombre> <host>
+    local e; for e in "${EXCEPT[@]}"; do if [ "${e,,}" = "${1,,}" ] || [ "${e,,}" = "${2,,}" ]; then return 0; fi; done
+    return 1
+}
+join() { local out="" x; for x in "$@"; do out+="${out:+, }$x"; done; printf '%s' "$out"; }
+
+# Qué equipos: LIST («nombre<TAB>host»), sin repetir. Un nombre o un grupo que no existe para todo antes de empezar.
+LIST=(); SKIPPED=()
+if [ "$MANY" = 1 ]; then
+    for e in "${EXCEPT[@]}"; do [ -n "$(resolve "$e")" ] || { red "✗ --excepto: «$e» no está en $EQUIPOS. No se ha hecho nada."; exit 1; }; done
+    for g in "${GROUPS_SEL[@]}"; do check_group "$g" || exit 1; done
+    echo "Mirando los equipos…"
+    while IFS=$'\t' read -r NAME HOST groups <&3; do
+        if [ "$ALL" = 0 ]; then
+            match=0; for g in "${GROUPS_SEL[@]}"; do [[ "$groups" != *",${g,,},"* ]] || match=1; done
+            [ "$match" = 1 ] || continue
+        fi
+        state="en línea"
+        if in_except "$NAME" "$HOST"; then SKIPPED+=("$NAME (--excepto)"); continue; fi
+        if [ "$ALL" = 1 ] && is_self "$HOST"; then SKIPPED+=("$NAME (el taller)"); continue; fi
+        if [ "$ALL" = 1 ] && [[ "$groups" == *,pruebas,* ]]; then SKIPPED+=("$NAME (pruebas)"); continue; fi
+        if ! online "$HOST"; then state="apagado o sin conexión: se saltará"
+        elif ! need_alta "$HOST"; then state="sin dar de alta: se saltará"
+        elif [ "$ALL" = 1 ] && is_test "$HOST"; then SKIPPED+=("$NAME (pruebas)"); continue; fi
+        LIST+=("$NAME"$'\t'"$HOST"$'\t'"$state")
+    done 3< <(list_equipos)
+else
+    for target in "${TARGETS[@]}"; do
+        line="$(resolve "$target")"
+        [ -n "$line" ] || { red "✗ «$target» no está en $EQUIPOS. No se ha hecho nada."; exit 1; }
+        LIST+=("$line")
+    done
+fi
+[ "${#LIST[@]}" -gt 0 ] || { red "No queda ningún equipo${SKIPPED[0]:+ (fuera: $(join "${SKIPPED[@]}"))}."; exit 1; }
+
+if [ "$MANY" = 1 ]; then
+    # Sin declaración firmada no se puede llevar a ningún cliente: mejor saberlo antes de empezar.
+    if [ "$ALL" = 1 ] && [ -n "$VERSION" ] && [ -n "$DECL_ERROR" ]; then
+        red "✗ Falta la declaración responsable firmada de la $VERSION ($DECL_ERROR): no se puede llevar a los clientes. No se ha hecho nada."
+        echo "  En el Mac: ./vendor/bin/sail artisan tpv:declaracion $VERSION (docs/actualizar-a-mano.md)"
+        exit 1
+    fi
+    case "$MODE" in
+        al-cerrar) what="Desplegar la $VERSION: queda PENDIENTE y se instala tras el próximo cierre Z" ;;
+        ahora) what="Instalar la $VERSION AHORA: cada TPV se para unos minutos" ;;
+        cancelar) what="Quitar la actualización pendiente" ;;
+    esac
+    echo
+    printf '\033[1m%s\033[0m\n' "$what"
+    n=0
+    for line in "${LIST[@]}"; do
+        IFS=$'\t' read -r NAME HOST state <<<"$line"; n=$((n + 1))
+        echo "  $n. $NAME ($HOST) · $state"
+    done
+    [ -z "$VERSION" ] || [ -z "$DECL_ERROR" ] || red "Sin declaración responsable firmada ($DECL_ERROR): solo irá al taller y a las instalaciones de pruebas."
+    [ "${#SKIPPED[@]}" -eq 0 ] || echo "Fuera: $(join "${SKIPPED[@]}")"
+    answer=""
+    read -r -p "¿Seguir con ${#LIST[@]} equipo(s)? Escribe SI para empezar: " answer || true
+    [ "$answer" = SI ] || { echo; echo "Cancelado: no se ha hecho nada."; exit 1; }
+fi
 
 # Sin declaración firmada, solo el propio taller y las instalaciones de pruebas. Si la hay, se deja en el equipo.
 declaration() {
     if [ -n "$DECL_ERROR" ]; then
-        if is_self "$HOST" || remote_eq "grep -qx 'TPV_INSTALL_MODE=pruebas' $REMOTE_DIR/.env" >/dev/null 2>&1; then
+        if is_self "$HOST" || is_test "$HOST"; then
             echo "  sin declaración responsable firmada: vale, es una instalación de pruebas"
             return 0
         fi
+        WHY="falta la declaración responsable firmada"
         red "✗ $NAME: falta la declaración responsable firmada de la $VERSION ($DECL_ERROR). A un cliente no se lleva sin ella."
         echo "  En el Mac: ./vendor/bin/sail artisan tpv:declaracion $VERSION (docs/actualizar-a-mano.md)"
         return 1
@@ -79,26 +164,35 @@ declaration() {
     local dir="$REMOTE_DIR/estado/declaraciones" f
     for f in "$VERSION.md" "$VERSION.pdf"; do
         remote_eq "mkdir -p $dir && cat > $dir/$f.tmp && chmod 644 $dir/$f.tmp && echo '$(sha256sum "$DECL/$f" | cut -d' ' -f1)  $dir/$f.tmp' | sha256sum -c --quiet && mv $dir/$f.tmp $dir/$f" < "$DECL/$f" >/dev/null 2>&1 \
-            || { red "✗ $NAME: no se ha podido dejar la declaración responsable."; return 1; }
+            || { WHY="no se ha podido dejar la declaración responsable"; red "✗ $NAME: $WHY."; return 1; }
     done
     echo "  declaración responsable de la $VERSION: firmada y en el equipo"
 }
 
+# 0: hecho (DONE dice qué) · 1: ha fallado · 2: no se ha podido contactar · 3: la versión no se ha
+# podido instalar (se para). WHY: el motivo, para el resumen.
 deploy_one() {
+    WHY=""; DONE=""
     echo
     printf '\033[1m== %s (%s) ==\033[0m\n' "$NAME" "$HOST"
     if ! online "$HOST"; then
         red "✗ $NAME está apagado o sin conexión (Tailscale). No se ha enviado nada: repítelo cuando esté en línea."
-        return 1
+        WHY="apagado o sin conexión"; return 2
     fi
     if ! need_alta "$HOST"; then
         red "✗ $NAME: $ALTA_MSG \"$NAME\" $HOST (guarda y comprueba su huella SSH)."
-        return 1
+        WHY="sin dar de alta: tpv-equipo-alta \"$NAME\" $HOST"; return 2
+    fi
+    if ! remote_eq "test -f $REMOTE_DIR/.env" </dev/null >/dev/null 2>&1; then
+        red "✗ $NAME no responde por SSH (o no tiene un TPV en $REMOTE_DIR). No se ha enviado nada."
+        WHY="no responde por SSH"; return 2
     fi
     is_self "$HOST" && echo "  (es este mismo equipo: en local, sin ssh)"
 
     if [ "$MODE" = cancelar ]; then
-        remote_eq "rm -f $REMOTE_DIR/estado/pendiente.json; echo \"[\$(date '+%F %T')] Pendiente cancelada desde el taller\" >> $REMOTE_DIR/estado/actualizaciones.log"
+        remote_eq "rm -f $REMOTE_DIR/estado/pendiente.json && echo \"[\$(date '+%F %T')] Pendiente cancelada desde el taller\" >> $REMOTE_DIR/estado/actualizaciones.log" \
+            || { WHY="no se ha podido quitar la pendiente"; red "✗ $NAME: $WHY."; return 1; }
+        DONE=cancelada
         green "✓ Sin actualización pendiente en $NAME."
         return 0
     fi
@@ -108,35 +202,39 @@ deploy_one() {
     # Ya en esa versión (con la imagen local): nada que enviar ni que instalar.
     if remote_eq "grep -qx 'TPV_VERSION=$VERSION' $REMOTE_DIR/.env && grep -qx 'TPV_IMAGE=tpv-hosteleria' $REMOTE_DIR/.env" >/dev/null 2>&1; then
         green "✓ $NAME ya está en $VERSION: no se envía nada."
-        return 0
+        DONE=ya; return 0
     fi
     local dest="$REMOTE_DIR/releases/$VERSION"
     if remote_eq "cd $dest 2>/dev/null && sha256sum -c --quiet SHA256SUMS" >/dev/null 2>&1; then
         echo "  ya tiene la release $VERSION (suma correcta): no se envía otra vez"
     else
         echo "  enviando la release $VERSION ($(du -h "$REL/$IMAGE_FILE" | cut -f1))…"
-        remote_eq "rm -rf $dest.tmp && mkdir -p $dest.tmp" >/dev/null
+        remote_eq "rm -rf $dest.tmp && mkdir -p $dest.tmp" >/dev/null || { WHY="no se ha podido enviar la release"; red "✗ $NAME: $WHY."; return 1; }
         local f
         for f in "$IMAGE_FILE" tpv-update SHA256SUMS; do
-            remote_eq "cat > $dest.tmp/$f" < "$REL/$f" || { red "✗ No se ha podido enviar $f a $NAME."; return 1; }
+            remote_eq "cat > $dest.tmp/$f" < "$REL/$f" || { WHY="no se ha podido enviar $f"; red "✗ $NAME: $WHY."; return 1; }
         done
         if ! remote_eq "cd $dest.tmp && chmod 755 tpv-update && grep -v tpv-instalador SHA256SUMS > S && mv S SHA256SUMS && sha256sum -c --quiet SHA256SUMS" >/dev/null 2>&1; then
             remote_eq "rm -rf $dest.tmp" >/dev/null 2>&1 || true
+            WHY="la suma no coincide (envío dañado)"
             red "✗ La suma no coincide en $NAME (envío dañado): no se ha dejado nada. Vuelve a intentarlo."
             return 1
         fi
-        remote_eq "rm -rf $dest && mv $dest.tmp $dest" >/dev/null
+        remote_eq "rm -rf $dest && mv $dest.tmp $dest" >/dev/null || { WHY="no se ha podido dejar la release"; red "✗ $NAME: $WHY."; return 1; }
         echo "  release $VERSION en $NAME, suma comprobada"
     fi
 
     if [ "$MODE" = al-cerrar ]; then
         # El aviso del cierre Z y el vigilante necesitan una versión que ya los tenga.
         if ! remote_eq "cd $REMOTE_DIR && test -x /usr/local/sbin/tpv-vigilante && docker compose exec -T app php artisan list --raw 2>/dev/null | grep -q '^tpv:vigilar'" >/dev/null 2>&1; then
+            WHY="versión anterior al aviso tras el cierre Z: esta primera vez, con --ahora"
             red "✗ $NAME tiene una versión anterior al aviso tras el cierre Z: esta primera vez, con --ahora (con la caja cerrada)."
             return 1
         fi
         local now; now="$(date -Iseconds)"
-        remote_eq "mkdir -p $REMOTE_DIR/estado && printf '%s\n' '{\"version\":\"$VERSION\",\"release\":\"$dest\",\"sha256\":\"$IMAGE_SUM\",\"depositada\":\"$now\",\"desde\":\"$now\",\"intentos\":0,\"estado\":\"pendiente\",\"motivo\":\"\"}' > $REMOTE_DIR/estado/pendiente.json.tmp && chmod 644 $REMOTE_DIR/estado/pendiente.json.tmp && mv $REMOTE_DIR/estado/pendiente.json.tmp $REMOTE_DIR/estado/pendiente.json && echo \"[\$(date '+%F %T')] Pendiente $VERSION (desde el taller)\" >> $REMOTE_DIR/estado/actualizaciones.log"
+        remote_eq "mkdir -p $REMOTE_DIR/estado && printf '%s\n' '{\"version\":\"$VERSION\",\"release\":\"$dest\",\"sha256\":\"$IMAGE_SUM\",\"depositada\":\"$now\",\"desde\":\"$now\",\"intentos\":0,\"estado\":\"pendiente\",\"motivo\":\"\"}' > $REMOTE_DIR/estado/pendiente.json.tmp && chmod 644 $REMOTE_DIR/estado/pendiente.json.tmp && mv $REMOTE_DIR/estado/pendiente.json.tmp $REMOTE_DIR/estado/pendiente.json && echo \"[\$(date '+%F %T')] Pendiente $VERSION (desde el taller)\" >> $REMOTE_DIR/estado/actualizaciones.log" \
+            || { WHY="no se ha podido dejar pendiente"; red "✗ $NAME: $WHY."; return 1; }
+        DONE=pendiente
         green "✓ $VERSION pendiente en $NAME: se instalará tras el próximo cierre Z (aviso de 60 s en la caja)."
         return 0
     fi
@@ -146,23 +244,54 @@ deploy_one() {
     remote_eq "$dest/tpv-update --release $dest" || code=$?
     echo "  resultado en el equipo: $(remote_eq "cat $REMOTE_DIR/estado/ultima.json 2>/dev/null" || echo '?')"
     case "$code" in
-        0) green "✓ $NAME actualizado a $VERSION." ;;
-        4) red "✗ $NAME no se ha actualizado: no se cumplen las condiciones (ver arriba). No se ha tocado nada." ;;
-        *) red "✗ $NAME: la actualización ha fallado y ha vuelto a la versión anterior (o ver arriba)." ;;
+        0) DONE=actualizado; green "✓ $NAME actualizado a $VERSION."; return 0 ;;
+        3) WHY="ya hay una actualización en marcha en el equipo"; red "✗ $NAME: $WHY."; return 1 ;;
+        4) WHY="no se cumplen las condiciones (caja abierta, pedidos…): no se ha tocado nada"
+           red "✗ $NAME no se ha actualizado: no se cumplen las condiciones (ver arriba). No se ha tocado nada."; return 1 ;;
+        255) WHY="se ha cortado la conexión a mitad: mira tpv-estado \"$NAME\""; red "✗ $NAME: $WHY."; return 1 ;;
+        *) WHY="la actualización ha fallado"
+           red "✗ $NAME: la actualización ha fallado y ha vuelto a la versión anterior (o ver arriba)."; return 3 ;;
     esac
-    return "$code"
 }
 
-done_ok=()
-for target in "${TARGETS[@]}"; do
-    line="$(resolve "$target")"
-    [ -n "$line" ] || { red "✗ «$target» no está en $EQUIPOS."; exit 1; }
-    NAME="${line%%$'\t'*}"; HOST="${line#*$'\t'}"
-    if ! deploy_one; then
-        [ "${#TARGETS[@]}" -gt 1 ] && red "Paro aquí: no sigo con el resto de equipos."
-        exit 1
-    fi
-    done_ok+=("$NAME")
+ok_pending=(); ok_updated=(); ok_already=(); ok_cancelled=(); failed=(); unreachable=(); untried=(); retry=""
+stop=0
+for line in "${LIST[@]}"; do
+    IFS=$'\t' read -r NAME HOST _ <<<"$line"
+    if [ "$stop" = 1 ]; then untried+=("$NAME"); continue; fi
+    rc=0; deploy_one || rc=$?
+    case "$rc" in
+        0) case "$DONE" in
+               pendiente) ok_pending+=("$NAME") ;; actualizado) ok_updated+=("$NAME") ;;
+               ya) ok_already+=("$NAME") ;; *) ok_cancelled+=("$NAME") ;;
+           esac ;;
+        2) unreachable+=("$NAME: $WHY"); retry+=" \"$NAME\"" ;;
+        3) failed+=("$NAME: $WHY"); stop=1 ;;
+        *) failed+=("$NAME: $WHY") ;;
+    esac
 done
+if [ "${#LIST[@]}" -gt 1 ] && [ "${#untried[@]}" -gt 0 ]; then
+    echo; red "Paro aquí: la $VERSION no se ha podido instalar en un equipo y podría pasar lo mismo en los demás."
+fi
+
+group() { # group <título> <línea…>
+    local title="$1"; shift
+    [ $# -gt 0 ] || return 0
+    echo "$title ($#):"; printf '  - %s\n' "$@"
+}
 echo
-echo "Hecho: ${done_ok[*]}"
+printf '\033[1m== Resumen%s ==\033[0m\n' "${VERSION:+ · versión $VERSION}"
+group "Pendiente: se instala tras el próximo cierre Z" "${ok_pending[@]}"
+group "Actualizados" "${ok_updated[@]}"
+group "Ya la tenían" "${ok_already[@]}"
+group "Sin actualización pendiente" "${ok_cancelled[@]}"
+group "Han fallado" "${failed[@]}"
+group "No se ha podido contactar" "${unreachable[@]}"
+group "Sin intentar" "${untried[@]}"
+if [ -n "$retry" ]; then
+    case "$MODE" in
+        cancelar) again="--cancelar$retry" ;; ahora) again="$retry $VERSION --ahora" ;; *) again="$retry $VERSION" ;;
+    esac
+    echo; echo "Cuando estén en línea, solo esos: tpv-desplegar ${again# }"
+fi
+[ $(( ${#failed[@]} + ${#unreachable[@]} + ${#untried[@]} )) -eq 0 ]
