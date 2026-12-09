@@ -215,8 +215,9 @@ class BackupService
               tpv-AAAAMMDD-HHMMSS-motivo.archivos.tar.age  archivos (logo, fondos de las salas…)
             equipo.json: de qué equipo es esta carpeta (no la uses para otro).
 
-            Restaurar en un equipo nuevo: instalar el TPV, poner las claves del
-            …claves.env.age de esa copia en /opt/tpv/.env y, con la clave privada:
+            Restaurar en un equipo nuevo: instalar el TPV, poner APP_KEY y REVERB_*
+            del …claves.env.age de esa copia en /opt/tpv/.env (DB_PASSWORD no) y,
+            con la clave privada:
               sudo tpv-restore tpv-…dump.age --identity clave-privada-age.txt
             (restaura también los archivos de esa misma copia si están al lado)
             Guía completa: docs/instalacion-minipc.md (Copias de seguridad).

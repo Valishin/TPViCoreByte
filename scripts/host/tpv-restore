@@ -13,7 +13,8 @@
 # Los archivos (logo, imágenes de fondo de las salas…) se restauran también: los de esa
 # MISMA copia (…cierre_z.archivos.tar.age junto al .dump.age), los indicados con --files o,
 # en copias antiguas, tpv-archivos.tar.age. Las claves de esa copia (…claves.env.age) no se
-# aplican solas: se dice cuál es, para ponerlas en /opt/tpv/.env si se restaura en otro equipo.
+# aplican solas: se dice cuál es. En otro equipo, su APP_KEY y REVERB_* van en /opt/tpv/.env antes
+# (DB_PASSWORD no: la base de datos del equipo nuevo ya tiene la suya).
 #
 # Para la app (los pedidos en curso se pierden si no se han guardado), vacía la
 # base de datos, restaura y vuelve a arrancar. La clave privada age NO vive en
@@ -58,7 +59,7 @@ if [[ "$FILE" == *.age ]]; then
         fi
     fi
     KEYS="${FILE%.dump.age}.claves.env.age"
-    [ -f "$KEYS" ] && echo "Claves de esta copia: $KEYS (si restauras en OTRO equipo, ponlas en /opt/tpv/.env antes)."
+    [ -f "$KEYS" ] && echo "Claves de esta copia: $KEYS (si restauras en OTRO equipo: APP_KEY y REVERB_* en /opt/tpv/.env antes; DB_PASSWORD no)."
 fi
 if [ "${TPV_RESTORE_CHECK_ONLY:-}" = 1 ]; then   # pruebas: solo la comprobación de lo que se usaría
     echo "copia=$FILE"; echo "clave=${IDENTITY:-}"; echo "archivos=${FILES:-}"; exit 0

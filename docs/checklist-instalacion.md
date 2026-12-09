@@ -62,3 +62,35 @@ abrir `/admin` (**Crear administrador**) → **Puesta en marcha**.
 ## Entrega
 - [ ] Explicado al cliente: PIN, caja, cierre Z diario, avisos de impresión
 - [ ] Teléfono / canal de soporte entregado
+
+## Sustituir un equipo (restaurar en uno nuevo)
+
+Explicación de cada paso: [instalacion-minipc.md](instalacion-minipc.md#sustituir-un-equipo-qué-reconfigurar-tras-restaurar-en-uno-nuevo).
+
+Antes:
+- [ ] La copia completa (`.dump`, `.claves.env` y `.archivos.tar` con la misma fecha) y la clave privada age en un USB
+- [ ] Últimos tickets, facturas y cierres Z **en papel** (el último número de cada serie)
+- [ ] Equipo viejo **apagado y retirado** (no vuelve al local tal cual); quitado de Tailscale (*Machines* → *Remove*)
+
+En el equipo nuevo:
+- [ ] BIOS (encender al recibir corriente), Debian 13, SSD, por cable
+- [ ] `sudo bash install.sh` en el mismo modo que tenía (`TPV_INSTALL_MODE` de las claves) y con su versión o una posterior
+- [ ] En `/opt/tpv/.env`: `APP_KEY` y los tres `REVERB_*` de la copia (**no** `DB_PASSWORD`) → `docker compose -f /opt/tpv/compose.yaml up -d`
+- [ ] `tpv-restore <copia>.dump.age --identity <clave>`; números de cada serie contestados; arranca
+- [ ] Clave privada age **borrada** del equipo
+
+Reconfigurar:
+- [ ] Router: la IP reservada, ahora para la MAC nueva (la misma IP de antes)
+- [ ] Impresoras: **Imprimir prueba** en todas; las USB que no salgan, elegidas de nuevo en /admin
+- [ ] Disco aparte enchufado: /admin → Copias lo ve
+- [ ] /admin → Copias: **Probar copia** → «subida al destino ✓» (si falla con SFTP o S3: volver a poner sus datos)
+- [ ] Tailscale conectado como `tpv-<local>` y *key expiry* desactivado
+- [ ] Taller: `tpv-equipo-alta "<nombre>" <host>` y `tpv-desplegar "<nombre>" <versión>` (declaración responsable)
+- [ ] `tpv:verifactu:verify` → «Cadena correcta»; certificado legible en /admin → VERI\*FACTU (si no, subirlo otra vez)
+- [ ] Con VERI\*FACTU activo y una copia que no era la última: **avisar al soporte**
+- [ ] SAI (NUT) y lo que estuviera cambiado a mano en el `.env` viejo
+
+Comprobar:
+- [ ] Pedido de prueba: comanda en cocina, cobro, ticket (con QR si VERI\*FACTU está activo)
+- [ ] Un móvil en la wifi del local entra por la misma dirección de siempre
+- [ ] `tpv-estado "<nombre>"` desde el taller: en línea, salud ok, copia reciente

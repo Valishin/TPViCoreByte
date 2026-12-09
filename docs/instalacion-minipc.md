@@ -275,9 +275,27 @@ fecha, hora y motivo, y se conservan o se borran juntos:
 
 | Fichero | Qué es |
 |---|---|
-| `tpv-20261202-163601-cierre_z.dump.age` | La base de datos completa (ventas, tickets, clientes…), con `pg_dump` |
+| `tpv-20261202-163601-cierre_z.dump.age` | La base de datos completa, con `pg_dump` (detalle abajo) |
 | `tpv-20261202-163601-cierre_z.claves.env.age` | La APP_KEY y demás claves de **ese momento**: sin ellas no se leen los datos cifrados |
 | `tpv-20261202-163601-cierre_z.archivos.tar.age` | El logo, los fondos de las salas y demás archivos de **ese momento** |
+
+**Qué lleva exactamente cada uno:**
+
+- **Base de datos (`.dump`):**
+  - carta, salas y mesas, clientes y zonas, usuarios con sus PIN y contraseñas;
+  - pedidos, tickets, facturas, rectificativos, cierres Z, auditoría y registros de VERI\*FACTU con su estado en la AEAT;
+  - los **ajustes de /admin**: datos fiscales, régimen de IVA, impresoras (IP o enlace USB), destino de las copias y
+    disco aparte, retención, fecha de VERI\*FACTU;
+  - el certificado electrónico y los secretos de las copias (S3, clave SSH del SFTP), **cifrados con la APP_KEY**.
+- **Claves (`.claves.env`):** `APP_KEY`, `DB_PASSWORD`, `REVERB_APP_ID`, `REVERB_APP_KEY`,
+  `REVERB_APP_SECRET` y `TPV_INSTALL_MODE`, más el número de instalación de VERI\*FACTU de aquel equipo
+  (solo informativo: **no se copia nunca a otro**).
+- **Archivos (`.archivos.tar`):** `storage/app` (logo, fondos de las salas, el **ID del equipo** `equipo.id`…),
+  sin las impresiones simuladas, las exportaciones ni los temporales.
+
+**Lo que no va en ninguna copia** (es del equipo, no de los datos): el `/opt/tpv/.env` (salvo esas
+claves), Debian y sus contraseñas, Tailscale, el kiosko, el SAI (NUT), la clave privada age (nunca está
+en el equipo) y la huella SSH que guarda el taller.
 
 **Cuántas se guardan** (/admin → Copias de seguridad → «Cuántas copias se guardan»):
 - **todas** las de las últimas **48 h**;
@@ -478,6 +496,44 @@ para más adelante:
 
 En los dos casos, el equipo usaría `rclone copy` y dejaría de hacer el borrado remoto (la
 retención local y la del disco seguirían igual).
+
+### Sustituir un equipo: qué reconfigurar tras restaurar en uno nuevo
+
+La lista para marcar está en [checklist-instalacion.md](checklist-instalacion.md#sustituir-un-equipo-restaurar-en-uno-nuevo).
+Lo que hay que saber:
+
+1. **El equipo viejo se retira**, no se deja funcionando: la copia lleva su ID (`equipo.id`) y los dos
+   harían copias en la misma carpeta. Quítalo también de Tailscale (*Machines* → *Remove*) antes de dar de
+   alta el nuevo, para que el nuevo pueda llevar el mismo nombre (`tpv-<local>`) y no `tpv-<local>-1`.
+2. **Instala el nuevo con `install.sh`**, en el mismo modo (`cliente`, `pruebas` o `demo`, el
+   `TPV_INSTALL_MODE` de las claves) y con la versión de la copia o una posterior. Le da un **número de
+   instalación de VERI\*FACTU nuevo**; es lo correcto (no se repite nunca).
+3. **Claves:** de la `.claves.env` de esa copia, copia al `/opt/tpv/.env` del nuevo **solo** `APP_KEY` y los
+   tres `REVERB_*`, y aplícalas con `docker compose -f /opt/tpv/compose.yaml up -d`.
+   - **No copies `DB_PASSWORD`:** la base de datos del equipo nuevo ya se creó con la suya y la TPV no
+     arrancaría.
+   - Sin la `APP_KEY` de la copia se restaura igual, pero el certificado y los secretos de las copias no se
+     pueden leer: hay que volver a subir el certificado y a configurar el destino en /admin.
+4. **Restaura** con `tpv-restore` (abajo). En otro equipo pregunta el **último número de cada serie**: ten a
+   mano los últimos tickets, facturas y cierres Z en papel.
+5. **Vuelve con la copia, sin tocar nada:** carta, salas, usuarios y PIN, datos fiscales, ajustes, impresoras
+   de red, destino remoto y retención, logo y fondos.
+6. **Hay que revisar o volver a hacer:**
+   - **IP fija:** la reserva del router va por la MAC, que es otra. Reserva la misma IP para el equipo
+     nuevo y quita la vieja; así los móviles siguen entrando por la misma dirección.
+   - **Impresoras USB:** el enlace lleva fabricante, modelo y número de serie; con las mismas impresoras
+     no cambia. Si es otra impresora, elígela otra vez en /admin. **Imprimir prueba** en todas.
+   - **Disco aparte de las copias:** se reconoce por su UUID; con el mismo disco, basta enchufarlo.
+   - **Destino SFTP:** su clave SSH viaja en la copia (con la APP_KEY de la copia sigue valiendo). **Probar copia**.
+   - **Tailscale:** el alta es nueva (paso 6 de la Puesta en marcha) y *key expiry* desactivado. En el
+     taller: `tpv-equipo-alta "<nombre>" <host>`, porque la huella SSH es otra.
+   - **Declaración responsable:** `tpv-desplegar "<nombre>" <versión>` desde el taller (no reinstala nada).
+   - **VERI\*FACTU:** `docker compose exec app php artisan tpv:verifactu:verify` → «Cadena correcta». Si el
+     certificado no se lee, súbelo otra vez. Si estaba activo y la copia no es la última, **avisa al soporte**.
+   - **SAI:** NUT se configura otra vez ([sai-nut.md](sai-nut.md)).
+   - **Lo que estuviera cambiado a mano en el `.env` viejo** (por ejemplo `TPV_SUPPORT_PHONE`): otra vez.
+7. **Comprueba** como en una instalación: pedido de prueba, comanda, cobro, ticket con QR (si
+   VERI\*FACTU está activo), un móvil en la wifi y **Probar copia** en /admin.
 
 ### Descifrar y restaurar en otro equipo (equipo nuevo, comprobación, inspección)
 
