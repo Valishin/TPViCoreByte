@@ -1,6 +1,6 @@
 # Licencias del TPV de alquiler — análisis
 
-Estado: **análisis, sin implementar**. Este documento describe el diseño de las dos partes:
+Estado: **análisis, sin implementar; dudas contestadas (§11)**. Este documento describe el diseño de las dos partes:
 
 - **la TPV**, este repositorio;
 - **icorebyte.com**, el servidor de licencias y el panel en su `/admin`, que es otro repositorio.
@@ -390,3 +390,25 @@ No hace falta ningún endpoint de claves públicas: viajan en la imagen de la TP
 10. **El Taller.** ¿Lleva licencia, en modo `observar` permanente, o queda exento?
 11. **Varias TPV en un local** (segunda caja en el futuro): una licencia por equipo. ¿Correcto?
 12. **Token y secreto en las copias.** Si el token del equipo y el secreto de desbloqueo viajan en las copias (cifradas), un equipo de sustitución restaurado sigue funcionando sin pasar por el panel; el clon lo detecta la huella. ¿Lo prefieres así, o que tras restaurar haya que reactivar con un código del panel (más seguro, un paso más)?
+
+## 11. Decisiones (9 de diciembre de 2026)
+
+Respuestas a las dudas de §10. Mandan sobre lo escrito antes en este documento.
+
+| # | Decisión |
+|---|---|
+| 1 | Como se proponía: con la licencia bloqueada, sin caja ni pedidos abiertos, tampoco se abre un pedido ni una venta rápida. Con la licencia al día no se exige caja abierta para vender. |
+| 2 | **Cambio.** Pasadas 48 h con la licencia caducada y la caja abierta: aviso fijo «Haz el cierre Z para continuar». El bloqueo de pedidos nuevos se aplica **en cuanto no quede ningún pedido abierto**, nunca en mitad del servicio. Se pueden cobrar los abiertos y cerrar caja. |
+| 3 | Rectificativos, abonos y canjes con la licencia bloqueada: solo desde /admin y por un encargado. |
+| 4 | **Cambio.** Una TPV sin activar tiene **7 días** provisionales (no 72 h). |
+| 5 | El aviso de impago lo ven solo los encargados y /admin. |
+| 6 | Renovación cada 4 horas. |
+| 7 | Contacto de la pantalla de bloqueo: el de la licencia, editable por cliente en el panel; si está vacío, el de `config/fabricante.php`. |
+| 8 | Código offline de 16 caracteres con secreto por equipo; como mucho 30 días por código y de un solo uso. |
+| 9 | icorebyte.com no tiene modelo de clientes: la licencia guarda nombre, NIF, local, contacto y teléfono, **agrupadas por cliente** (un cliente, varios locales y equipos). *Pendiente de confirmar: la respuesta llegó con el hueco «[o: sí lo hay, se llama ___]» sin borrar.* |
+| 10 | El Taller lleva licencia, en modo `observar` permanente. |
+| 11 | Una licencia por equipo; en el panel, agrupadas por cliente y local. |
+| 12 | El token y el secreto viajan cifrados en las copias. Un clon se detecta por la huella del equipo y **solo avisa en el panel**: nunca se bloquea solo. |
+
+Orden: las licencias se empiezan después de la excepción sin declaración, la lista de reconfiguración tras
+restaurar, el análisis de venta al peso y `tpv-descargar-copia`, y nunca a la vez que VERI\*FACTU.
