@@ -25,6 +25,13 @@
 # A un CLIENTE solo se lleva una versión con su declaración responsable firmada (en main:
 # docs/verifactu/declaraciones/X.Y.Z.pdf), que viaja con ella y se ve en «Acerca de». Al propio
 # taller y a las instalaciones de pruebas (TPV_INSTALL_MODE=pruebas) se puede desplegar sin ella.
+#
+#   tpv-desplegar "Bar X" 1.3.0 --excepcion-sin-declaracion "motivo"
+#       PLAN B para un parche urgente cuya declaración aún no está firmada. Motivo obligatorio y
+#       confirmación escrita (SIN DECLARACION). Queda registrada en el equipo
+#       (/opt/tpv/estado/declaraciones/X.Y.Z.excepcion.json y actualizaciones.log), en el taller
+#       (/srv/tpv/excepciones-declaracion.log) y tpv-estado la enseña en rojo hasta que se lleve la
+#       firmada (el mismo tpv-desplegar, sin la opción, en cuanto esté en main).
 # Al terminar enseña el resultado que deja el equipo.
 # Desde el Mac: scripts/taller/tpv desplegar … (lo ejecuta aquí, en el taller).
 set -euo pipefail
@@ -37,13 +44,18 @@ REMOTE_DIR=/opt/tpv
 . "${TPV_TALLER_LIB:-/usr/local/lib/tpv-taller/comun.sh}"
 
 usage() { sed -n '2,/^set -euo/p' "$0" | sed '$d'; }
-MODE=al-cerrar; ARGS=(); ALL=0; GROUPS_SEL=(); EXCEPT=()
+MODE=al-cerrar; ARGS=(); ALL=0; GROUPS_SEL=(); EXCEPT=(); EXCEPTION=""
 while [ $# -gt 0 ]; do
     case "$1" in
         --al-cerrar) MODE=al-cerrar ;;
         --ahora) MODE=ahora ;;
         --cancelar) MODE=cancelar ;;
         --todos) ALL=1 ;;
+        --excepcion-sin-declaracion)
+            [ $# -ge 2 ] || { echo "Falta el motivo detrás de $1." >&2; exit 2; }
+            EXCEPTION="$(printf '%s' "$2" | tr -d '\000-\037\177' | sed -E 's/^[[:space:]]+|[[:space:]]+$//g')"
+            [ "${#EXCEPTION}" -ge 15 ] && [[ "$EXCEPTION" != -* ]] || { echo "El motivo de la excepción es obligatorio: escríbelo entre comillas, con al menos 15 caracteres (qué arregla y por qué no puede esperar)." >&2; exit 2; }
+            shift ;;
         --grupo|--excepto)
             [ -n "${2:-}" ] && [[ "$2" != -* ]] || { echo "Falta el nombre detrás de $1." >&2; exit 2; }
             if [ "$1" = --grupo ]; then GROUPS_SEL+=("$2"); else EXCEPT+=("$2"); fi
@@ -83,7 +95,13 @@ if [ -n "$VERSION" ]; then
     DECL="$(mktemp -d)"; trap 'rm -rf "$DECL"' EXIT
     fetch_main
     signed_declaration "$VERSION" "$DECL" || true
+    if [ -n "$EXCEPTION" ] && [ -z "$DECL_ERROR" ]; then
+        echo "La $VERSION ya tiene su declaración firmada: no hace falta la excepción y no se usa."
+        EXCEPTION=""
+    fi
+    if [ -n "$EXCEPTION" ]; then command -v jq >/dev/null || { echo "Falta jq (sudo apt install jq)." >&2; exit 1; }; fi
 fi
+[ -z "$EXCEPTION" ] || [ "$MODE" != cancelar ] || { echo "--excepcion-sin-declaracion no va con --cancelar." >&2; exit 2; }
 
 [ -f "$EQUIPOS" ] || { echo "Falta $EQUIPOS: da de alta los equipos con tpv-equipo-alta <nombre> <host>." >&2; exit 1; }
 remote_eq() { remote "$HOST" "$@"; }
@@ -125,7 +143,7 @@ fi
 
 if [ "$MANY" = 1 ]; then
     # Sin declaración firmada no se puede llevar a ningún cliente: mejor saberlo antes de empezar.
-    if [ "$ALL" = 1 ] && [ -n "$VERSION" ] && [ -n "$DECL_ERROR" ]; then
+    if [ "$ALL" = 1 ] && [ -n "$VERSION" ] && [ -n "$DECL_ERROR" ] && [ -z "$EXCEPTION" ]; then
         red "✗ Falta la declaración responsable firmada de la $VERSION ($DECL_ERROR): no se puede llevar a los clientes. No se ha hecho nada."
         echo "  En el Mac: ./vendor/bin/sail artisan tpv:declaracion $VERSION (docs/actualizar-a-mano.md)"
         exit 1
@@ -142,12 +160,29 @@ if [ "$MANY" = 1 ]; then
         IFS=$'\t' read -r NAME HOST state <<<"$line"; n=$((n + 1))
         echo "  $n. $NAME ($HOST) · $state"
     done
-    [ -z "$VERSION" ] || [ -z "$DECL_ERROR" ] || red "Sin declaración responsable firmada ($DECL_ERROR): solo irá al taller y a las instalaciones de pruebas."
+    [ -z "$VERSION" ] || [ -z "$DECL_ERROR" ] || [ -n "$EXCEPTION" ] || red "Sin declaración responsable firmada ($DECL_ERROR): solo irá al taller y a las instalaciones de pruebas."
     [ "${#SKIPPED[@]}" -eq 0 ] || echo "Fuera: $(join "${SKIPPED[@]}")"
-    answer=""
-    read -r -p "¿Seguir con ${#LIST[@]} equipo(s)? Escribe SI para empezar: " answer || true
-    [ "$answer" = SI ] || { echo; echo "Cancelado: no se ha hecho nada."; exit 1; }
+    if [ -z "$EXCEPTION" ]; then
+        answer=""
+        read -r -p "¿Seguir con ${#LIST[@]} equipo(s)? Escribe SI para empezar: " answer || true
+        [ "$answer" = SI ] || { echo; echo "Cancelado: no se ha hecho nada."; exit 1; }
+    fi
 fi
+
+# La excepción se confirma por escrito, también con un solo equipo.
+if [ -n "$EXCEPTION" ]; then
+    echo
+    red "EXCEPCIÓN: la $VERSION va a los clientes SIN declaración responsable firmada ($DECL_ERROR)."
+    echo "  Motivo: $EXCEPTION"
+    echo "  Equipos: $(join $(for line in "${LIST[@]}"; do printf '%s\n' "${line%%$'\t'*}"; done | tr '\n' '\t' | tr ' ' '\001' | tr '\t' ' ') | tr '\001' ' ')"
+    echo "  Queda registrada en cada equipo y en el taller, y tpv-estado la enseña hasta que se lleve la firmada."
+    echo "  Úsala solo con el visto bueno del asesor."
+    answer=""
+    read -r -p "Escribe SIN DECLARACION para seguir: " answer || true
+    [ "$answer" = "SIN DECLARACION" ] || { echo; echo "Cancelado: no se ha hecho nada."; exit 1; }
+fi
+EXC_LOG="$TALLER_DIR/excepciones-declaracion.log"
+EXC_WHO="${SUDO_USER:-$(id -un)}"
 
 # Sin declaración firmada, solo el propio taller y las instalaciones de pruebas. Si la hay, se deja en el equipo.
 declaration() {
@@ -156,6 +191,7 @@ declaration() {
             echo "  sin declaración responsable firmada: vale, es una instalación de pruebas"
             return 0
         fi
+        if [ -n "$EXCEPTION" ]; then exception_record; return; fi
         WHY="falta la declaración responsable firmada"
         red "✗ $NAME: falta la declaración responsable firmada de la $VERSION ($DECL_ERROR). A un cliente no se lleva sin ella."
         echo "  En el Mac: ./vendor/bin/sail artisan tpv:declaracion $VERSION (docs/actualizar-a-mano.md)"
@@ -166,8 +202,30 @@ declaration() {
         remote_eq "mkdir -p $dir && cat > $dir/$f.tmp && chmod 644 $dir/$f.tmp && echo '$(sha256sum "$DECL/$f" | cut -d' ' -f1)  $dir/$f.tmp' | sha256sum -c --quiet && mv $dir/$f.tmp $dir/$f" < "$DECL/$f" >/dev/null 2>&1 \
             || { WHY="no se ha podido dejar la declaración responsable"; red "✗ $NAME: $WHY."; return 1; }
     done
+    if remote_eq "test -f $dir/$VERSION.excepcion.json" </dev/null >/dev/null 2>&1; then
+        remote_eq "rm -f $dir/$VERSION.excepcion.json && echo \"[\$(date '+%F %T')] Declaración firmada de la $VERSION entregada: termina la excepción\" >> $REMOTE_DIR/estado/actualizaciones.log" </dev/null >/dev/null 2>&1 || true
+        jq -nc --arg f "$(date -Iseconds)" --arg e "$NAME" --arg h "$HOST" --arg v "$VERSION" --arg p "$EXC_WHO" \
+            '{fecha: $f, equipo: $e, host: $h, version: $v, por: $p, evento: "firmada entregada"}' >> "$EXC_LOG" 2>/dev/null || true
+        echo "  (termina la excepción sin declaración de la $VERSION en este equipo)"
+    fi
     echo "  declaración responsable de la $VERSION: firmada y en el equipo"
 }
+
+# Excepción: el registro en el equipo (lo lee tpv-estado) y en el taller. Si no se puede dejar en el
+# equipo, no se despliega.
+exception_record() {
+    local now json dir="$REMOTE_DIR/estado/declaraciones"
+    now="$(date -Iseconds)"
+    json="$(jq -nc --arg f "$now" --arg v "$VERSION" --arg m "$EXCEPTION" --arg p "$EXC_WHO" --arg falta "$DECL_ERROR" \
+        '{version: $v, fecha: $f, motivo: $m, por: $p, falta: $falta}')"
+    if ! printf '%s\n' "$json" | remote_eq "mkdir -p $dir && cat > $dir/$VERSION.excepcion.json.tmp && chmod 644 $dir/$VERSION.excepcion.json.tmp && mv $dir/$VERSION.excepcion.json.tmp $dir/$VERSION.excepcion.json && echo \"[\$(date '+%F %T')] EXCEPCIÓN: $VERSION sin declaración responsable firmada (ver declaraciones/$VERSION.excepcion.json)\" >> $REMOTE_DIR/estado/actualizaciones.log" >/dev/null 2>&1; then
+        WHY="no se ha podido registrar la excepción en el equipo"; red "✗ $NAME: $WHY. No se ha enviado nada."; return 1
+    fi
+    jq -c --arg e "$NAME" --arg h "$HOST" '. + {equipo: $e, host: $h, evento: "excepcion"}' <<<"$json" >> "$EXC_LOG"
+    EXC_USED+=("$NAME")
+    red "  ! EXCEPCIÓN: sin declaración responsable firmada de la $VERSION (registrada en el equipo y en el taller)"
+}
+EXC_USED=()
 
 # 0: hecho (DONE dice qué) · 1: ha fallado · 2: no se ha podido contactar · 3: la versión no se ha
 # podido instalar (se para). WHY: el motivo, para el resumen.
@@ -288,6 +346,11 @@ group "Sin actualización pendiente" "${ok_cancelled[@]}"
 group "Han fallado" "${failed[@]}"
 group "No se ha podido contactar" "${unreachable[@]}"
 group "Sin intentar" "${untried[@]}"
+if [ "${#EXC_USED[@]}" -gt 0 ]; then
+    echo
+    red "Con la EXCEPCIÓN sin declaración firmada (${#EXC_USED[@]}): $(join "${EXC_USED[@]}")"
+    echo "Cuando esté firmada y en main: tpv-desplegar (sin la opción) con esos equipos y la $VERSION."
+fi
 if [ -n "$retry" ]; then
     case "$MODE" in
         cancelar) again="--cancelar$retry" ;; ahora) again="$retry $VERSION --ahora" ;; *) again="$retry $VERSION" ;;
