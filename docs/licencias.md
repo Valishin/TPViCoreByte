@@ -1,6 +1,7 @@
 # Licencias del TPV de alquiler — análisis
 
-Estado: **análisis, sin implementar; dudas contestadas (§11)**. Este documento describe el diseño de las dos partes:
+Estado: **dudas contestadas (§11); L3 hecha en la TPV, en modo observar (§12)**; icorebyte.com, por hacer
+([licencias-icorebyte.md](licencias-icorebyte.md)). Este documento describe el diseño de las dos partes:
 
 - **la TPV**, este repositorio;
 - **icorebyte.com**, el servidor de licencias y el panel en su `/admin`, que es otro repositorio.
@@ -405,10 +406,72 @@ Respuestas a las dudas de §10. Mandan sobre lo escrito antes en este documento.
 | 6 | Renovación cada 4 horas. |
 | 7 | Contacto de la pantalla de bloqueo: el de la licencia, editable por cliente en el panel; si está vacío, el de `config/fabricante.php`. |
 | 8 | Código offline de 16 caracteres con secreto por equipo; como mucho 30 días por código y de un solo uso. |
-| 9 | icorebyte.com no tiene modelo de clientes: la licencia guarda nombre, NIF, local, contacto y teléfono, **agrupadas por cliente** (un cliente, varios locales y equipos). *Pendiente de confirmar: la respuesta llegó con el hueco «[o: sí lo hay, se llama ___]» sin borrar.* |
+| 9 | icorebyte.com no tiene modelo de clientes: la licencia guarda nombre, NIF, local, contacto y teléfono, **agrupadas por cliente** (un cliente, varios locales y equipos). Confirmado. |
 | 10 | El Taller lleva licencia, en modo `observar` permanente. |
 | 11 | Una licencia por equipo; en el panel, agrupadas por cliente y local. |
 | 12 | El token y el secreto viajan cifrados en las copias. Un clon se detecta por la huella del equipo y **solo avisa en el panel**: nunca se bloquea solo. |
 
-Orden: las licencias se empiezan después de la excepción sin declaración, la lista de reconfiguración tras
-restaurar, el análisis de venta al peso y `tpv-descargar-copia`, y nunca a la vez que VERI\*FACTU.
+Orden: primero el encargo de icorebyte.com (solo el panel sencillo) y la fase L3 en la TPV, en modo
+observar; después `tpv-descargar-copia`. Nunca a la vez que VERI\*FACTU.
+
+## 12. Fase L3 en la TPV: modo observar
+
+Hecha. La TPV renueva la licencia y avisa, pero **nunca bloquea**, diga lo que diga la licencia
+(también con `"modo": "aplicar"`). El bloqueo es la fase L4.
+
+**Encendido, por equipo**, en `/opt/tpv/.env`:
+
+| Variable | Valores |
+|---|---|
+| `TPV_LICENCIA` | `no` (por defecto: ni conecta ni avisa) · `observar` |
+| `TPV_LICENCIA_URL` | `https://icorebyte.com/api/tpv/v1` (por defecto) · `simulada` (solo demo, pruebas y desarrollo) |
+
+La clave pública de icorebyte.com se añade en `config/licencia.php` (`keys`) cuando se genere con
+`licencias:clave-nueva`. Hasta entonces, en los clientes se deja `TPV_LICENCIA=no`.
+
+**Qué hace:**
+
+- Cada minuto (`tpv:licencia:renovar`) guarda la última hora vista. Si el reloj va más de 10 minutos
+  hacia atrás, lo apunta en el log de auditoría (`licencia.reloj_atras`), lo avisa en /admin y lo
+  manda al servidor en la siguiente renovación (`avisos`).
+- Renueva cada `renovar_cada` horas ±20 %. Si falla, reintenta a los 15 minutos y después cada hora;
+  mientras tanto sigue valiendo la última licencia guardada.
+- Solo guarda una licencia con firma válida, para este equipo y con una `serie` igual o mayor que la
+  guardada.
+- Calcula el estado con la hora efectiva: la mayor entre la del equipo, la última vista y la última del
+  servidor. Los estados son: sin activar (7 días provisionales), activa, aviso de impago, sin conexión,
+  caducada, bloqueada y no válida.
+- La huella de la instalación (`storage/app/private/instalacion/huella`) no viaja en las copias.
+- El token y el secreto se guardan cifrados con la APP_KEY (tabla `license_state`).
+
+**Dónde se ve:**
+
+- /admin → Licencia (solo el administrador): estado, ID del equipo, cliente y local, caducidad, última
+  conexión, último error, y los botones «Comprobar ahora» y «Activar».
+- Franja de avisos en todas las páginas de /admin.
+- En la caja, la misma franja, pero **solo para encargados y administradores**. Los camareros no ven
+  nada mientras sea modo observar.
+
+**Órdenes:**
+
+```bash
+php artisan tpv:licencia:activar XXXX-XXXX-XXXX   # alta con el código del panel
+php artisan tpv:licencia:renovar --ahora           # renueva ya y enseña el estado
+```
+
+**Servidor simulado** (`TPV_LICENCIA_URL=simulada`), para probar sin icorebyte.com. Firma con su propia
+clave, guardada en `storage/app/private/licencia-simulada/`, que en una instalación de cliente no se
+acepta. Acepta cualquier código bien formado y se maneja como el panel:
+
+```bash
+php artisan tpv:licencia:simulada                                 # ver
+php artisan tpv:licencia:simulada estado aviso_impago --mensaje="Recibo pendiente"
+php artisan tpv:licencia:simulada estado bloqueada
+php artisan tpv:licencia:simulada modo aplicar
+php artisan tpv:licencia:simulada plazos --aviso=0 --caducidad=1 --horas=1
+php artisan tpv:licencia:simulada caido si                         # «sin conexión»
+php artisan tpv:licencia:simulada modulos peso
+php artisan tpv:licencia:simulada reiniciar
+```
+
+Los cambios llegan al equipo en la siguiente renovación, o al momento con `tpv:licencia:renovar --ahora`.

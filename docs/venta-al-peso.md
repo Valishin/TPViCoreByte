@@ -347,6 +347,8 @@ Pendiente de confirmar con el distribuidor de Dibal (duda 2). Lo que el diseño 
 7. **Dónde está la balanza.** ¿El mostrador de la carnicería está junto a la caja del restaurante, o
    hará falta una segunda caja (otro equipo) en la carnicería? Esto cambia el diseño: una licencia por
    equipo, dos cajas abiertas y en qué caja se cobra lo de la carnicería.
+   **Contestada (9/12/2026):** la carnicería es otro local y tiene su propia TPV; la balanza va en
+   esa. Cada equipo tiene su licencia, su caja y su módulo de peso, independientes del restaurante.
 8. **Precio en pantalla.** ¿Siempre por kg, o algunos productos por 100 g (embutidos)? Se guarda igual;
    solo cambia cómo se escribe.
 9. **Cocina.** ¿Algún producto por peso tiene que salir en la comanda de cocina? Propongo que no tengan
