@@ -115,7 +115,7 @@ class BackupService
     {
         $out = "{$dir}/{$name}.tmp";
         $this->encrypt(['bash', '-c', sprintf(
-            'set -o pipefail; tar -C %s -cf - --exclude=./private/prints --exclude=./private/exports --exclude=./private/livewire-tmp --exclude=./private/numeracion . | age -r %s -o %s',
+            'set -o pipefail; tar -C %s -cf - --exclude=./private/prints --exclude=./private/exports --exclude=./private/livewire-tmp --exclude=./private/numeracion --exclude=./private/instalacion . | age -r %s -o %s',
             escapeshellarg(storage_path('app')), escapeshellarg($recipient), escapeshellarg($out),
         )], null, 'los archivos');
         File::move($out, "{$dir}/{$name}");

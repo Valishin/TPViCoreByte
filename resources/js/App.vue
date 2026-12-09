@@ -3,6 +3,7 @@
         <TopBar :title="title" @lock="lock" />
         <PrintAlerts v-if="!session.isCourier" />
         <VerifactuAlerts v-if="!session.isCourier" />
+        <LicenseAlerts v-if="!session.isCourier" />
         <TimeAlerts v-if="!session.isCourier && session.settings?.time_alerts?.enabled" />
         <UpdateBanner v-if="session.user" />
     </template>
@@ -24,6 +25,7 @@ import AuthorizeModal from '@/components/AuthorizeModal.vue';
 import CashPrompt from '@/components/CashPrompt.vue';
 import PowerOffNotice from '@/components/PowerOffNotice.vue';
 import LanAddress from '@/components/LanAddress.vue';
+import LicenseAlerts from '@/components/LicenseAlerts.vue';
 import OnScreenKeyboard from '@/components/OnScreenKeyboard.vue';
 import PrintAlerts from '@/components/PrintAlerts.vue';
 import VerifactuAlerts from '@/components/VerifactuAlerts.vue';

@@ -24,3 +24,6 @@ Schedule::command('tpv:invoices-retry-email')->hourly()->withoutOverlapping();
 Schedule::command('tpv:verifactu:send')->everyMinute()->withoutOverlapping();
 Schedule::command('tpv:verifactu:verify')->dailyAt('04:30')->withoutOverlapping();
 Schedule::command('tpv:verifactu:reconcile')->dailyAt('04:45')->withoutOverlapping();
+
+// Licencia (docs/licencias.md): marca de hora cada minuto y renovación cuando toca. Con TPV_LICENCIA=no no hace nada.
+Schedule::command('tpv:licencia:renovar')->everyMinute()->withoutOverlapping();

@@ -69,6 +69,9 @@ class BackupTest extends TestCase
         $this->assertMatchesRegularExpression(BackupService::PATTERN, $run->file);
         Process::assertRan(fn (PendingProcess $p) => $p->command[0] === 'bash' && str_contains($p->command[2], 'set -o pipefail; pg_dump')
             && str_contains($p->command[2], '| age -r ') && str_contains($p->command[2], '-Fc') && ($p->environment['PGPASSWORD'] ?? null) !== null);
+        // La huella de la instalación no viaja: restaurar la copia en otro PC da otra huella (licencias).
+        Process::assertRan(fn (PendingProcess $p) => $p->command[0] === 'bash' && str_contains($p->command[2], 'tar -C ')
+            && str_contains($p->command[2], '--exclude=./private/instalacion') && ! str_contains($p->command[2], '--exclude=./private/equipo'));
     }
 
     public function test_refuses_to_store_unencrypted_backups(): void

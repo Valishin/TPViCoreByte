@@ -11,6 +11,7 @@ use App\Http\Controllers\Pos\CatalogController;
 use App\Http\Controllers\Pos\CheckoutController;
 use App\Http\Controllers\Pos\CourierController;
 use App\Http\Controllers\Pos\CustomerController;
+use App\Http\Controllers\Pos\LicenseController;
 use App\Http\Controllers\Pos\MyDeliveriesController;
 use App\Http\Controllers\Pos\OrderController;
 use App\Http\Controllers\Pos\PowerController;
@@ -137,6 +138,7 @@ Route::middleware(['auth:sanctum', 'pos.staff'])->group(function () {
     Route::get('/printers', [PrintController::class, 'printers'])->name('pos.printers');
     Route::get('/print-jobs/failed', [PrintController::class, 'failed'])->name('pos.print-jobs.failed');
     Route::get('/verifactu/status', [VerifactuController::class, 'status'])->name('pos.verifactu.status');
+    Route::get('/licencia', [LicenseController::class, 'status'])->name('pos.license.status');
     Route::post('/print-jobs/{printJob}/retry', [PrintController::class, 'retry'])->name('pos.print-jobs.retry');
     Route::post('/print-jobs/{printJob}/redirect', [PrintController::class, 'redirect'])->name('pos.print-jobs.redirect');
 });
