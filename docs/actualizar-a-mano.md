@@ -81,6 +81,26 @@ descarga el PDF firmado). En un **equipo nuevo**, tras `install.sh`, lanza tambi
 misma versión: no reinstala nada y deja la declaración. Una firmada no se cambia ni se borra:
 `docs/verifactu/declaraciones/` es el archivo de todas.
 
+### Excepción: un parche urgente sin la declaración firmada (plan B)
+
+Solo si un cliente no puede esperar a que esté firmada, y **con el visto bueno del asesor**:
+
+```bash
+scripts/taller/tpv desplegar "Bar X" 1.3.1 --excepcion-sin-declaracion "Arregla el cobro con tarjeta, que no funciona"
+```
+
+- **Motivo obligatorio**, de al menos 15 caracteres: qué arregla y por qué no puede esperar.
+- Enseña la versión, el motivo y los equipos, y no sigue sin escribir **`SIN DECLARACION`** (con `--todos`
+  o `--grupo` sustituye al `SI`). Sin nadie delante, no se hace.
+- **Queda registrada:**
+  - en el equipo, `/opt/tpv/estado/declaraciones/1.3.1.excepcion.json` (versión, fecha, motivo,
+    quién y qué faltaba) y una línea en `actualizaciones.log`;
+  - en el taller, `/srv/tpv/excepciones-declaracion.log`, una línea por equipo.
+- `tpv-estado` la enseña **en rojo** en ese equipo, con el motivo, hasta que se lleve la firmada.
+- Si la versión ya tiene su declaración firmada, la opción no se usa.
+- **Para cerrarla:** en cuanto la declaración esté firmada y en `main`, el mismo `tpv-desplegar` sin la
+  opción. Lleva la declaración, quita la marca del equipo y lo apunta en el registro del taller.
+
 **El texto** está en [verifactu/declaracion-responsable.md](verifactu/declaracion-responsable.md). Mientras
 empiece por el aviso «Borrador…» no se puede firmar: bórralo cuando el asesor lo apruebe. PDF para
 enviárselo: `./vendor/bin/sail artisan tpv:declaracion 1.3.0 --borrador` (queda en `dist/`).

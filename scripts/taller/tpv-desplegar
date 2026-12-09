@@ -174,7 +174,8 @@ if [ -n "$EXCEPTION" ]; then
     echo
     red "EXCEPCIÓN: la $VERSION va a los clientes SIN declaración responsable firmada ($DECL_ERROR)."
     echo "  Motivo: $EXCEPTION"
-    echo "  Equipos: $(join $(for line in "${LIST[@]}"; do printf '%s\n' "${line%%$'\t'*}"; done | tr '\n' '\t' | tr ' ' '\001' | tr '\t' ' ') | tr '\001' ' ')"
+    names=(); for line in "${LIST[@]}"; do names+=("${line%%$'\t'*}"); done
+    echo "  Equipos: $(join "${names[@]}")"
     echo "  Queda registrada en cada equipo y en el taller, y tpv-estado la enseña hasta que se lleve la firmada."
     echo "  Úsala solo con el visto bueno del asesor."
     answer=""

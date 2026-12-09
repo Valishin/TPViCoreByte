@@ -425,6 +425,30 @@ mkdir -p /tmp/mac; printf '#!/bin/sh\necho "$*"\n' > /tmp/mac/tailscale; chmod +
 OUT="$(PATH="/tmp/mac:$PATH" bash "$SRC/scripts/taller/tpv" desplegar --todos --excepto "Bar Pepe" 1.3.0)"
 check "atajo del Mac: pasa las opciones y los nombres con espacios" '[ "$OUT" = "ssh -t root@taller tpv-desplegar --todos --excepto Bar\ Pepe 1.3.0" ]'
 
+echo "▸ Excepción sin declaración firmada (plan B)"
+EXJ=$EX/estado/declaraciones/1.3.0.excepcion.json
+MOTIVO="Parche urgente: cobro con tarjeta roto"
+taller; rm -r "$DEC"; desplegar "Bar X" 1.3.0 --ahora --excepcion-sin-declaracion "corto"
+check "motivo de menos de 15 caracteres: no" '[ "$CODE" = 2 ] && grep -q "motivo de la excepción es obligatorio" <<<"$OUT" && [ "$(eqv tpv-bar-x)" = 1.2.0 ]'
+desplegar "Bar X" 1.3.0 --excepcion-sin-declaracion
+check "sin motivo: no" '[ "$CODE" = 2 ] && grep -q "Falta el motivo" <<<"$OUT"'
+responde SI "Bar X" 1.3.0 --ahora --excepcion-sin-declaracion "$MOTIVO"
+check "con SI no basta: hay que escribir SIN DECLARACION" '[ "$CODE" != 0 ] && grep -q Cancelado <<<"$OUT" && [ "$(eqv tpv-bar-x)" = 1.2.0 ] && [ ! -e $EXJ ] && [ ! -e /tmp/taller/excepciones-declaracion.log ]'
+responde "SIN DECLARACION" "Bar X" 1.3.0 --ahora --excepcion-sin-declaracion "$MOTIVO"
+check "confirmada: se despliega y lo dice en el resumen" '[ "$CODE" = 0 ] && [ "$(eqv tpv-bar-x)" = 1.3.0 ] && grep -q "Con la EXCEPCIÓN sin declaración firmada (1): Bar X" <<<"$OUT"'
+check "registro en el equipo: versión, fecha, motivo y qué falta" '[ "$(jq -r .motivo $EXJ)" = "$MOTIVO" ] && [ "$(jq -r .version $EXJ)" = 1.3.0 ] && jq -e ".fecha and .falta" $EXJ >/dev/null && grep -q "EXCEPCIÓN: 1.3.0 sin declaración" $EX/estado/actualizaciones.log'
+check "registro en el taller" '[ "$(jq -r "select(.evento == \"excepcion\") | .equipo + \" \" + .version" /tmp/taller/excepciones-declaracion.log)" = "Bar X 1.3.0" ]'
+OUT="$(bash "$ESTADO" "Bar X" 2>&1)"
+check "tpv-estado la enseña en rojo, con el motivo" 'grep -q "Declaración · Bar X: la 1.3.0 se llevó SIN declaración responsable firmada" <<<"$OUT" && grep -q "motivo: $MOTIVO" <<<"$OUT"'
+firmada; desplegar "Bar X" 1.3.0
+check "al llevarle la firmada termina la excepción y tpv-estado deja de avisar" '[ "$CODE" = 0 ] && [ ! -e $EXJ ] && [ -f $EX/estado/declaraciones/1.3.0.pdf ] && grep -q "firmada entregada" /tmp/taller/excepciones-declaracion.log && ! bash "$ESTADO" "Bar X" 2>&1 | grep -q "Declaración · Bar X"'
+desplegar "Bar Y" 1.3.0 --ahora --excepcion-sin-declaracion "$MOTIVO" </dev/null
+check "con la declaración ya firmada no se usa (ni se pregunta)" '[ "$CODE" = 0 ] && grep -q "no hace falta la excepción" <<<"$OUT" && [ ! -e /tmp/eq/tpv-bar-y/opt/tpv/estado/declaraciones/1.3.0.excepcion.json ]'
+todos; rm -r "$DEC"; responde "SIN DECLARACION" --todos --excepto "Bar Z" --excepto Apagado 1.3.0 --excepcion-sin-declaracion "$MOTIVO"
+check "con --todos: una sola confirmación, y a las de pruebas ni se les aplica" '[ "$CODE" = 0 ] && [ "$(pend)" = "tpv-bar-x tpv-bar-y" ] && [ -e /tmp/eq/tpv-bar-y/opt/tpv/estado/declaraciones/1.3.0.excepcion.json ] && grep -qF "Equipos: Bar X, Bar [Y]" <<<"$OUT" && ! grep -q Cancelado <<<"$OUT"'
+desplegar --cancelar "Bar X" --excepcion-sin-declaracion "$MOTIVO"
+check "no va con --cancelar" '[ "$CODE" = 2 ]'
+
 echo "▸ tpv-equipo-alta"
 ALTA="$SRC/scripts/taller/tpv-equipo-alta"
 taller; equipo tpv-nuevo; printf '100.64.0.9  tpv-nuevo  tagged-devices linux  -\n' >> /tmp/ts-status

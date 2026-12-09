@@ -6,6 +6,7 @@
 #                         última copia, disco libre, VERI*FACTU (activo, programado, fecha y Sociedades), actualización pendiente y última actualización
 #                         (debajo, los avisos de copias de cada equipo)
 #   tpv-estado "Bar X"    solo esos equipos
+# Debajo, en rojo, las versiones llevadas con la EXCEPCIÓN sin declaración responsable firmada.
 #   tpv-estado --grupo beta     solo los de ese grupo de equipos.txt (se puede repetir)
 #
 # En rojo: equipo sin conexión, TPV que no responde (o vigilante parado), pendiente «fallida» (con el motivo), pendiente de hace más de
@@ -67,6 +68,8 @@ esac
 echo "pendiente=$(cat estado/pendiente.json 2>/dev/null)"
 echo "ultima=$(cat estado/ultima.json 2>/dev/null)"
 echo "salud=$(cat estado/salud.json 2>/dev/null)"
+for f in estado/declaraciones/*.excepcion.json; do if [ -f "$f" ]; then echo "excepcion=$(tr -d '\n' < "$f")"; fi; done
+true
 SH
 
 rows=(); ghcr=0; problems=0; unknown=0; notes=()
@@ -154,6 +157,14 @@ while IFS=$'\t' read -r name host groups; do
             fi
         fi
     fi
+
+    # Excepción sin declaración firmada: hasta que se le lleve la firmada.
+    while IFS= read -r ex; do
+        jq -e .version >/dev/null 2>&1 <<<"$ex" || continue
+        ev="$(jq -r .version <<<"$ex")"
+        notes+=("Declaración · $name: la $ev se llevó SIN declaración responsable firmada el $(short "$(jq -r .fecha <<<"$ex")") (motivo: $(jq -r .motivo <<<"$ex")). Cuando esté firmada: tpv-desplegar \"$name\" $ev")
+        problems=$((problems + 1))
+    done < <(sed -n 's/^excepcion=//p' <<<"$out")
 
     pending="—"
     if jq -e .version >/dev/null 2>&1 <<<"$pend"; then
