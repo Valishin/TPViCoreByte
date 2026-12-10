@@ -29,6 +29,17 @@ class ModifierGroup extends Model
         return $this->belongsToMany(Product::class, 'product_modifier_group');
     }
 
+    public function categories(): BelongsToMany
+    {
+        return $this->belongsToMany(Category::class, 'category_modifier_group');
+    }
+
+    /** Productos que NO quieren este grupo aunque lo tenga su categoría. */
+    public function excludedFromProducts(): BelongsToMany
+    {
+        return $this->belongsToMany(Product::class, 'product_modifier_group_exclusions');
+    }
+
     public function isRequired(): bool
     {
         return $this->min_select > 0;

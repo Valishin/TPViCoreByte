@@ -6,15 +6,15 @@ use App\Models\Product;
 use Illuminate\Support\Facades\DB;
 
 /**
- * Duplica un producto con sus variantes, grupos de modificadores y grupos del
- * menú. La copia se llama "… (copia)" y se crea NO activa, para revisarla
+ * Duplica un producto con sus variantes, grupos de modificadores (y los de la
+ * categoría que excluye) y grupos del menú. La copia se llama "… (copia)" y se crea NO activa, para revisarla
  * antes de que aparezca en el TPV.
  */
 class ProductDuplicator
 {
     public function duplicate(Product $product): Product
     {
-        $product->loadMissing(['variants', 'modifierGroups', 'menuGroups.items']);
+        $product->loadMissing(['variants', 'modifierGroups', 'excludedModifierGroups', 'menuGroups.items']);
 
         return DB::transaction(function () use ($product) {
             $copy = $product->replicate(['deleted_at']);
@@ -30,6 +30,8 @@ class ProductDuplicator
             $copy->modifierGroups()->sync(
                 $product->modifierGroups->mapWithKeys(fn ($group) => [$group->id => ['sort_order' => $group->pivot->sort_order]])->all()
             );
+
+            $copy->excludedModifierGroups()->sync($product->excludedModifierGroups->modelKeys());
 
             foreach ($product->menuGroups as $group) {
                 $newGroup = $copy->menuGroups()->create($group->replicate(['product_id'])->toArray());

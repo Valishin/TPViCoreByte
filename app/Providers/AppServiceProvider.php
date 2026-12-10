@@ -11,6 +11,7 @@ use App\Http\Controllers\Admin\AdminLogoutController;
 use App\Models\CashMovement;
 use App\Models\CashSession;
 use App\Models\Category;
+use App\Models\CategoryModifierGroup;
 use App\Models\MenuGroup;
 use App\Models\MenuGroupItem;
 use App\Models\Modifier;
@@ -20,6 +21,7 @@ use App\Models\Payment;
 use App\Models\Printer;
 use App\Models\PrintJob;
 use App\Models\Product;
+use App\Models\ProductModifierGroup;
 use App\Models\ProductVariant;
 use App\Models\Room;
 use App\Models\Table;
@@ -69,7 +71,7 @@ class AppServiceProvider extends ServiceProvider
 
         // Cualquier cambio en la carta invalida la caché del TPV y avisa a las pantallas.
         foreach ([Category::class, Product::class, ProductVariant::class, ModifierGroup::class, Modifier::class,
-            ModifierVariantPrice::class, MenuGroup::class, MenuGroupItem::class] as $model) {
+            ModifierVariantPrice::class, MenuGroup::class, MenuGroupItem::class, CategoryModifierGroup::class, ProductModifierGroup::class] as $model) {
             $model::saved(fn () => CatalogService::touched());
             $model::deleted(fn () => CatalogService::touched());
         }

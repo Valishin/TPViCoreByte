@@ -63,11 +63,11 @@ class CatalogService
         $products = Product::query()
             ->where('is_active', true)
             ->whereIn('category_id', $categories->pluck('id'))
-            ->with(['variants' => fn ($q) => $q->where('is_active', true), 'modifierGroups', 'menuGroups.items'])
+            ->with(['variants' => fn ($q) => $q->where('is_active', true), ...Product::MODIFIER_RELATIONS, 'menuGroups.items'])
             ->orderBy('sort_order')->orderBy('name')
             ->get();
 
-        $groupIds = $products->flatMap->modifierGroups->pluck('id')->unique();
+        $groupIds = $products->flatMap->effectiveModifierGroups()->pluck('id')->unique();
         $modifierGroups = ModifierGroup::query()->whereIn('id', $groupIds)
             ->with(['modifiers' => fn ($q) => $q->where('is_active', true)->with('variantPrices')])
             ->get();
@@ -91,7 +91,7 @@ class CatalogService
                 'half_and_half_surcharge' => $p->half_and_half_surcharge,
                 'allergens' => $p->allergens?->map->value->values() ?? [],
                 'variants' => $p->variants->map(fn ($v) => ['id' => $v->id, 'code' => $v->code, 'name' => $v->name, 'price' => $v->price])->values(),
-                'modifier_group_ids' => $p->modifierGroups->pluck('id')->values(),
+                'modifier_group_ids' => $p->effectiveModifierGroups()->pluck('id')->values(),
                 'menu_groups' => $p->menuGroups->map(fn ($g) => [
                     'id' => $g->id, 'name' => $g->name, 'min' => $g->min_select, 'max' => $g->max_select,
                     'items' => $g->items->map(fn ($i) => [

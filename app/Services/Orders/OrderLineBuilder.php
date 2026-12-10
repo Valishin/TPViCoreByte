@@ -323,7 +323,8 @@ class OrderLineBuilder
     /** Comprueba que los modificadores son de grupos del producto y respetan mínimos y máximos. */
     private function assertModifiers(Product $product, array $modifiers): void
     {
-        $groups = $product->modifierGroups()->get()->keyBy('id');
+        // Los de la categoría y los propios (Product::effectiveModifierGroups), siempre recién leídos.
+        $groups = $product->load(Product::MODIFIER_RELATIONS)->effectiveModifierGroups()->keyBy('id');
         $chosen = collect($modifiers)->groupBy('modifier_group_id');
 
         foreach ($chosen as $groupId => $items) {

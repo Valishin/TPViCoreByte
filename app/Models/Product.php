@@ -7,6 +7,7 @@ use App\Enums\OrderType;
 use App\Enums\ProductType;
 use Illuminate\Database\Eloquent\Attributes\Unguarded;
 use Illuminate\Database\Eloquent\Casts\AsEnumCollection;
+use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
@@ -53,9 +54,53 @@ class Product extends Model
         return $this->hasMany(ProductVariant::class)->orderBy('sort_order');
     }
 
+    /** Grupos asignados directamente al producto (los «propios»). */
     public function modifierGroups(): BelongsToMany
     {
-        return $this->belongsToMany(ModifierGroup::class, 'product_modifier_group')->withPivot('sort_order')->orderByPivot('sort_order');
+        return $this->belongsToMany(ModifierGroup::class, 'product_modifier_group')->withPivot('sort_order')
+            ->orderByPivot('sort_order')->orderBy('product_modifier_group.id');
+    }
+
+    /** Las mismas asignaciones como filas, para ordenarlas en /admin. */
+    public function modifierGroupLinks(): HasMany
+    {
+        return $this->hasMany(ProductModifierGroup::class)->orderBy('sort_order');
+    }
+
+    /** Grupos de la categoría que este producto no quiere («No aplicar en este producto»). */
+    public function excludedModifierGroups(): BelongsToMany
+    {
+        return $this->belongsToMany(ModifierGroup::class, 'product_modifier_group_exclusions');
+    }
+
+    /** Relaciones que necesita effectiveModifierGroups() (para cargarlas de una vez). */
+    public const MODIFIER_RELATIONS = ['modifierGroups', 'excludedModifierGroups', 'category.modifierGroups'];
+
+    /**
+     * Grupos de modificadores que tiene el producto en caja: primero los heredados de su categoría
+     * (en el orden de la categoría y sin los excluidos) y después los propios que no estén ya.
+     * Un grupo que viene de los dos sitios sale una sola vez, en el lugar de la categoría.
+     * Los productos de tipo menú no heredan (sus platos heredan de su propia categoría).
+     *
+     * @return Collection<int, ModifierGroup>
+     */
+    public function effectiveModifierGroups(): Collection
+    {
+        $own = $this->modifierGroups;
+        $inherited = $this->inheritedModifierGroups();
+
+        return $inherited->concat($own->reject(fn (ModifierGroup $g) => $inherited->contains('id', $g->id)))->values();
+    }
+
+    /** @return Collection<int, ModifierGroup> los de la categoría que se aplican (sin los excluidos) */
+    public function inheritedModifierGroups(): Collection
+    {
+        if ($this->type === ProductType::Menu || $this->category === null) {
+            return new Collection;
+        }
+        $excluded = $this->excludedModifierGroups->modelKeys();
+
+        return $this->category->modifierGroups->reject(fn (ModifierGroup $g) => in_array($g->id, $excluded, true))->values();
     }
 
     /** Grupos de elección (solo productos tipo menú). */
