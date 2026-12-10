@@ -2,6 +2,7 @@
 
 namespace App\Filament\Resources\Categories\Schemas;
 
+use App\Filament\Components\ModifierGroupLinks;
 use App\Support\QuickNotes;
 use Filament\Forms\Components\ColorPicker;
 use Filament\Forms\Components\Repeater;
@@ -16,7 +17,7 @@ class CategoryForm
     public static function configure(Schema $schema): Schema
     {
         return $schema->components([
-            Section::make()->columns(2)->schema([
+            Section::make()->columns(2)->columnSpanFull()->schema([
                 TextInput::make('name')->label('Nombre')->required()->maxLength(255),
                 ColorPicker::make('color')->label('Color en el TPV'),
                 Select::make('printer_id')
@@ -26,7 +27,10 @@ class CategoryForm
                     ->placeholder('Ninguna'),
                 Toggle::make('is_active')->label('Activa')->default(true)->inline(false),
             ]),
-            Section::make('Notas rápidas')
+            Section::make('Grupos de modificadores')->columnSpanFull()
+                ->description('Los heredan todos los productos de esta categoría, también los que se creen o se muevan a ella (salvo los de tipo menú). Arrastra para ordenarlos: en caja salen en este orden, antes que los propios de cada producto. En la ficha de un producto se puede quitar uno concreto.')
+                ->schema([ModifierGroupLinks::make()]),
+            Section::make('Notas rápidas')->columnSpanFull()
                 ->description('Botones de nota para cocina en los productos de esta categoría ("Sin hielo", "Poco hecha"…). Arrastra para ordenarlas. Detrás salen las notas generales de Ajustes del local.')
                 ->schema([self::quickNotes()]),
         ]);

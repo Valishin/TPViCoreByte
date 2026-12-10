@@ -4,8 +4,10 @@ namespace App\Filament\Resources\Products\Schemas;
 
 use App\Enums\Allergen;
 use App\Enums\ProductType;
+use App\Filament\Components\ModifierGroupLinks;
 use App\Filament\Components\MoneyInput;
 use App\Filament\Components\VatRateSelect;
+use App\Models\Category;
 use App\Models\ModifierGroup;
 use App\Models\Product;
 use App\Models\ProductVariant;
@@ -22,9 +24,11 @@ use Filament\Schemas\Components\Grid;
 use Filament\Schemas\Components\Section;
 use Filament\Schemas\Components\Tabs;
 use Filament\Schemas\Components\Tabs\Tab;
+use Filament\Schemas\Components\Text;
 use Filament\Schemas\Components\Utilities\Get;
 use Filament\Schemas\Components\Utilities\Set;
 use Filament\Schemas\Schema;
+use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Support\Str;
 
 class ProductForm
@@ -52,7 +56,7 @@ class ProductForm
                 TextInput::make('short_name')->label('Nombre corto (cocina)')->maxLength(40)
                     ->helperText('Opcional. Lo que se imprime en la comanda.'),
                 Select::make('category_id')->label('Categoría')
-                    ->relationship('category', 'name')->required()->searchable()->preload(),
+                    ->relationship('category', 'name')->required()->searchable()->preload()->live(),
                 ToggleButtons::make('type')->label('Tipo')
                     ->options(ProductType::class)->default(ProductType::Simple)
                     ->inline()->required()->live()->columnSpan(2),
@@ -166,14 +170,38 @@ class ProductForm
         return Tab::make('Modificadores')->icon('heroicon-o-adjustments-horizontal')
             ->visible(fn (Get $get) => ! self::isType($get, ProductType::Menu))
             ->schema([
-                CheckboxList::make('modifierGroups')->label('Grupos de modificadores')
-                    ->relationship('modifierGroups', 'name')
-                    ->descriptions(fn () => ModifierGroup::query()->withCount('modifiers')->get()->mapWithKeys(fn (ModifierGroup $g) => [
-                        $g->id => self::choiceText($g->min_select, $g->max_select).' · '.$g->modifiers_count.' opciones',
-                    ])->all())
-                    ->columns(2)
-                    ->helperText('Los grupos se crean en Carta → Grupos de modificadores.'),
+                Section::make('De la categoría')
+                    ->description('Los tienen todos los productos de la categoría. Se cambian en Carta → Categorías; aquí solo se pueden quitar de este producto. En caja salen primero.')
+                    ->schema([
+                        CheckboxList::make('excludedModifierGroups')->label('No aplicar en este producto')
+                            ->relationship('excludedModifierGroups', 'name')
+                            ->options(fn (Get $get) => self::categoryGroups($get('category_id'))->pluck('name', 'id')->all())
+                            ->descriptions(fn (Get $get) => self::categoryGroups($get('category_id'))->mapWithKeys(fn (ModifierGroup $g) => [
+                                $g->id => self::choiceText($g->min_select, $g->max_select).' · '.$g->modifiers_count.' opciones · de la categoría',
+                            ])->all())
+                            ->helperText('Marca solo los que este producto NO debe tener.')
+                            ->columns(2)
+                            ->visible(fn (Get $get) => self::categoryGroups($get('category_id'))->isNotEmpty()),
+                        Text::make(fn (Get $get) => $get('category_id') ? 'La categoría no tiene grupos de modificadores.' : 'Elige antes la categoría (pestaña General).')
+                            ->visible(fn (Get $get) => self::categoryGroups($get('category_id'))->isEmpty()),
+                    ]),
+                Section::make('Propios del producto')
+                    ->description('Solo para este producto. Arrastra para ordenarlos: en caja salen después de los de la categoría. Los grupos se crean en Carta → Grupos de modificadores.')
+                    ->schema([
+                        ModifierGroupLinks::make(fn ($groupId, Get $get) => self::categoryGroups($get('../../category_id'))->contains('id', (int) $groupId)
+                            ? 'También viene de la categoría: en caja sale una sola vez, en el lugar de la categoría.' : null),
+                    ]),
             ]);
+    }
+
+    /** @return Collection<int, ModifierGroup> grupos de la categoría, en su orden */
+    private static function categoryGroups(mixed $categoryId): Collection
+    {
+        if (! $categoryId) {
+            return new Collection;
+        }
+
+        return Category::query()->find($categoryId)?->modifierGroups()->withCount('modifiers')->get() ?? new Collection;
     }
 
     private static function menuTab(): Tab

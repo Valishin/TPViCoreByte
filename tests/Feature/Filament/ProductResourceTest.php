@@ -71,7 +71,7 @@ class ProductResourceTest extends FilamentTestCase
                     ['name' => 'Mediana', 'code' => 'mediana', 'price' => '10,50', 'is_active' => true],
                     ['name' => 'Familiar', 'code' => 'familiar', 'price' => '16', 'is_active' => true],
                 ],
-                'modifierGroups' => [$extras->id],
+                'modifierGroupLinks' => [['modifier_group_id' => $extras->id]],
             ])
             ->call('create')
             ->assertHasNoFormErrors();

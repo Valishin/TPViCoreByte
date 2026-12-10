@@ -3,10 +3,13 @@
 namespace App\Filament\Resources\ModifierGroups\Schemas;
 
 use App\Filament\Components\MoneyInput;
+use App\Models\ModifierGroup;
 use App\Models\ProductVariant;
+use App\Services\Catalog\ModifierGroupAssignments;
 use Filament\Forms\Components\Repeater;
 use Filament\Forms\Components\TextInput;
 use Filament\Forms\Components\Toggle;
+use Filament\Infolists\Components\TextEntry;
 use Filament\Schemas\Components\Section;
 use Filament\Schemas\Schema;
 
@@ -23,6 +26,14 @@ class ModifierGroupForm
                 TextInput::make('max_select')->label('Máximo de elecciones')->numeric()->integer()->minValue(1)
                     ->placeholder('Sin límite')->gte('min_select'),
             ]),
+            Section::make('Dónde se aplica')->columns(2)->columnSpanFull()->hiddenOn('create')
+                ->description('Para añadirlo a varias categorías de golpe: «Aplicar a categorías…», arriba.')
+                ->schema([
+                    self::usage('categories', 'Categorías'),
+                    self::usage('direct', 'Productos con el grupo asignado directamente'),
+                    self::usage('inherited', 'Productos que lo heredan de su categoría'),
+                    self::usage('excluded', 'Productos que lo excluyen («No aplicar en este producto»)'),
+                ]),
             Section::make('Opciones')->columnSpanFull()->schema([
                 Repeater::make('modifiers')->hiddenLabel()
                     ->relationship()
@@ -51,5 +62,13 @@ class ModifierGroupForm
                     ]),
             ]),
         ]);
+    }
+
+    private static function usage(string $key, string $label): TextEntry
+    {
+        return TextEntry::make("usage_{$key}")->label($label)
+            ->state(fn (?ModifierGroup $record) => $record ? app(ModifierGroupAssignments::class)->usage($record)[$key] : [])
+            ->listWithLineBreaks()->bulleted()->limitList(12)->expandableLimitedList()
+            ->placeholder($key === 'categories' ? 'Ninguna' : 'Ninguno');
     }
 }
