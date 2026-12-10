@@ -41,6 +41,38 @@ nueva debe cumplirlos.
   las pantallas, con mesa e impresora, y acciones **Reintentar** y **Enviar a
   otra impresora**.
 
+## Botones principales siempre a la vista (cualquier pantalla)
+
+Los botones que cierran una tarea (**Cobrar**, **Añadir pago**, **Cancelar**, **Guardar**, **Crear**,
+**Enviar**…) **nunca dependen de que la pantalla sea panorámica o alta**: si no caben, desplaza el
+contenido, no los botones.
+
+- **Vista con lista larga:** la lista lleva su propio desplazamiento (`min-height: 0` +
+  `overflow-y: auto`) y la columna o vista no crece más que la pantalla (en una rejilla,
+  `grid-template-rows: minmax(0, 1fr)`; si no, una fila `auto` crece con el contenido y empuja los
+  botones fuera).
+- **Barra de acciones:** `c-action-bar`, como hijo directo del `<main>` (pegada abajo), o la barra
+  pegajosa de la propia columna (`v-checkout__actions`). En móvil y por debajo de 1024 px, donde
+  desplaza la página entera, la barra va fija abajo y el contenido le reserva el hueco.
+- **Modales:** `ModalDialog` con los botones en `#actions` (pegados abajo; el contenido desplaza) y
+  `BottomSheet` con su pie. No poner los botones dentro del contenido.
+- Un botón secundario que no quepa abajo se sube junto al título (como «Para llevar sin teléfono»).
+
+### Resoluciones con las que se prueba la caja
+
+Cada pantalla o modal nuevo de la SPA se mira, como mínimo, a:
+
+| Resolución | Qué es | Disposición |
+|---|---|---|
+| **1024×768** | Monitor 4:3 del taller y muchas cajas táctiles: **la de referencia** | caja |
+| 1280×1024 | 5:4 | caja |
+| 1366×768 | Panorámica baja | caja |
+| 800×600 | Pantallas pequeñas (por debajo de 1024 px se usa la de móvil) | móvil |
+| 390×844 | Móvil de camarero | móvil |
+
+En cada una: ningún botón principal fuera de la pantalla ni tapado, y la página entera no debe
+desplazar en caja (cada zona desplaza por su cuenta).
+
 ## Teclado en pantalla
 
 ### Reglas del teclado y del ratón

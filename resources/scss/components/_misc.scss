@@ -207,6 +207,29 @@
     }
 }
 
+// Barra de acciones de una vista (botones principales: crear, guardar, continuar…). Va como hijo
+// directo del <main> que desplaza: se queda pegada abajo de la pantalla, sea cual sea su alto
+// (1024×768, 800×600, móvil), y el contenido pasa por debajo. Nunca al final del contenido.
+.c-action-bar {
+    position: sticky;
+    bottom: 0;
+    z-index: 2;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: $space-2;
+    margin-top: auto;
+    padding: $space-3 $space-3 calc(#{$space-3} + env(safe-area-inset-bottom));
+    border-top: 1px solid $color-border;
+    background: $color-bg;
+    box-shadow: 0 -8px 16px rgba(0, 0, 0, 0.15);
+
+    > * {
+        width: min(560px, 100%);
+        margin: 0;
+    }
+}
+
 // Dirección para conectar los móviles (LanAddress.vue): pequeña y fija abajo en
 // el centro. No recibe toques (no tapa nada) y se oculta con el teclado.
 .c-lan-address {

@@ -18,6 +18,12 @@ desplegar). Las versiones publicadas llevan su etiqueta `vX.Y.Z` en git.
   - en la ficha de un grupo se ve dónde se aplica, y «Aplicar a categorías…» lo añade a varias de golpe,
     con la opción de quitar las asignaciones producto a producto que ya cubre la categoría.
 - Lo ya vendido no cambia: pedidos, tickets y facturas guardan sus modificadores como siempre.
+- **Pantallas 4:3 y bajas (1024×768, 800×600):**
+  - al cobrar «Por productos», el botón «Cobrar a este cliente» ya no queda fuera de la pantalla;
+    la lista de productos y la columna de pago desplazan cada una por su cuenta;
+  - en «Nuevo pedido» (para llevar y a domicilio), «Guardar cliente» y «Crear y añadir productos»
+    quedan fijos abajo, y «Para llevar sin teléfono» sube junto al título;
+  - en el móvil, los botones de cobrar quedan fijos abajo.
 
 ### Para el taller
 

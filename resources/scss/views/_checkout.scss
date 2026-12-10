@@ -179,10 +179,19 @@
         justify-content: center;
     }
 
+    // Caja: dos columnas que NUNCA crecen más que la pantalla (también en 4:3, 1024×768 o 800×600).
+    // La lista de productos y la columna de pago desplazan cada una por su cuenta, y la barra de
+    // acciones de la columna de pago (cobrar, añadir pago…) queda siempre a la vista, abajo.
     html[data-layout='pos'] &__body {
         display: grid;
-        grid-template-columns: 1fr minmax(420px, 40vw);
+        grid-template-columns: minmax(0, 1fr) minmax(min(420px, 46vw), 40vw);
+        grid-template-rows: minmax(0, 1fr);
         align-items: stretch;
+    }
+
+    html[data-layout='pos'] &__summary,
+    html[data-layout='pos'] &__pay {
+        min-height: 0;
     }
 
     html[data-layout='pos'] &__pay {
@@ -206,6 +215,25 @@
             flex: 1;
             text-align: center;
         }
+    }
+
+    // Móvil (y pantallas de menos de 1024 px, como 800×600): la página entera desplaza, así que la
+    // barra de acciones se pega al borde inferior de la pantalla; el contenido reserva su hueco.
+    html[data-layout='mobile'] &__actions {
+        position: fixed;
+        inset: auto 0 0;
+        margin: 0;
+        padding: $space-3 $space-3 calc(#{$space-3} + env(safe-area-inset-bottom));
+        box-shadow: $shadow-overlay;
+    }
+
+    html[data-layout='mobile'] &__total {
+        gap: $space-3;
+        font-size: $font-size-xxl;
+    }
+
+    html[data-layout='mobile'] &__body {
+        padding-bottom: calc(#{$touch-target} * 1.12 + 2 * #{$space-3} + #{$space-4} + env(safe-area-inset-bottom));
     }
 
     &__add {

@@ -8,7 +8,9 @@ README.md y docs/.
 ## Reglas clave (obligatorias)
 
 1. **Diseño:** toda pantalla de la SPA cumple [docs/diseno-tactil.md](docs/diseno-tactil.md)
-   (64 px en caja / 48 px en móvil, alto contraste, ≤ 2 toques, teclados propios…).
+   (64 px en caja / 48 px en móvil, alto contraste, ≤ 2 toques, teclados propios…). Los botones
+   principales siempre a la vista: se prueba **siempre a 1024×768** (4:3), además de 1280×1024,
+   1366×768, 800×600 y móvil 390×844.
 2. **Importes en céntimos** (`integer`). Nunca floats. IVA y porcentajes en
    puntos básicos (1000 = 10 %). Aritmética con `App\Support\Money`; formato con
    `App\Support\Format` (PHP) y `resources/js/utils/format.js` (JS).

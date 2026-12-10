@@ -35,11 +35,12 @@ async function load() {
     }
 }
 
-// Abajo en el centro; en la entrada (PIN), justo encima de su pie de «Soporte técnico».
+// Abajo en el centro; en la entrada (PIN), justo encima de su pie de «Soporte técnico», y en las
+// vistas con barra de acciones (.c-action-bar), encima de ella para no tapar sus botones.
 const route = useRoute();
 const lift = ref(0);
 function place() {
-    const footer = document.querySelector('.v-login__support');
+    const footer = document.querySelector('.v-login__support, .c-action-bar');
     lift.value = footer ? Math.max(0, Math.round(window.innerHeight - footer.getBoundingClientRect().top + 8)) : 0;
 }
 watch(() => route?.fullPath, () => nextTick(place));

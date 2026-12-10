@@ -7,9 +7,12 @@
 
         <!-- 1. Solo el teléfono -->
         <div v-if="step === 'phone'" class="v-new-order__start">
-            <p class="v-config__question">Teléfono del cliente</p>
+            <!-- «Sin teléfono» arriba, junto al título: abajo lo cortaría una pantalla baja (800×600) -->
+            <div class="v-new-order__phone-head">
+                <p class="v-config__question">Teléfono del cliente</p>
+                <TpvButton v-if="hasType('para_llevar')" variant="secondary" @click="walkIn">Para llevar sin teléfono</TpvButton>
+            </div>
             <NumericKeypad v-model="phone" :length="12" placeholder="Teléfono" ok-label="Buscar" @submit="lookup" @update:model-value="autoLookup" />
-            <TpvButton v-if="hasType('para_llevar')" variant="ghost" @click="walkIn">Para llevar sin teléfono</TpvButton>
         </div>
 
         <!-- 2. Cliente nuevo: solo el alta -->
@@ -22,10 +25,6 @@
             <TypeToggle v-if="types.length > 1" v-model="type" :types="types" />
             <TextField v-model="newName" label="Nombre" :maxlength="255" />
             <AddressForm v-if="type === 'domicilio'" v-model="newAddress" />
-            <TpvButton variant="primary" size="lg" block :disabled="!!newMissing" :loading="busy" @click="saveCustomer">
-                {{ type === 'domicilio' ? 'Guardar cliente' : 'Continuar' }}
-            </TpvButton>
-            <p v-if="newMissing" class="v-config__rule">{{ newMissing }}</p>
         </section>
 
         <!-- 3. Pedido: dirección, hora y crear (el pago se pide al enviar) -->
@@ -81,14 +80,25 @@
             <section class="v-new-order__col">
                 <p class="v-config__question">{{ type === 'domicilio' ? 'Hora de entrega' : 'Hora de recogida' }}</p>
                 <TakeawayTimePicker v-model="time" :minutes="asapMinutes" :now="now" />
-
-                <TpvButton variant="primary" size="lg" block :disabled="!!missing" :loading="busy" @click="create">
-                    {{ repeatFrom ? 'Crear y repetir el pedido' : 'Crear y añadir productos' }}
-                </TpvButton>
-                <p v-if="missing" class="v-config__rule">{{ missing }}</p>
                 <p class="v-config__rule">La forma de pago y el cambio se piden al enviar el pedido.</p>
             </section>
         </div>
+
+        <!-- Botón principal de cada paso: siempre a la vista, abajo (también en 4:3 y 800×600) -->
+        <footer v-if="step !== 'phone'" class="c-action-bar">
+            <template v-if="step === 'new'">
+                <p v-if="newMissing" class="v-config__rule">{{ newMissing }}</p>
+                <TpvButton variant="primary" size="lg" block :disabled="!!newMissing" :loading="busy" @click="saveCustomer">
+                    {{ type === 'domicilio' ? 'Guardar cliente' : 'Continuar' }}
+                </TpvButton>
+            </template>
+            <template v-else>
+                <p v-if="missing" class="v-config__rule">{{ missing }}</p>
+                <TpvButton variant="primary" size="lg" block :disabled="!!missing" :loading="busy" @click="create">
+                    {{ repeatFrom ? 'Crear y repetir el pedido' : 'Crear y añadir productos' }}
+                </TpvButton>
+            </template>
+        </footer>
     </main>
 </template>
 
