@@ -1,0 +1,31 @@
+# Notas de versión
+
+Cambios de cada versión del TPV: para el cliente (lo que nota) y para el taller (lo que hay que saber al
+desplegar). Las versiones publicadas llevan su etiqueta `vX.Y.Z` en git.
+
+## Próxima versión (después de la 1.1.5)
+
+### Para el cliente
+
+- **Grupos de modificadores por categoría** (/admin → Carta):
+  - en la ficha de una categoría se eligen sus grupos de modificadores, ordenados arrastrando. Los tienen
+    todos los productos de la categoría, también los que se creen o se muevan a ella después (los de tipo
+    menú no; los platos de dentro de un menú, sí, los de su propia categoría);
+  - en la ficha del producto, pestaña Modificadores, se ven los «De la categoría», con la opción «No
+    aplicar en este producto», y los propios del producto, ahora también ordenables;
+  - en caja salen primero los de la categoría y después los propios; un grupo que viene de los dos sitios
+    sale una sola vez;
+  - en la ficha de un grupo se ve dónde se aplica, y «Aplicar a categorías…» lo añade a varias de golpe,
+    con la opción de quitar las asignaciones producto a producto que ya cubre la categoría.
+- Lo ya vendido no cambia: pedidos, tickets y facturas guardan sus modificadores como siempre.
+
+### Para el taller
+
+- **Migraciones:** solo tablas nuevas (`category_modifier_group`, `product_modifier_group_exclusions`),
+  compatibles con la versión anterior.
+- **Volver a la versión anterior:** esa versión no conoce las tablas nuevas. En caja, los productos se
+  quedan solo con los grupos asignados producto a producto: dejan de pedirse los heredados de la
+  categoría, también los obligatorios. No afecta a lo ya vendido, y al volver a esta versión todo
+  reaparece como estaba. Si hay que volver atrás en un local que ya usa grupos por categoría, avísale.
+- **Licencias (fase L3, modo observar):** apagadas por defecto (`TPV_LICENCIA=no`). Ver
+  [licencias.md](licencias.md) §12.

@@ -31,6 +31,8 @@ erDiagram
     categories ||--o{ products : agrupa
     products ||--o{ product_variants : "tamaños"
     products }o--o{ modifier_groups : "product_modifier_group"
+    categories }o--o{ modifier_groups : "category_modifier_group (heredan sus productos)"
+    products }o--o{ modifier_groups : "product_modifier_group_exclusions"
     modifier_groups ||--o{ modifiers : contiene
     modifiers ||--o{ modifier_variant_prices : "precio por tamaño"
     products ||--o{ menu_groups : "menú define"
@@ -102,9 +104,17 @@ erDiagram
 | `modifier_groups` | `name`, `min_select`, `max_select` (null = sin límite), `sort_order` |
 | `modifiers` | `modifier_group_id`, `name`, `price_delta`, `sort_order`, `is_active` |
 | `modifier_variant_prices` | `modifier_id`, `variant_code`, `price_delta` |
-| `product_modifier_group` | `product_id`, `modifier_group_id`, `sort_order` |
+| `product_modifier_group` | `product_id`, `modifier_group_id`, `sort_order` (grupos propios del producto) |
+| `category_modifier_group` | `category_id`, `modifier_group_id`, `sort_order`; único (`category_id`, `modifier_group_id`). Los heredan todos los productos de la categoría salvo los de tipo menú |
+| `product_modifier_group_exclusions` | `product_id`, `modifier_group_id`: grupos de la categoría que ese producto no quiere («No aplicar en este producto») |
 | `menu_groups` | `product_id` (el menú), `name`, `min_select`, `max_select`, `sort_order` |
 | `menu_group_items` | `menu_group_id`, `product_id`, `product_variant_id`, `supplement`, `sort_order` |
+
+**Grupos de modificadores de un producto** (`Product::effectiveModifierGroups()`, lo usan la carta de la
+caja y la validación de líneas, también en menús y mitades): primero los de su categoría, en su orden y sin
+los excluidos; después los propios que no estén ya. Un grupo que viene de los dos sitios sale una vez, en el
+lugar de la categoría. Se calcula al leer: un producto nuevo o movido a la categoría los hereda, y al salir
+de ella conserva solo los propios. Solo hay un nivel (las categorías no tienen categoría padre).
 
 Alérgenos (`App\Enums\Allergen`, Reglamento UE 1169/2011): gluten, crustáceos,
 huevos, pescado, cacahuetes, soja, lácteos, frutos de cáscara, apio, mostaza,
