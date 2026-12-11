@@ -74,7 +74,7 @@ erDiagram
 
 | Tabla | Campos | Notas |
 |---|---|---|
-| `settings` | `trade_name`, `legal_name`, `tax_id`, `address`, `postal_code`, `city`, `province`, `phone`, `email`, `ticket_footer`, `logo_path`, `enabled_order_types` (json `OrderType[]`), `default_ticket_series_id`, `rectifying_ticket_series_id`, `half_and_half_pricing` (`mas_cara`\|`media`), `half_and_half_modifier_pricing` (`entero`\|`mitad`), `delivery_fee_vat_rate` | Una sola fila: `Setting::current()`. |
+| `settings` | `trade_name`, `legal_name`, `tax_id`, `address`, `postal_code`, `city`, `province`, `phone`, `email`, `ticket_footer`, `logo_path`, `enabled_order_types` (json `OrderType[]`), `default_ticket_series_id`, `rectifying_ticket_series_id`, `half_and_half_pricing` (`mas_cara`\|`media`), `half_and_half_modifier_pricing` (`entero`\|`mitad`), `delivery_fee_vat_rate` | Una sola fila: `Setting::current()`., `product_card_style` (`solo_texto`\|`foto_arriba`\|`miniatura_izquierda`\|`foto_fondo`, enum `ProductCardStyle`), `product_images_mobile` |
 | `ticket_series` | `code` (único), `name`, `digits` (cifras del número, 6 por defecto, mínimo 5), `is_rectifying`, `is_active` | |
 | `ticket_series_counters` | `ticket_series_id`, `year`, `last_number` (único por serie y año) | Contador por serie y año natural; su fila se bloquea para numerar. |
 | `z_counters` | `year` (clave), `last_number` | Contador de cierres Z por año. |
@@ -99,7 +99,7 @@ erDiagram
 |---|---|
 | `printers` | `name`, `type` (`ticket`\|`cocina`\|`barra`), `host`, `port`, `columns` (48/32), `codepage`, `profile`, `is_active` |
 | `categories` | `name`, `color`, `sort_order`, `printer_id`, `is_active`, soft deletes |
-| `products` | `category_id`, `name`, `short_name`, `price`, `vat_rate`, `vat_rate_takeaway` (nullable), `printer_id` (sobrescribe la de la categoría), `type` (`simple`\|`variantes`\|`menu`), `allows_half_and_half`, `allergens` (json, enum `Allergen`), `is_active`, `is_available` (agotado temporal), `sort_order`, soft deletes |
+| `products` | `category_id`, `name`, `short_name`, `price`, `vat_rate`, `vat_rate_takeaway` (nullable), `printer_id` (sobrescribe la de la categoría), `type` (`simple`\|`variantes`\|`menu`), `allows_half_and_half`, `allergens` (json, enum `Allergen`), `is_active`, `is_available` (agotado temporal), `sort_order`, `image_path` (nullable: foto WebP 400×400 en el disco public, `productos/<uuid>.webp`; se borra al cambiarla o al borrar el producto definitivamente, no al enviarlo a la papelera), soft deletes |
 | `product_variants` | `product_id`, `code`, `name`, `price`, `sort_order`, `is_active`; único (`product_id`, `code`) |
 | `modifier_groups` | `name`, `min_select`, `max_select` (null = sin límite), `sort_order` |
 | `modifiers` | `modifier_group_id`, `name`, `price_delta`, `sort_order`, `is_active` |

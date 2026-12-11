@@ -23,7 +23,15 @@ queda para el taller.
   y las ventanas se encogen encima de él y llevan el campo activo a la vista; las barras de botones se
   compactan en una fila. «Guardar cliente», «Crear y añadir productos» y «Guardar y usar en la
   factura» ya no salen desactivados: al tocarlos dicen lo que falta.
-- Sin migraciones.
+- **Fotos de productos** (/admin → Carta → Productos → Foto): al subirla se recorta cuadrada y se guarda
+  en WebP de 400 px (≤ 40 KB) en `storage/app/public/productos`; la original no se guarda. Entran en la
+  copia de seguridad con el resto de `storage/app`. Ajuste nuevo en Ajustes del local → **Pantalla de
+  pedido**: «Visualización de productos» (por defecto «Solo texto»: nada cambia para quien ya la usa) y
+  «Mostrar imágenes en móviles» (por defecto no). La imagen del equipo lleva ahora la extensión `exif`
+  (gira bien las fotos hechas con el móvil).
+- **Migración nueva** `2026_12_11_000001_add_product_images`: solo añade columnas
+  (`products.image_path`, `settings.product_card_style`, `settings.product_images_mobile`). Si se
+  vuelve a la versión anterior, la caja sale en «Solo texto» y las fotos siguen en el disco.
 
 ## 1.1.6 (10/12/2026)
 

@@ -7,6 +7,10 @@
             "changes": [
                 {
                     "type": "nuevo",
+                    "text": "Ahora puedes añadir fotos a los productos y elegir en la configuración cómo se ven en pantalla: solo texto, foto arriba, miniatura a la izquierda o foto de fondo. Los productos sin foto salen con sus iniciales sobre el color de la categoría."
+                },
+                {
+                    "type": "nuevo",
                     "text": "En «Acerca de» se ve qué trae cada versión: lo nuevo, lo mejorado y lo corregido. Después de actualizar, la primera vez que entras sale un aviso con las novedades, que se cierra con un toque."
                 },
                 {
