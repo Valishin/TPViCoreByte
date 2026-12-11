@@ -54,6 +54,30 @@ scripts/taller/tpv publicar v1.4.0
 Una versión ya publicada no se rehace: si las novedades tienen un error, se corrigen en la
 siguiente (se puede editar la entrada antigua; se verá corregida desde esa versión).
 
+## Entorno temporal para capturas y pruebas en el navegador
+
+Las comprobaciones en el navegador nunca se hacen contra la base de desarrollo (`laravel`,
+`localhost:8081`). Se usa un entorno aparte, con su base, sus assets y su cookie:
+
+```bash
+scripts/ui-tmp.sh up            # dataset pizzeria_mixta; otro: scripts/ui-tmp.sh up bar_tapas
+scripts/ui-tmp.sh artisan tinker --execute '…'   # artisan contra la base temporal
+scripts/ui-tmp.sh down          # borra contenedor, base ui_tmp y archivos
+```
+
+Se abre en `http://127.0.0.1:8091` (no `localhost`, para que su cookie no se mezcle con la de
+`:8081`). Reglas, las cumpla el script o se monte a mano:
+
+- **Antes de arrancar**, comprobar que la base de datos, la caché, las sesiones y la cola apuntan a la
+  base temporal (el script lo lee de la configuración real de Laravel y no arranca si algo apunta a
+  otra base).
+- **Después de arrancar**, comprobar que una petición web guarda su sesión en la base temporal y no
+  añade nada a la de desarrollo (el script lo hace y, si falla, desmonta).
+- **Nunca `artisan serve`**: su proceso hijo no hereda las variables de entorno y usa el `.env`, es
+  decir, la base de desarrollo. El script usa `php -S`.
+- No tocar `public/hot` ni `public/build`: los assets se compilan aparte.
+- Al terminar, desmontar (`down`) y confirmar que la base de desarrollo sigue igual.
+
 ## Biblioteca de imágenes
 
 Las fotos de platos y bebidas que vienen con la TPV se generan a partir de

@@ -48,6 +48,8 @@ README.md y docs/.
 - Tests contra PostgreSQL (`./vendor/bin/sail test`) y de componentes de la SPA
   (`npm run test:js`); toda la suite debe pasar.
   Formato con `./vendor/bin/sail bin pint`.
+- **Pruebas en el navegador** siempre en el entorno aislado `scripts/ui-tmp.sh` (base `ui_tmp`,
+  `127.0.0.1:8091`), nunca contra la base de desarrollo; ver CONTRIBUTING.md.
 - **Migraciones compatibles hacia atrás** (la versión anterior funciona con el esquema
   nuevo): añadir primero, borrar o renombrar dos versiones después; nunca tocar datos
   fiscales. Ver docs/actualizaciones-remotas.md §4.

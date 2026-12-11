@@ -1,3 +1,4 @@
+@use 'sass:list';
 @use '../tokens' as *;
 
 // Tarjeta de producto (ProductCard.vue). Un solo bloque con cuatro estilos (modificadores):
@@ -7,7 +8,7 @@ $card-bar: 8px;
 $card-padding-y: $space-2;
 $card-padding-x: $space-3;
 $card-min-height: calc(#{$touch-target} * 1.4);   // solo texto y miniatura (90 px en caja)
-$card-image-top-ratio: 16 / 9;                      // foto arriba: nunca más ancha que 16:9
+$card-image-top-ratio: list.slash(16, 9);                    // foto arriba: nunca más ancha que 16:9
 $card-image-top-min-height: 88px;                   // … y nunca más baja (columnas estrechas)
 $card-thumb-size: clamp(44px, 6.5dvh, 60px);       // miniatura a la izquierda
 $card-initials-tint: 22%;                           // fondo suave del color de la categoría
