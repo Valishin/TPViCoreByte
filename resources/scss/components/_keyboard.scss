@@ -1,7 +1,21 @@
 @use '../tokens' as *;
 
-// Teclado en pantalla de la caja (OnScreenKeyboard.vue). Solo en
-// html[data-layout="pos"]; teclas de 64 px de alto como mínimo.
+// Teclado en pantalla de la caja (OnScreenKeyboard.vue). Solo en html[data-layout="pos"].
+// Alto fijo (no salta al cambiar de campo) y como mucho un 40 % de la pantalla; las teclas
+// se reparten ese alto sin bajar de 44 px.
+$kb-gap: 5px;
+$kb-pad: 6px;
+$kb-key-min: 44px;
+$kb-key-max: 64px;
+$kb-text-rows: 5;
+$kb-numeric-rows: 4;
+$kb-share: 40dvh;
+$kb-numeric-share: 34dvh;
+
+@function kb-height($rows, $key) {
+    @return $rows * $key + ($rows - 1) * $kb-gap + 2 * $kb-pad;
+}
+
 .c-keyboard {
     position: fixed;
     left: 0;
@@ -10,30 +24,51 @@
     z-index: $z-keyboard;
     display: flex;
     flex-direction: column;
-    gap: 6px;
-    padding: 6px $space-3 $space-2;
+    height: clamp(#{kb-height($kb-text-rows, $kb-key-min)}, #{$kb-share}, #{kb-height($kb-text-rows, $kb-key-max)});
+    padding: $kb-pad $space-3;
+    padding-bottom: calc(#{$kb-pad} + env(safe-area-inset-bottom));
     background: $color-surface-2;
     border-top: 2px solid $color-border;
     box-shadow: $shadow-overlay;
     user-select: none;
     touch-action: manipulation;
 
-    > * {
+    &--numeric {
+        height: clamp(#{kb-height($kb-numeric-rows, $kb-key-min)}, #{$kb-numeric-share}, #{kb-height($kb-numeric-rows, $kb-key-max)});
+    }
+
+    &__rows,
+    &__grid {
+        flex: 1;
+        min-height: 0;
         width: 100%;
-        max-width: 1280px;
         margin: 0 auto;
     }
 
-    // Copia del campo: se ve qué se escribe aunque el campo quede detrás.
+    &__rows {
+        display: flex;
+        flex-direction: column;
+        gap: $kb-gap;
+        max-width: 1280px;
+    }
+
+    // Lo que se escribe, en una franja fina ENCIMA del teclado (no le quita filas). Solo sale
+    // si el campo no se ve; si se ve, no hace falta.
     &__preview {
+        position: absolute;
+        bottom: calc(100% + #{$kb-gap});
+        left: 50%;
+        transform: translateX(-50%);
         display: flex;
         align-items: baseline;
         gap: $space-3;
-        min-height: 40px;
-        padding: $space-1 $space-3;
+        width: min(1280px, calc(100% - 2 * #{$space-3}));
+        min-height: 36px;
+        padding: 2px $space-3;
         background: $color-surface;
         border: 2px solid $color-primary;
         border-radius: $radius-md;
+        box-shadow: $shadow-overlay;
         overflow: hidden;
     }
 
@@ -78,24 +113,27 @@
     }
 
     &__row {
+        flex: 1 1 0;
+        min-height: $kb-key-min;
         display: flex;
-        gap: 6px;
+        gap: $kb-gap;
     }
 
     &__grid {
         display: grid;
-        grid-template-columns: repeat(4, 1fr);
-        gap: $space-2;
-        max-width: 560px;
+        grid-template-columns: repeat(3, 1fr) 1.6fr;
+        grid-template-rows: repeat($kb-numeric-rows, minmax($kb-key-min, 1fr));
+        gap: $kb-gap;
+        max-width: 520px;
     }
 
     &__key {
         flex: 1 1 0;
         min-width: 0;
-        min-height: $touch-pos;
+        min-height: $kb-key-min;
         padding: 0 $space-1;
         font: inherit;
-        font-size: $font-size-xl;
+        font-size: $font-size-lg;
         font-weight: $font-weight-medium;
         color: $color-text;
         background: $color-surface-3;
@@ -114,13 +152,30 @@
             background: $color-surface;
         }
 
-        &--space {
+        &--action {
             font-size: $font-size-base;
+        }
+
+        &--space {
+            font-size: $font-size-sm;
             color: $color-text-muted;
         }
 
+        &--next {
+            font-size: $font-size-base;
+            font-weight: $font-weight-bold;
+            background: $color-surface;
+            border-color: $color-primary;
+            color: $color-primary;
+        }
+
+        &:disabled {
+            opacity: 0.4;
+            cursor: default;
+        }
+
         &--primary {
-            font-size: $font-size-lg;
+            font-size: $font-size-base;
             font-weight: $font-weight-bold;
             background: $color-primary;
             border-color: $color-primary;
@@ -139,20 +194,79 @@
     }
 }
 
-// Con el teclado abierto, hojas y modales quedan por encima de él y la página
-// puede desplazarse hasta el último campo.
+// Con el teclado abierto, la app y las ventanas usan solo el alto que queda encima de él
+// (100dvh - --keyboard-height): nada queda debajo y cada contenedor desplaza lo suyo. Las
+// ventanas se pegan arriba con cabecera y botones compactos; las barras de botones de abajo
+// se quedan en una fila justo encima del teclado. Al cerrarlo, todo vuelve a su sitio.
+$kb-compact-touch: 48px;
+
 html[data-keyboard='open'] {
-    body {
-        padding-bottom: var(--keyboard-height, 0px);
+    #app {
+        height: calc(100dvh - var(--keyboard-height, 0px));
     }
 
     .c-sheet,
     .c-modal {
         bottom: var(--keyboard-height, 0px);
+        padding: $space-2;
+    }
+
+    .c-sheet {
+        justify-content: flex-start;
+    }
+
+    .c-modal {
+        align-items: flex-start;
     }
 
     .c-sheet__panel,
+    .c-modal__panel,
+    &[data-layout='pos'] .c-sheet__panel {
+        max-height: 100%;
+    }
+
+    // Cabeceras y pies de ventana, y barras de botones de las vistas: más bajos (48 px).
+    .c-sheet__header,
+    .c-sheet__footer,
+    .c-modal__actions,
+    .c-action-bar {
+        --touch: #{$kb-compact-touch};
+    }
+
+    .c-sheet__header,
+    .c-sheet__footer {
+        padding: $space-1 $space-3;
+    }
+
+    .c-sheet__title {
+        font-size: $font-size-base;
+    }
+
+    .c-sheet__body {
+        padding: $space-2 $space-3;
+    }
+
     .c-modal__panel {
-        max-height: calc(100% - #{$space-4});
+        --modal-pad: #{$space-3};
+    }
+
+    .c-modal__title {
+        margin-bottom: $space-2;
+        font-size: $font-size-lg;
+    }
+
+    .c-action-bar {
+        flex-direction: row;
+        justify-content: center;
+        padding: $space-1 $space-3;
+        box-shadow: none;
+
+        > * {
+            width: auto;
+        }
+
+        > .c-button {
+            flex: 0 1 min(420px, 100%);
+        }
     }
 }

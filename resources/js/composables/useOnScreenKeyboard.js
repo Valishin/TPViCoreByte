@@ -29,6 +29,9 @@ export const keyboard = reactive({
     hidden: false,        // "Ocultar": el campo sigue activo (teclado físico); vuelve al tocarlo
     hint: '',             // aviso del campo (data-osk-hint): validación, zona por CP…
     hintError: false,     // el aviso es un error (aria-invalid)
+    kind: 'numeric',      // en modo numérico: 'decimal' (importes) o 'numeric' (teléfono, CP…)
+    hasNext: false,       // hay otro campo después: "Siguiente" pasa a él
+    covered: false,       // el campo no se ve (lo tapa algo): el teclado enseña lo que se escribe
 });
 
 /** Copia el aviso del campo en el teclado (se llama al enfocar y cuando cambia). */
@@ -45,6 +48,30 @@ export function isTextField(el) {
     if (!el || el.disabled || el.readOnly || el.dataset?.keyboard === 'off') return false;
     if (el.tagName === 'TEXTAREA') return true;
     return el.tagName === 'INPUT' && TEXT_TYPES.includes((el.getAttribute('type') || '').toLowerCase());
+}
+
+/** Numérico de importes (con coma) o de cifras (teléfono, código postal…). */
+function kindOf(el) {
+    const im = el.dataset.oskInputmode ?? el.getAttribute('inputmode') ?? '';
+    return im === 'decimal' ? 'decimal' : 'numeric';
+}
+
+/**
+ * Campos de texto del mismo formulario, en el orden de la pantalla: los de la
+ * ventana de arriba (data-layer) o, sin ventanas, los de la vista. Sin los que
+ * no se ven, están desactivados o quedan debajo de una ventana (inert).
+ */
+export function fieldsAround(el) {
+    const root = el?.closest?.('[data-layer]') ?? document.body;
+    return [...root.querySelectorAll('input, textarea')].filter(
+        (f) => isTextField(f) && !f.closest('[inert]') && !f.closest('.c-keyboard') && f.getClientRects().length > 0,
+    );
+}
+
+export function nextField(el) {
+    const list = fieldsAround(el);
+    const i = list.indexOf(el);
+    return i >= 0 ? list[i + 1] ?? null : null;
 }
 
 export function modeOf(el) {
@@ -96,6 +123,9 @@ export function openKeyboard(el) {
     keyboard.target = el;
     keyboard.hidden = false;
     keyboard.mode = modeOf(el);
+    keyboard.kind = kindOf(el);
+    keyboard.hasNext = !!nextField(el);
+    keyboard.covered = false;
     keyboard.label = labelOf(el);
     keyboard.value = el.value;
     keyboard.accent = null;
@@ -199,6 +229,27 @@ export function pressAccent(mark) {
 
 export function toggleShift() {
     keyboard.shift = { off: 'once', once: 'lock', lock: 'off' }[keyboard.shift];
+}
+
+/**
+ * "Siguiente": confirma el campo y pasa al siguiente del formulario sin cerrar
+ * el teclado (el foco nuevo lo abre en ese campo y lo lleva a la vista).
+ */
+export function focusNext() {
+    const el = keyboard.target;
+    const next = el && nextField(el);
+    if (!next) {
+        keyboard.hasNext = false;
+        return;
+    }
+    keyboard.dirty = true; // como "Hecho": el campo que se deja queda confirmado
+    commit(el);
+    next.focus({ preventScroll: true });
+    try {
+        next.setSelectionRange(next.value.length, next.value.length); // se sigue escribiendo al final
+    } catch {
+        // email/number no tienen selección
+    }
 }
 
 /** "Hecho": confirma (change), suelta el campo y cierra. */

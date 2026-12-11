@@ -1,13 +1,14 @@
 <template>
     <div class="c-address-form">
         <div class="c-address-form__row">
-            <TextField v-model="a.street" class="c-address-form__wide" label="Calle" :maxlength="255" placeholder="Calle de Atocha" />
-            <TextField v-model="a.number" label="Número" :maxlength="20" />
+            <TextField v-model="a.street" name="street" class="c-address-form__wide" label="Calle" :maxlength="255" placeholder="Calle de Atocha" />
+            <TextField v-model="a.number" name="number" label="Número" :maxlength="20" />
         </div>
         <div class="c-address-form__row">
-            <TextField v-model="a.floor_door" label="Piso y puerta" :maxlength="50" placeholder="3º B" />
+            <TextField v-model="a.floor_door" name="floor_door" label="Piso y puerta" :maxlength="50" placeholder="3º B" />
             <TextField
                 v-model="a.postal_code"
+                name="postal_code"
                 label="Código postal"
                 keyboard="numeric"
                 inputmode="numeric"
@@ -16,9 +17,9 @@
                 :error="zoneError"
                 @update:model-value="suggestZone"
             />
-            <TextField v-model="a.city" label="Municipio" :maxlength="255" :hint="province ? `Provincia: ${province}` : ''" @update:model-value="cityTouched = true" />
+            <TextField v-model="a.city" name="city" label="Municipio" :maxlength="255" :hint="province ? `Provincia: ${province}` : ''" @update:model-value="cityTouched = true" />
         </div>
-        <TextField v-model="a.instructions" label="Indicaciones" :maxlength="500" placeholder="Portal verde, timbre roto…" />
+        <TextField v-model="a.instructions" name="instructions" label="Indicaciones" :maxlength="500" placeholder="Portal verde, timbre roto…" />
 
         <p class="v-config__question">Zona de reparto</p>
         <div class="c-options">

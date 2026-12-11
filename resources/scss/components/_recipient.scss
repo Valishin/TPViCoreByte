@@ -34,7 +34,8 @@
         color: $color-primary;
     }
 
-    // Con el teclado en pantalla: filas compactas (siguen siendo de 64 px) y sin márgenes de más.
+    // Con el teclado en pantalla: el campo de búsqueda a la vista y debajo los resultados, en
+    // filas compactas (siguen siendo de 64 px) y sin márgenes de más.
     &--typing {
         gap: $space-2;
 
@@ -47,16 +48,6 @@
 
         .c-recipient__missing {
             display: none;
-        }
-
-        // El campo sigue enfocado (recibe las teclas) pero no ocupa sitio.
-        .c-recipient__search {
-            position: absolute;
-            width: 1px;
-            height: 1px;
-            overflow: hidden;
-            opacity: 0;
-            pointer-events: none;
         }
     }
 

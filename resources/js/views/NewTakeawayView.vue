@@ -16,27 +16,27 @@
         </div>
 
         <!-- 2. Cliente nuevo: solo el alta -->
-        <section v-else-if="step === 'new'" class="v-new-order__start v-new-order__customer">
+        <section v-else-if="step === 'new'" class="v-new-order__start v-new-order__customer" @focusout="touch">
             <div class="v-new-order__phone-line">
                 <strong>{{ normalizedPhone }}</strong>
                 <TpvButton variant="ghost" @click="resetCustomer">Cambiar teléfono</TpvButton>
             </div>
             <p class="v-new-order__name">Cliente nuevo</p>
             <TypeToggle v-if="types.length > 1" v-model="type" :types="types" />
-            <TextField v-model="newName" label="Nombre" :maxlength="255" />
+            <TextField v-model="newName" label="Nombre" name="name" :maxlength="255" />
             <AddressForm v-if="type === 'domicilio'" v-model="newAddress" />
         </section>
 
         <!-- 3. Pedido: dirección, hora y crear (el pago se pide al enviar) -->
         <div v-else class="v-new-order__body">
-            <section class="v-new-order__col v-new-order__customer">
+            <section class="v-new-order__col v-new-order__customer" @focusout="touch">
                 <div class="v-new-order__phone-line">
                     <strong>{{ normalizedPhone || 'Sin teléfono' }}</strong>
                     <TpvButton variant="ghost" @click="resetCustomer">Cambiar teléfono</TpvButton>
                 </div>
                 <p v-if="customer" class="v-new-order__name">{{ customer.name }}</p>
                 <p v-else-if="normalizedPhone" class="v-new-order__name">{{ takeawayName }}</p>
-                <TextField v-else v-model="takeawayName" label="Nombre (opcional)" :maxlength="255" />
+                <TextField v-else v-model="takeawayName" label="Nombre (opcional)" name="name" :maxlength="255" />
                 <p v-if="customer?.notes" class="c-alert c-alert--warning"><span class="c-alert__text">⚠ {{ customer.notes }}</span></p>
 
                 <TypeToggle v-if="types.length > 1 && normalizedPhone" :model-value="type" :types="types" @update:model-value="changeType" />
@@ -84,17 +84,18 @@
             </section>
         </div>
 
-        <!-- Botón principal de cada paso: siempre a la vista, abajo (también en 4:3 y 800×600) -->
+        <!-- Botón principal de cada paso: siempre a la vista, abajo (también en 4:3 y 800×600).
+             Lo que falta se dice al salir del campo o al tocar el botón, no mientras se rellena. -->
         <footer v-if="step !== 'phone'" class="c-action-bar">
             <template v-if="step === 'new'">
-                <p v-if="newMissing" class="v-config__rule">{{ newMissing }}</p>
-                <TpvButton variant="primary" size="lg" block :disabled="!!newMissing" :loading="busy" @click="saveCustomer">
+                <p v-if="shown(newMissing)" class="v-config__rule v-new-order__missing" role="alert">{{ newMissing.text }}</p>
+                <TpvButton variant="primary" size="lg" block :loading="busy" @click="saveCustomer">
                     {{ type === 'domicilio' ? 'Guardar cliente' : 'Continuar' }}
                 </TpvButton>
             </template>
             <template v-else>
-                <p v-if="missing" class="v-config__rule">{{ missing }}</p>
-                <TpvButton variant="primary" size="lg" block :disabled="!!missing" :loading="busy" @click="create">
+                <p v-if="shown(missing)" class="v-config__rule v-new-order__missing" role="alert">{{ missing.text }}</p>
+                <TpvButton variant="primary" size="lg" block :loading="busy" @click="create">
                     {{ repeatFrom ? 'Crear y repetir el pedido' : 'Crear y añadir productos' }}
                 </TpvButton>
             </template>
@@ -103,7 +104,7 @@
 </template>
 
 <script setup>
-import { computed, onMounted, ref } from 'vue';
+import { computed, nextTick, onMounted, reactive, ref } from 'vue';
 import { useRouter } from 'vue-router';
 import AddressForm from '@/components/AddressForm.vue';
 import NumericKeypad from '@/components/NumericKeypad.vue';
@@ -148,6 +149,9 @@ const takeawayName = ref('');
 const time = ref({ asap: true });
 const busy = ref(false);
 const now = ref(Date.now());
+// Validación: lo que falta se enseña al salir de su campo (touched) o al intentar seguir (attempted).
+const touched = reactive({});
+const attempted = ref(false);
 
 onMounted(() => {
     if (!board.settings) board.load().catch(() => {});
@@ -200,6 +204,8 @@ function walkIn() {
 }
 function resetCustomer() {
     step.value = 'phone';
+    attempted.value = false;
+    Object.keys(touched).forEach((k) => delete touched[k]);
     customer.value = null;
     phone.value = '';
     normalizedPhone.value = '';
@@ -222,24 +228,38 @@ function changeType(value) {
     }
 }
 
+// Lo que falta: { text, field } (field: el name del campo; sin field se dice siempre).
 const addressMissing = (a) => {
-    if (!a?.street?.trim()) return 'Falta la dirección.';
-    if (!a?.delivery_zone_id) return 'Elige la zona de reparto.';
-    return '';
+    if (!a?.street?.trim()) return { text: 'Falta la dirección.', field: 'street' };
+    if (!a?.delivery_zone_id) return { text: 'Elige la zona de reparto.', field: 'zone' };
+    return null;
 };
 const newMissing = computed(() => {
-    if (!newName.value.trim()) return 'Falta el nombre del cliente.';
-    return type.value === 'domicilio' ? addressMissing(newAddress.value) : '';
+    if (!newName.value.trim()) return { text: 'Falta el nombre del cliente.', field: 'name' };
+    return type.value === 'domicilio' ? addressMissing(newAddress.value) : null;
 });
 const missing = computed(() => {
-    if (!type.value) return 'Este local no tiene activos los pedidos para llevar ni a domicilio.';
-    if (type.value !== 'domicilio') return '';
-    if (!customer.value) return 'Falta el cliente.';
-    return addressId.value ? '' : addressMissing(newAddress.value);
+    if (!type.value) return { text: 'Este local no tiene activos los pedidos para llevar ni a domicilio.' };
+    if (type.value !== 'domicilio') return null;
+    if (!customer.value) return { text: 'Falta el cliente.' };
+    return addressId.value ? null : addressMissing(newAddress.value);
 });
+const shown = (m) => !!m && (!m.field || attempted.value || !!touched[m.field]);
+
+function touch(e) {
+    if (e.target?.name) touched[e.target.name] = true;
+}
+/** Falta algo: se dice y, si es un campo de texto, se va a él. */
+function blocked(m) {
+    if (!m) return false;
+    attempted.value = true;
+    nextTick(() => document.querySelector(`.v-new-order input[name="${m.field}"]`)?.focus());
+    return true;
+}
 
 /** Alta del cliente nuevo (domicilio) o solo su nombre (para llevar) y al pedido. */
 async function saveCustomer() {
+    if (blocked(newMissing.value)) return;
     if (type.value !== 'domicilio') {
         takeawayName.value = newName.value.trim();
         step.value = 'details';
@@ -263,6 +283,7 @@ function dateLabel(iso) {
 }
 
 async function create() {
+    if (blocked(missing.value)) return;
     busy.value = true;
     try {
         const payload = { type: type.value, ...time.value };

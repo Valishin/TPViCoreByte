@@ -1,9 +1,7 @@
 <template>
     <BottomSheet :open="open" :title="form ? (form.id ? 'Completar datos fiscales' : 'Nuevo cliente para factura') : title" @close="$emit('close')">
-        <!-- Buscar. Con el teclado en pantalla abierto, lo que se escribe y el aviso se
-             ven en la franja del teclado: el campo sale de la vista (sigue enfocado) y
-             quedan los 3 mejores resultados encima del teclado, sin pie. Se toca el
-             cliente sin pulsar "Hecho". -->
+        <!-- Buscar. Con el teclado en pantalla abierto quedan el campo y los 3 mejores
+             resultados encima del teclado, sin pie. Se toca el cliente sin pulsar "Hecho". -->
         <div v-if="!form" :class="['c-recipient', { 'c-recipient--typing': typing }]">
             <p v-if="hint && !typing" class="c-alert c-alert--warning"><span class="c-alert__text">{{ hint }}</span></p>
             <div class="c-recipient__search">
@@ -24,23 +22,24 @@
 
         <!-- Alta rápida / completar -->
         <form v-else class="c-recipient__form" @submit.prevent="save">
-            <TextField v-model="form.legal_name" class="c-recipient__wide" label="Nombre o razón social *" :maxlength="255" autocomplete="off" />
-            <!-- La validación sale junto al campo y en el teclado en pantalla mientras se teclea -->
+            <!-- Lo que falta o no es válido se dice al salir del campo o al tocar «Guardar», no mientras se escribe -->
+            <TextField v-model="form.legal_name" class="c-recipient__wide" label="Nombre o razón social *" :maxlength="255" autocomplete="off" :validated="attempted" :error="needed(form.legal_name, 'Falta el nombre o la razón social.')" />
             <TextField
                 v-model="form.tax_id"
                 class="c-recipient__wide"
                 label="NIF / NIE / CIF / NIF-IVA *"
                 :maxlength="30"
                 autocomplete="off"
-                :error="taxError || ''"
+                :validated="attempted"
+                :error="taxError || needed(form.tax_id, 'Falta el NIF.', true)"
                 :hint="form.tax_id && !taxError ? `✓ ${taxIdLabels[passport ? 'otro' : detected]} válido` : ''"
             />
             <label class="v-checkout__toggle c-recipient__wide">
                 <input v-model="passport" type="checkbox" /> Es otro documento (pasaporte, extranjero sin NIF-IVA)
             </label>
-            <TextField v-model="form.fiscal_address" class="c-recipient__wide" :label="`Domicilio${required ? ' *' : ''}`" :maxlength="255" autocomplete="off" />
-            <TextField v-model="form.fiscal_postal_code" :label="`Código postal${required ? ' *' : ''}`" keyboard="numeric" :maxlength="10" autocomplete="off" />
-            <TextField v-model="form.fiscal_city" :label="`Población${required ? ' *' : ''}`" :maxlength="255" autocomplete="off" />
+            <TextField v-model="form.fiscal_address" class="c-recipient__wide" :label="`Domicilio${required ? ' *' : ''}`" :maxlength="255" autocomplete="off" :validated="attempted" :error="needed(form.fiscal_address, 'Falta el domicilio.', required)" />
+            <TextField v-model="form.fiscal_postal_code" :label="`Código postal${required ? ' *' : ''}`" keyboard="numeric" :maxlength="10" autocomplete="off" :validated="attempted" :error="needed(form.fiscal_postal_code, 'Falta el código postal.', required)" />
+            <TextField v-model="form.fiscal_city" :label="`Población${required ? ' *' : ''}`" :maxlength="255" autocomplete="off" :validated="attempted" :error="needed(form.fiscal_city, 'Falta la población.', required)" />
             <TextField v-model="form.fiscal_province" label="Provincia" :maxlength="255" autocomplete="off" />
             <TextField v-model="form.fiscal_country" label="País (ES, FR…)" :maxlength="2" autocomplete="off" />
             <TextField v-model="form.billing_email" class="c-recipient__wide" label="Email para la factura" type="email" :maxlength="255" autocomplete="off" />
@@ -57,7 +56,7 @@
             </template>
             <template v-else>
                 <TpvButton variant="ghost" @click="form = null">← Buscar</TpvButton>
-                <TpvButton variant="success" block :disabled="!canSave" :loading="busy" @click="save">Guardar y usar en la factura</TpvButton>
+                <TpvButton variant="success" block :loading="busy" @click="save">Guardar y usar en la factura</TpvButton>
             </template>
         </template>
     </BottomSheet>
@@ -95,6 +94,10 @@ const form = ref(null);
 const passport = ref(false);
 const busy = ref(false);
 const error = ref('');
+// Se ha tocado «Guardar» con algo pendiente: los avisos de los campos se ven ya.
+const attempted = ref(false);
+/** Aviso de campo obligatorio vacío (el campo lo enseña al salir de él o tras intentar guardar). */
+const needed = (value, text, isRequired = true) => (isRequired && !String(value ?? '').trim() ? text : '');
 
 // Teclado en pantalla abierto (caja): la lista se reduce a lo que cabe encima.
 const typing = computed(() => keyboardEnabled.value && !!keyboard.target && !keyboard.hidden);
@@ -159,6 +162,7 @@ function newCustomer() {
     if (q && detectTaxId(q)) f.tax_id = normalizeTaxId(q);
     else f.legal_name = q;
     passport.value = false;
+    attempted.value = false;
     form.value = f;
     error.value = '';
 }
@@ -167,11 +171,15 @@ function pick(c) {
     // Cliente de reparto sin datos fiscales: se completan.
     form.value = { ...blank(), ...Object.fromEntries(Object.entries(c).filter(([, v]) => v !== null)), legal_name: c.legal_name || c.name || '' };
     passport.value = c.tax_id_type === 'otro';
+    attempted.value = false;
     error.value = '';
 }
 
 async function save() {
-    if (!canSave.value) return;
+    if (!canSave.value) {
+        attempted.value = true;
+        return;
+    }
     busy.value = true;
     error.value = '';
     const f = form.value;

@@ -16,11 +16,13 @@
     }
 
     &__panel {
+        --modal-pad: #{$space-5}; // más pequeño con el teclado en pantalla abierto (_keyboard.scss)
+
         position: relative;
         width: min(480px, 100%);
         max-height: 92vh;
         overflow-y: auto;
-        padding: $space-5;
+        padding: var(--modal-pad);
         background: $color-surface;
         border: 2px solid $color-border;
         border-radius: $radius-lg;
@@ -42,12 +44,12 @@
     // contenido no cabe, se desplaza él por debajo de ellos.
     &__actions {
         position: sticky;
-        bottom: calc(-1 * #{$space-5});
+        bottom: calc(-1 * var(--modal-pad));
         z-index: 1;
         display: flex;
         gap: $space-3;
-        margin: $space-5 calc(-1 * #{$space-5}) calc(-1 * #{$space-5});
-        padding: $space-3 $space-5 $space-5;
+        margin: var(--modal-pad) calc(-1 * var(--modal-pad)) calc(-1 * var(--modal-pad));
+        padding: $space-3 var(--modal-pad) var(--modal-pad);
         background: $color-surface;
 
         > * {
