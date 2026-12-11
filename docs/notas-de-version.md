@@ -18,6 +18,11 @@ queda para el taller.
 - **Cobro en pantallas 4:3 y 5:4:** la columna de pago cabe entera sin desplazar (teclado flexible,
   tamaños según el alto de la pantalla) y las pestañas «Todo junto / Por productos» ya no se recortan.
   En el cobro no sale la etiqueta «Móviles: …».
+- **Teclado en pantalla:** más bajo (≤ 40 % de la pantalla), «Siguiente» entre campos, numérico
+  compacto según el campo y vista previa solo si el campo queda tapado. Con el teclado abierto la app
+  y las ventanas se encogen encima de él y llevan el campo activo a la vista; las barras de botones se
+  compactan en una fila. «Guardar cliente», «Crear y añadir productos» y «Guardar y usar en la
+  factura» ya no salen desactivados: al tocarlos dicen lo que falta.
 - Sin migraciones.
 
 ## 1.1.6 (10/12/2026)

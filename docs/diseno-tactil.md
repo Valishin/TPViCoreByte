@@ -95,19 +95,34 @@ desplazar en caja (cada zona desplaza por su cuenta).
   tilde); `¨` + u da ü; dos pulsaciones escriben el signo. Mayúsculas: un toque
   para una letra, dos para bloquear. Pone mayúscula al empezar el campo o la
   frase (no en email/URL).
-  - Teclas de **64 px de alto** como mínimo.
-  - **Aparece al enfocar cualquier campo de texto en la caja**. **El scroll no
-    se mueve al tocar un campo**: las hojas y modales suben por encima del
-    teclado y el teclado muestra arriba el campo que se edita (etiqueta y
-    texto), así que siempre se ve lo que se escribe.
-  - **Más scroll con el teclado abierto:** la pantalla gana abajo el alto del
-    teclado, así que se puede bajar hasta el final y ver lo que se escribe
-    aunque el campo esté abajo del todo.
-  - **Tecla "Ocultar":** esconde el teclado sin soltar el campo (se puede
-    seguir con el teclado físico); vuelve al tocar el campo. "Hecho" confirma
-    y suelta el campo.
-  - **Modo numérico** (1-9, 0, `+`, `-`, `.`, espacio) para teléfono, código
-    postal…
+  - **Alto fijo y como mucho un 40 % de la pantalla** (`clamp()` en `_keyboard.scss`): las teclas
+    se reparten ese alto, entre 44 y 64 px. No cambia de alto al pasar de un campo a otro.
+  - **Aparece al enfocar cualquier campo de texto en la caja.** Mientras está abierto publica su
+    alto en `--keyboard-height` (`html[data-keyboard="open"]`) y **la app y las ventanas usan
+    solo lo que queda encima** (`100dvh - --keyboard-height`): nada queda debajo del teclado.
+  - **El campo activo siempre a la vista:** al enfocarlo se desplaza su contenedor (la vista, el
+    cuerpo de la hoja o el modal; nunca la página) para que se vean la etiqueta y el campo y, si
+    caben, el campo de antes y el de después. Las barras de botones pegadas abajo cuentan como
+    tapadas.
+  - **Ventanas con el teclado abierto:** pegadas arriba y con todo el alto disponible; cabecera y
+    pie compactos (botones de 48 px).
+  - **Barras de botones de abajo** (`c-action-bar`, pie de las hojas, botones de los modales):
+    con el teclado abierto se quedan en una fila justo encima de él. Al cerrarlo vuelven a su
+    sitio.
+  - **Vista previa** (etiqueta y texto en una franja fina encima del teclado): **solo si el campo
+    no se ve** (lo tapa algo); si se ve, no sale y no gasta sitio.
+  - **"Siguiente →"** pasa al siguiente campo de texto de la misma ventana (o de la vista) sin
+    cerrar el teclado; en el último no hace nada. **"Hecho"** confirma y cierra. **"Ocultar"**
+    esconde el teclado sin soltar el campo (se puede seguir con el teclado físico); vuelve al
+    tocar el campo.
+  - **Modo numérico compacto** (3 columnas de cifras y una de acciones, `+` y `-`; con `,` y `.`
+    en importes) en los campos `type="tel"` o `inputmode="numeric|tel|decimal"`, o con
+    `keyboard="numeric"` / `v-keyboard="'numeric'"`. `keyboard="text"` lo fuerza a texto. Los
+    NIF/CIF van con el de texto: llevan letras.
+  - **Avisos de validación** (`TextField :error`): no salen mientras se rellena el campo por
+    primera vez, sino al salir de él o cuando el formulario ha intentado enviarse
+    (`:validated`). Los botones de guardar no se desactivan por un campo vacío: al tocarlos se
+    dice lo que falta.
   - **Convive con el teclado físico:** se puede escribir con los dos en el
     mismo campo.
   - **En caja nunca se abre el teclado del sistema** (`inputmode="none"` en

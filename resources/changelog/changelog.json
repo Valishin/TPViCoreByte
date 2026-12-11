@@ -10,6 +10,14 @@
                     "text": "En «Acerca de» se ve qué trae cada versión: lo nuevo, lo mejorado y lo corregido. Después de actualizar, la primera vez que entras sale un aviso con las novedades, que se cierra con un toque."
                 },
                 {
+                    "type": "mejorado",
+                    "text": "El teclado de pantalla es más compacto y ya no tapa los formularios: se ve siempre el campo que estás escribiendo con su nombre, y con «Siguiente» pasas al campo de después sin cerrar el teclado. En teléfonos y códigos postales sale un teclado de números."
+                },
+                {
+                    "type": "mejorado",
+                    "text": "Avisos como «Falta la dirección.» ya no salen mientras rellenas un cliente: aparecen al pasar al campo siguiente o al pulsar el botón para guardar."
+                },
+                {
                     "type": "corregido",
                     "text": "La pantalla de cobro ya se ve entera sin tener que desplazarse, también en pantallas cuadradas: las pestañas «Todo junto» y «Por productos», el teclado y los botones de cobrar siempre a la vista, aunque ya hayas añadido un pago."
                 },
