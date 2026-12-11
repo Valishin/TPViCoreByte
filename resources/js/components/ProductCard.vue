@@ -1,29 +1,65 @@
 <template>
     <button
         type="button"
-        :class="['c-product-card', { 'c-product-card--unavailable': !product.available, 'c-product-card--flash': flash }]"
+        :class="[
+            'c-product-card',
+            `c-product-card--${variant}`,
+            { 'c-product-card--unavailable': !product.available, 'c-product-card--flash': flash },
+        ]"
         :style="{ '--category-color': color }"
         :disabled="!product.available"
         @click="$emit('select', product)"
     >
-        <span class="c-product-card__head">
-            <span class="c-product-card__name">{{ product.name }}</span>
-            <span v-if="flags" class="c-product-card__flags">{{ flags }}</span>
+        <!-- Foto (o iniciales sobre el color de la categoría si no tiene): solo en los estilos con foto -->
+        <span v-if="withMedia" class="c-product-card__media" aria-hidden="true">
+            <img
+                v-if="product.image"
+                class="c-product-card__img"
+                :src="product.image"
+                alt=""
+                width="400"
+                height="400"
+                loading="lazy"
+                decoding="async"
+            />
+            <span v-else class="c-product-card__initials">{{ initials }}</span>
+            <span v-if="flags && badgeOnMedia" class="c-product-card__badge">{{ flags }}</span>
         </span>
-        <span class="c-product-card__price">{{ product.available ? priceText : 'Agotado' }}</span>
+        <span class="c-product-card__body">
+            <span class="c-product-card__head">
+                <span class="c-product-card__name">{{ product.name }}</span>
+                <span v-if="flags && !badgeOnMedia" class="c-product-card__flags">{{ flags }}</span>
+            </span>
+            <span class="c-product-card__price">{{ product.available ? priceText : 'Agotado' }}</span>
+        </span>
     </button>
 </template>
 
 <script setup>
 import { computed } from 'vue';
+import { initialsOf } from '@/utils/productCard';
 import { money } from '@/utils/format';
 
+/**
+ * Tarjeta de producto de la pantalla de pedido. Un solo componente para los cuatro estilos
+ * (/admin → Ajustes del local → Pantalla de pedido), con modificadores BEM:
+ *   text        solo texto (como siempre)
+ *   image-top   foto arriba a lo ancho; el indicador (½ / ⋯ / Menú) en una etiqueta sobre ella
+ *   image-left  miniatura a la izquierda; casi el mismo alto que solo texto
+ *   image-bg    foto de fondo y franja sólida abajo con nombre y precio
+ * Siempre con la barra del color de la categoría.
+ */
 const props = defineProps({
     product: { type: Object, required: true },
     color: { type: String, default: null },
     flash: { type: Boolean, default: false },
+    variant: { type: String, default: 'text' },
 });
 defineEmits(['select']);
+
+const withMedia = computed(() => props.variant !== 'text');
+const badgeOnMedia = computed(() => props.variant === 'image-top' || props.variant === 'image-bg');
+const initials = computed(() => initialsOf(props.product.name));
 
 const priceText = computed(() => {
     const v = props.product.variants;

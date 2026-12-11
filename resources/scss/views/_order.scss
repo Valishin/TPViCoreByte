@@ -1,5 +1,13 @@
 @use '../tokens' as *;
 
+// Ancho mínimo de columna de la parrilla de productos, por estilo de tarjeta (móvil / caja).
+$products-col-text: 140px;
+$products-col-text-pos: 160px;
+$products-col-image-left: 180px;
+$products-col-image-left-pos: 190px;
+$products-col-image: 140px;
+$products-col-image-pos: 170px;
+
 .v-order {
     display: flex;
     flex-direction: column;
@@ -103,10 +111,21 @@
         min-height: 0;
         overflow-y: auto;
         display: grid;
-        grid-template-columns: repeat(auto-fill, minmax(140px, 1fr));
+        grid-template-columns: repeat(auto-fill, minmax(min(#{$products-col-text}, 100%), 1fr));
         grid-auto-rows: min-content;
         gap: $space-2;
         padding: $space-2 $space-3 calc(#{$touch-target} * 2);
+
+        // Columnas según el estilo de tarjeta: la miniatura necesita más ancho; con foto arriba
+        // o de fondo, columnas algo más anchas para que la foto no quede en una tira.
+        &--image-left {
+            grid-template-columns: repeat(auto-fill, minmax(min(#{$products-col-image-left}, 100%), 1fr));
+        }
+
+        &--image-top,
+        &--image-bg {
+            grid-template-columns: repeat(auto-fill, minmax(min(#{$products-col-image}, 100%), 1fr));
+        }
     }
 
     &__panel {
@@ -252,7 +271,16 @@
 
         &__products {
             padding: $space-3;
-            grid-template-columns: repeat(auto-fill, minmax(160px, 1fr));
+            grid-template-columns: repeat(auto-fill, minmax(#{$products-col-text-pos}, 1fr));
+
+            &--image-left {
+                grid-template-columns: repeat(auto-fill, minmax(#{$products-col-image-left-pos}, 1fr));
+            }
+
+            &--image-top,
+            &--image-bg {
+                grid-template-columns: repeat(auto-fill, minmax(#{$products-col-image-pos}, 1fr));
+            }
         }
 
         &__panel {

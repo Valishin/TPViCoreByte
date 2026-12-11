@@ -1,15 +1,26 @@
 @use '../tokens' as *;
 
+// Tarjeta de producto (ProductCard.vue). Un solo bloque con cuatro estilos (modificadores):
+// --text, --image-top, --image-left y --image-bg (/admin → Ajustes del local → Pantalla de
+// pedido). Siempre con la barra del color de la categoría y el indicador ½ / ⋯ / Menú.
+$card-bar: 8px;
+$card-padding-y: $space-2;
+$card-padding-x: $space-3;
+$card-min-height: calc(#{$touch-target} * 1.4);   // solo texto y miniatura (90 px en caja)
+$card-image-top-height: clamp(72px, 11dvh, 112px); // foto arriba (de 72 a 112 px según el alto)
+$card-image-bg-height: clamp(120px, 18dvh, 168px);  // foto de fondo: alto de toda la tarjeta
+$card-thumb-size: clamp(44px, 6.5dvh, 60px);       // miniatura a la izquierda
+$card-initials-tint: 22%;                           // fondo suave del color de la categoría
+
 .c-product-card {
     position: relative;
     display: flex;
     flex-direction: column;
-    justify-content: space-between;
-    gap: $space-1;
-    min-height: calc(#{$touch-target} * 1.4);
-    padding: $space-2 $space-3;
+    min-height: $card-min-height;
+    padding: 0;
+    overflow: hidden;
     border: 2px solid $color-border;
-    border-left: 8px solid var(--category-color, #{$color-border});
+    border-left: $card-bar solid var(--category-color, #{$color-border});
     border-radius: $radius-md;
     background: $color-surface-2;
     color: $color-text;
@@ -21,6 +32,16 @@
 
     &:active {
         background: $color-surface-3;
+    }
+
+    &__body {
+        flex: 1;
+        display: flex;
+        flex-direction: column;
+        justify-content: space-between;
+        gap: $space-1;
+        min-width: 0;
+        padding: $card-padding-y $card-padding-x;
     }
 
     // Nombre y etiqueta («Menú», «½», «⋯») en la misma fila: la etiqueta ocupa su sitio y el
@@ -54,6 +75,107 @@
         color: $color-text-muted;
     }
 
+    // Foto o, sin foto, iniciales sobre un fondo suave del color de la categoría.
+    &__media {
+        position: relative;
+        flex: none;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        overflow: hidden;
+        background: color-mix(in srgb, var(--category-color, #{$color-border}) #{$card-initials-tint}, #{$color-surface-2});
+    }
+
+    // width/height fijos en el <img> y la caja con su tamaño: la parrilla no salta al cargar.
+    &__img {
+        display: block;
+        width: 100%;
+        height: 100%;
+        object-fit: cover;
+    }
+
+    &__initials {
+        font-size: $font-size-xl;
+        font-weight: $font-weight-bold;
+        letter-spacing: 0.04em;
+        color: color-mix(in srgb, var(--category-color, #{$color-text}) 55%, #{$color-text});
+        overflow-wrap: normal;
+    }
+
+    // Indicador sobre la foto: etiqueta pequeña y opaca (se lee con cualquier foto).
+    &__badge {
+        position: absolute;
+        top: $space-1;
+        right: $space-1;
+        padding: 1px $space-2;
+        border-radius: $radius-sm;
+        background: $color-surface;
+        color: $color-text;
+        font-size: $font-size-xs;
+        font-weight: $font-weight-bold;
+        line-height: 1.3;
+        overflow-wrap: normal;
+    }
+
+    // --- Estilos -----------------------------------------------------------------------
+
+    // Foto arriba a lo ancho; nombre y precio debajo.
+    &--image-top &__media {
+        height: $card-image-top-height;
+    }
+
+    // Miniatura cuadrada a la izquierda; nombre y precio a su derecha (mismo alto que solo texto).
+    &--image-left {
+        flex-direction: row;
+        align-items: center;
+        gap: $space-2;
+        padding-left: $space-2;
+    }
+
+    &--image-left &__media {
+        width: $card-thumb-size;
+        height: $card-thumb-size;
+        border-radius: $radius-md;
+    }
+
+    &--image-left &__body {
+        align-self: stretch;
+        padding-left: 0;
+    }
+
+    &--image-left &__initials {
+        font-size: $font-size-base;
+    }
+
+    // Foto de fondo: ocupa toda la tarjeta y una franja sólida abajo lleva nombre y precio
+    // (nunca texto blanco directamente sobre la foto).
+    &--image-bg {
+        min-height: $card-image-bg-height;
+        justify-content: flex-end;
+    }
+
+    &--image-bg &__media {
+        position: absolute;
+        inset: 0;
+    }
+
+    &--image-bg &__initials {
+        margin-bottom: $space-6; // por encima de la franja
+    }
+
+    &--image-bg &__body {
+        position: relative;
+        flex: none;
+        background: $color-surface-2;
+        border-top: 1px solid $color-border;
+    }
+
+    &--image-bg:active &__body {
+        background: $color-surface-3;
+    }
+
+    // --- Estados -------------------------------------------------------------------------
+
     &--flash {
         border-color: $color-success;
         background: $color-surface-3;
@@ -75,6 +197,15 @@
 
     .c-product-card__name {
         color: $color-text;
+    }
+
+    .c-product-card__media {
+        background: transparent;
+    }
+
+    &.c-product-card--image-bg .c-product-card__body {
+        background: transparent;
+        border-top-style: dashed;
     }
 }
 

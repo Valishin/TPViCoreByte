@@ -65,19 +65,33 @@
                 </button>
             </nav>
 
-            <section class="v-order__products" aria-label="Productos">
+            <!-- Columnas según el estilo de tarjeta (con foto son más altas o más anchas) -->
+            <section :class="['v-order__products', `v-order__products--${cardStyle}`]" aria-label="Productos">
                 <ProductCard
                     v-for="p in products"
                     :key="p.id"
                     :product="p"
                     :color="category?.color"
                     :flash="flashId === p.id"
+                    :variant="cardStyle"
                     @select="tapProduct"
                 />
-                <!-- Fuera de la carta: nombre y precio a mano (va a la impresora de esta categoría). -->
-                <button v-if="category" type="button" class="c-product-card c-product-card--custom" :style="{ '--category-color': category.color }" @click="customOpen = true">
-                    <span class="c-product-card__name">+ Personalizado</span>
-                    <span class="c-product-card__price">Nombre y precio</span>
+                <!-- Fuera de la carta: nombre y precio a mano (va a la impresora de esta categoría).
+                     Mismo alto que las demás en cada estilo, con su borde discontinuo. -->
+                <button
+                    v-if="category"
+                    type="button"
+                    :class="['c-product-card', `c-product-card--${cardStyle}`, 'c-product-card--custom']"
+                    :style="{ '--category-color': category.color }"
+                    @click="customOpen = true"
+                >
+                    <span v-if="cardStyle !== 'text'" class="c-product-card__media" aria-hidden="true">
+                        <span class="c-product-card__initials">+</span>
+                    </span>
+                    <span class="c-product-card__body">
+                        <span class="c-product-card__name">+ Personalizado</span>
+                        <span class="c-product-card__price">Nombre y precio</span>
+                    </span>
                 </button>
             </section>
 
@@ -203,6 +217,7 @@ import ModalDialog from '@/components/ModalDialog.vue';
 import MoveDialog from '@/components/MoveDialog.vue';
 import OrderPanel from '@/components/OrderPanel.vue';
 import ProductCard from '@/components/ProductCard.vue';
+import { cardVariant } from '@/utils/productCard';
 import CustomProductDialog from '@/components/CustomProductDialog.vue';
 import ProductConfigurator from '@/components/ProductConfigurator.vue';
 import DispatchSheet from '@/components/DispatchSheet.vue';
@@ -259,6 +274,8 @@ const board = useTakeawayStore();
 const o = computed(() => (order.order?.id === Number(route.params.orderId) ? order.order : null));
 const category = computed(() => catalog.categories.find((c) => c.id === categoryId.value));
 const products = computed(() => (categoryId.value ? catalog.productsOf(categoryId.value) : []));
+// Estilo de las tarjetas (/admin → Ajustes del local → Pantalla de pedido); en el móvil, solo texto si no se activan las fotos.
+const cardStyle = computed(() => cardVariant(catalog.data?.display, ui.isPos));
 const otherPrinters = computed(() => notices.printers.filter((p) => p.id !== failedJob.value?.printer?.id));
 const types = { barra: 'Barra', para_llevar: 'Para llevar', domicilio: 'Domicilio' };
 const where = computed(() => (o.value?.table ? `${o.value.table_label} · ${o.value.table.room}` : types[o.value?.type] ?? 'Pedido'));
