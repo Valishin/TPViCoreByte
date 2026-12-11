@@ -12,7 +12,8 @@
     <AmountConfirmModal />
     <ToastHost />
     <OnScreenKeyboard />
-    <LanAddress v-if="ui.isPos" />
+    <!-- Sin la dirección de los móviles en el cobro: usa toda la altura y la etiqueta tapaba el TOTAL -->
+    <LanAddress v-if="ui.isPos && route.meta.lanAddress !== false" />
     <CashPrompt v-if="ui.isPos" />
     <PowerOffNotice />
     <WhatsNewDialog v-if="showShell" />

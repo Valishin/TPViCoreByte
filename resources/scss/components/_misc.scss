@@ -1,8 +1,11 @@
 @use '../tokens' as *;
 
 // Pestañas (salas, categorías en móvil)
+// Con overflow-x, su alto mínimo es 0: dentro de una columna flex sin sitio se encogería y quedaría
+// recortada (pasó en el cobro). Unas pestañas nunca se encogen.
 .c-tabs {
     display: flex;
+    flex-shrink: 0;
     gap: $space-2;
     overflow-x: auto;
     scrollbar-width: none;

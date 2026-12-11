@@ -15,6 +15,9 @@ queda para el taller.
   actualizar. `tpv-publicar` ya no publica una versión sin su entrada en
   `resources/changelog/changelog.json` (las etiquetas anteriores, sin registro, siguen pudiéndose
   publicar). Hay que actualizar los scripts del taller (`preparar-taller`) para que lo compruebe.
+- **Cobro en pantallas 4:3 y 5:4:** la columna de pago cabe entera sin desplazar (teclado flexible,
+  tamaños según el alto de la pantalla) y las pestañas «Todo junto / Por productos» ya no se recortan.
+  En el cobro no sale la etiqueta «Móviles: …».
 - Sin migraciones.
 
 ## 1.1.6 (10/12/2026)

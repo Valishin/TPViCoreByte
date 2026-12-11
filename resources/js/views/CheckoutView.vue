@@ -134,26 +134,29 @@
                 </template>
 
                 <template v-else>
-                <div class="v-checkout__parts">
-                    <span>Dividir a partes iguales</span>
-                    <span class="c-stepper">
-                        <TpvButton variant="secondary" icon size="sm" aria-label="Menos partes" :disabled="parts <= 1 || payments.length > 0" @click="parts--">−</TpvButton>
-                        <span class="c-stepper__value">{{ parts }}</span>
-                        <TpvButton variant="secondary" icon size="sm" aria-label="Más partes" :disabled="payments.length > 0 || parts >= 20" @click="parts++">+</TpvButton>
-                    </span>
-                </div>
+                <!-- «Dividir» y lo pendiente en una sola fila en caja (en el móvil, una debajo de otra) -->
+                <div class="v-checkout__status">
+                    <!-- Con pagos, las partes ya no se cambian («Parte 2 de 3» sale en lo pendiente): en su sitio, los pagos -->
+                    <div v-if="!payments.length" class="v-checkout__parts">
+                        <span class="v-checkout__parts-label">Dividir a partes iguales</span>
+                        <span class="c-stepper">
+                            <TpvButton variant="secondary" icon size="sm" aria-label="Menos partes" :disabled="parts <= 1 || payments.length > 0" @click="parts--">−</TpvButton>
+                            <span class="c-stepper__value">{{ parts }}</span>
+                            <TpvButton variant="secondary" icon size="sm" aria-label="Más partes" :disabled="payments.length > 0 || parts >= 20" @click="parts++">+</TpvButton>
+                        </span>
+                    </div>
+                    <ul v-else class="v-checkout__payments">
+                        <li v-for="(p, i) in payments" :key="i" class="v-checkout__payment">
+                            <span>{{ parts > 1 ? `Parte ${i + 1} · ` : '' }}{{ methodLabel(p.method) }}<template v-if="p.tip"> (+{{ money(p.tip) }} propina)</template></span>
+                            <span>{{ money(p.amount) }}<template v-if="p.tendered > p.amount"> · cambio {{ money(p.tendered - p.amount) }}</template></span>
+                            <TpvButton variant="ghost" size="sm" :aria-label="`Quitar pago ${i + 1}`" :disabled="busy" @click="payments.splice(i, 1)">✕</TpvButton>
+                        </li>
+                    </ul>
 
-                <ul v-if="payments.length" class="v-checkout__payments">
-                    <li v-for="(p, i) in payments" :key="i" class="v-checkout__payment">
-                        <span>{{ parts > 1 ? `Parte ${i + 1} · ` : '' }}{{ methodLabel(p.method) }}<template v-if="p.tip"> (+{{ money(p.tip) }} propina)</template></span>
-                        <span>{{ money(p.amount) }}<template v-if="p.tendered > p.amount"> · cambio {{ money(p.tendered - p.amount) }}</template></span>
-                        <TpvButton variant="ghost" size="sm" :aria-label="`Quitar pago ${i + 1}`" :disabled="busy" @click="payments.splice(i, 1)">✕</TpvButton>
-                    </li>
-                </ul>
-
-                <div class="v-checkout__due">
-                    <span>{{ remaining ? (parts > 1 ? `Parte ${payments.length + 1} de ${parts}` : payments.length ? 'Queda por cobrar' : 'Pendiente') : 'Todo cobrado' }}</span>
-                    <strong>{{ money(remaining ? due : 0) }}</strong>
+                    <div class="v-checkout__due">
+                        <span>{{ remaining ? (parts > 1 ? `Parte ${payments.length + 1} de ${parts}` : payments.length ? 'Queda por cobrar' : 'Pendiente') : 'Todo cobrado' }}</span>
+                        <strong>{{ money(remaining ? due : 0) }}</strong>
+                    </div>
                 </div>
 
                 <template v-if="remaining">
@@ -169,7 +172,8 @@
 
                     <template v-if="method === 'efectivo'">
                         <AmountKeypad v-model="tendered" label="Entregado" />
-                        <p v-if="!tendered && parts <= 1" class="v-checkout__hint">Si paga solo una parte en efectivo, escribe lo que entrega: el resto se cobra después.</p>
+                        <!-- Oculta pero con su hueco: así las teclas no cambian de tamaño mientras se teclea -->
+                        <p v-if="parts <= 1" :class="['v-checkout__hint', { 'v-checkout__hint--idle': tendered }]">Si paga solo una parte en efectivo, escribe lo que entrega: el resto se cobra después.</p>
                         <p class="v-checkout__change" :class="{ 'v-checkout__change--short': tendered && tendered < due }">
                             <template v-if="tendered >= due">Cambio <strong>{{ money(tendered - due) }}</strong></template>
                             <template v-else-if="tendered">Se cobran {{ money(tendered) }}, falta {{ money(due - tendered) }}</template>
@@ -178,7 +182,7 @@
                     <template v-else-if="method">
                         <AmountKeypad v-model="amount" :label="`Importe ${methodLabel(method).toLowerCase()}`" />
                         <div v-if="method === 'tarjeta'" class="v-checkout__tip">
-                            <span>Propina (no entra en el ticket)</span>
+                            <span>Propina <small class="v-checkout__tip-note">(no entra en el ticket)</small></span>
                             <span class="c-chips">
                                 <button v-for="t in [0, 100, 200, 500]" :key="t" type="button" :class="['c-option', { 'c-option--selected': tip === t }]" @click="tip = t">
                                     {{ t ? money(t) : 'Sin propina' }}
@@ -191,23 +195,26 @@
                     </template>
                 </template>
 
-                <div v-if="recipient" class="c-recipient__chosen">
-                    <span>Factura a <strong>{{ recipient.legal_name }}</strong><small>{{ recipient.tax_id }}<template v-if="recipient.fiscal_city"> · {{ recipient.fiscal_city }}</template></small></span>
-                    <TpvButton variant="secondary" size="sm" @click="recipientOpen = true">Cambiar</TpvButton>
-                    <TpvButton variant="ghost" size="sm" aria-label="Quitar los datos de factura" @click="recipient = null">✕</TpvButton>
-                </div>
-                <TpvButton v-else variant="secondary" block @click="recipientOpen = true">Factura con datos</TpvButton>
+                <!-- Factura e impresión en una fila (se parte si no cabe) -->
+                <div class="v-checkout__options">
+                    <div v-if="recipient" class="c-recipient__chosen">
+                        <span>Factura a <strong>{{ recipient.legal_name }}</strong><small>{{ recipient.tax_id }}<template v-if="recipient.fiscal_city"> · {{ recipient.fiscal_city }}</template></small></span>
+                        <TpvButton variant="secondary" size="sm" @click="recipientOpen = true">Cambiar</TpvButton>
+                        <TpvButton variant="ghost" size="sm" aria-label="Quitar los datos de factura" @click="recipient = null">✕</TpvButton>
+                    </div>
+                    <TpvButton v-else variant="secondary" class="v-checkout__invoice" @click="recipientOpen = true">Factura con datos</TpvButton>
 
-                <label class="v-checkout__toggle">
-                    <input v-model="printTicket" type="checkbox" /> {{ recipient ? 'Imprimir factura' : 'Imprimir ticket' }}
-                </label>
-                <!-- Cajón portamonedas: marcado cada vez que se cobra (se puede desmarcar). -->
-                <label class="v-checkout__toggle">
-                    <input v-model="openDrawer" type="checkbox" /> Abrir cajón
-                </label>
-                <label v-if="parts > 1" class="v-checkout__toggle">
-                    <input v-model="receipts" type="checkbox" /> Justificante de pago para cada parte
-                </label>
+                    <label class="v-checkout__toggle">
+                        <input v-model="printTicket" type="checkbox" /> {{ recipient ? 'Imprimir factura' : 'Imprimir ticket' }}
+                    </label>
+                    <!-- Cajón portamonedas: marcado cada vez que se cobra (se puede desmarcar). -->
+                    <label class="v-checkout__toggle">
+                        <input v-model="openDrawer" type="checkbox" /> Abrir cajón
+                    </label>
+                    <label v-if="parts > 1" class="v-checkout__toggle">
+                        <input v-model="receipts" type="checkbox" /> Justificante de pago para cada parte
+                    </label>
+                </div>
 
                 <!-- Fijos abajo: «Añadir pago» e «Importe exacto»; cuando ya está todo cubierto, «Cobrar». -->
                 <div class="v-checkout__actions">

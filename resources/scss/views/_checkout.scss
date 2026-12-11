@@ -1,5 +1,17 @@
 @use '../tokens' as *;
 
+// Columna de pago en caja: cabe entera, sin desplazar, en pantallas 4:3 y 5:4 (1024×768, 1280×1024).
+// Los tamaños siguen al alto de la pantalla (dvh) entre un mínimo táctil y el tamaño normal de caja;
+// el teclado de importes se queda con el hueco que sobre.
+$pay-gap: clamp(#{$space-1}, 0.8dvh, #{$space-3});
+$pay-padding: clamp(#{$space-2}, 1.1dvh, #{$space-3});
+$pay-control: clamp(44px, 5.8dvh, #{$touch-target}); // pestañas, métodos, opciones y botones de abajo
+$pay-key-min: 44px;
+$pay-key-max: calc(#{$touch-target} * 1.25);
+$pay-amount-size: clamp(#{$font-size-lg}, 3.4dvh, #{$font-size-xxl}); // «Pendiente» y lo entregado
+$pay-change-size: clamp(#{$font-size-lg}, 3.4dvh, #{$font-size-xl});
+$pay-column-min: 490px; // a 1024 px de ancho caben en una fila «Factura con datos», imprimir y cajón
+
 .v-checkout {
     display: flex;
     flex-direction: column;
@@ -141,6 +153,10 @@
     &__hint {
         color: $color-text-muted;
         text-align: center;
+
+        &--idle {
+            visibility: hidden;
+        }
     }
 
     &__toggle {
@@ -184,7 +200,9 @@
     // acciones de la columna de pago (cobrar, añadir pago…) queda siempre a la vista, abajo.
     html[data-layout='pos'] &__body {
         display: grid;
-        grid-template-columns: minmax(0, 1fr) minmax(min(420px, 46vw), 40vw);
+        grid-template-columns: minmax(0, 1fr) minmax(min($pay-column-min, 48vw), 40vw);
+        gap: $pay-gap;
+        padding: $pay-gap;
         grid-template-rows: minmax(0, 1fr);
         align-items: stretch;
     }
@@ -194,19 +212,222 @@
         min-height: 0;
     }
 
+    // Columna de pago: pestañas arriba, acciones abajo y el teclado ocupa lo que queda. Ningún bloque
+    // se encoge (se recortaría, como les pasaba a las pestañas); si aun así no cupiera, desplaza.
     html[data-layout='pos'] &__pay {
+        --pay-padding: #{$pay-padding};
+        gap: $pay-gap;
+        padding: var(--pay-padding);
         overflow-y: auto;
+
+        > * {
+            flex-shrink: 0;
+        }
+
+        .c-tabs__tab,
+        .c-stepper .c-button,
+        .v-checkout__method,
+        .v-checkout__options .c-button,
+        .v-checkout__actions .c-button {
+            min-height: $pay-control;
+        }
+
+        .c-stepper .c-button {
+            min-width: $pay-control;
+        }
+
+        // «Añadir pago 17,50 €» e «Importe exacto» en una línea cada uno.
+        .v-checkout__actions .c-button {
+            padding-inline: $space-3;
+            white-space: nowrap;
+        }
+
+        // Teclado de lo entregado / del importe: crece con el hueco libre (teclas de 44 px a su tamaño normal).
+        // flex-basis 0: parte de nada y se queda con el hueco libre (con «auto» partiría de las teclas
+        // a su tamaño normal y empujaría lo de abajo fuera de la pantalla).
+        .c-amount {
+            flex: 1 1 0;
+            gap: $pay-gap;
+        }
+
+        .c-amount__display {
+            align-items: center;
+            min-height: $pay-control;
+            padding-block: 0;
+        }
+
+        .c-amount__value {
+            font-size: $pay-amount-size;
+        }
+
+        .c-keypad {
+            flex: 1 1 0;
+            min-height: calc(4 * #{$pay-key-min} + 3 * #{$pay-gap});
+            grid-template-rows: repeat(4, minmax($pay-key-min, $pay-key-max));
+            align-content: start;
+            gap: $pay-gap;
+        }
+
+        .c-keypad__key {
+            min-height: 0;
+        }
+
+        // Las explicaciones largas solo si sobra alto (1280×1024 sí; 1024×768 no).
+        @media (max-height: 900px) {
+            .c-amount ~ .v-checkout__hint {
+                display: none;
+            }
+
+            .v-checkout__tip-note {
+                display: none;
+            }
+        }
+    }
+
+    &__status {
+        display: flex;
+        flex-direction: column;
+        gap: $space-3;
+    }
+
+    // «Dividir» a la izquierda y lo pendiente a la derecha, en una fila.
+    html[data-layout='pos'] &__status {
+        flex-direction: row;
+        align-items: center;
+        justify-content: space-between;
+        gap: $space-2 $space-3;
+        flex-wrap: wrap;
+
+        .v-checkout__parts {
+            flex: 0 1 auto;
+            flex-wrap: nowrap;
+            gap: $space-2;
+        }
+
+        .v-checkout__parts-label {
+            max-width: 7em;
+            font-size: $font-size-sm;
+            line-height: 1.2;
+        }
+
+        .c-stepper {
+            gap: $space-2;
+        }
+
+        .v-checkout__due {
+            flex-direction: column;
+            align-items: flex-end;
+            gap: 0;
+            margin-left: auto;
+            line-height: 1.1;
+
+            span {
+                font-size: $font-size-xs;
+                color: $color-text-muted;
+            }
+
+            strong {
+                font-size: $pay-amount-size;
+            }
+        }
+    }
+
+    html[data-layout='pos'] &__change {
+        min-height: 1.3em;
+        font-size: $font-size-lg;
+        line-height: 1.3;
+
+        strong {
+            font-size: $pay-change-size;
+        }
+    }
+
+    // Los pagos van en la fila de lo pendiente, a su izquierda; con muchos, desplazan ellos solos.
+    html[data-layout='pos'] &__payments {
+        flex: 1 1 0;
+        min-width: 0;
+        max-height: calc(2 * #{$pay-control});
+        overflow-y: auto;
+    }
+
+    html[data-layout='pos'] &__payment {
+        min-height: $pay-control;
+        padding: 0;
+        font-size: $font-size-sm;
+
+        .c-button {
+            min-height: 40px;
+        }
+    }
+
+    html[data-layout='pos'] &__tip {
+        flex-wrap: nowrap;
+
+        .c-chips {
+            flex: 1;
+            display: grid;
+            grid-template-columns: repeat(4, minmax(0, 1fr));
+            gap: $space-1;
+        }
+
+        .c-option {
+            justify-content: center;
+            min-height: $pay-control;
+            padding: 0 $space-1;
+            font-size: $font-size-sm;
+        }
+    }
+
+    html[data-layout='pos'] &__toggle {
+        gap: $space-1;
+        min-height: $pay-control;
+        font-size: $font-size-sm;
+        white-space: nowrap;
+
+        input {
+            width: 24px;
+            height: 24px;
+        }
+    }
+
+    // Factura con datos, imprimir y cajón: una fila (se parte en dos si no cabe).
+    &__options {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: $space-1 $space-3;
+
+        .c-recipient__chosen {
+            flex: 1 1 100%;
+        }
+
+        html[data-layout='pos'] & {
+            gap: $space-1 $space-2;
+        }
+    }
+
+    &__invoice {
+        flex: 1 1 auto;
+
+        html[data-layout='pos'] & {
+            padding-inline: $space-2;
+            font-size: $font-size-sm;
+        }
+    }
+
+    html[data-layout='mobile'] &__invoice {
+        flex-basis: 100%;
     }
 
     // Botones importantes siempre a la vista, abajo de la columna de pago.
     &__actions {
         position: sticky;
-        bottom: calc(-1 * #{$space-3});
+        bottom: calc(-1 * var(--pay-padding, #{$space-3}));
         z-index: 1;
         display: flex;
         gap: $space-2;
-        margin: auto calc(-1 * #{$space-3}) calc(-1 * #{$space-3});
-        padding: $space-3;
+        margin: auto calc(-1 * var(--pay-padding, #{$space-3})) calc(-1 * var(--pay-padding, #{$space-3}));
+        padding: var(--pay-padding, #{$space-3});
         border-top: 1px solid $color-border;
         background: $color-surface;
 
@@ -227,12 +448,26 @@
         box-shadow: $shadow-overlay;
     }
 
+    // Cabecera del cobro (Volver, descuentos) más baja en pantallas bajas: el alto es para la columna de pago.
+    @media (max-height: 900px) {
+        html[data-layout='pos'] & .v-order__header {
+            padding-block: $space-1;
+
+            .c-button {
+                min-height: $pay-control;
+            }
+        }
+    }
+
     html[data-layout='mobile'] &__total {
         gap: $space-3;
         font-size: $font-size-xxl;
     }
 
+    // En el móvil el cuerpo crece con lo que lleva (desplaza la página): si tuviera el alto de la
+    // pantalla, lo de abajo se saldría de él y el hueco para la barra quedaría a media página.
     html[data-layout='mobile'] &__body {
+        flex: 1 0 auto;
         padding-bottom: calc(#{$touch-target} * 1.12 + 2 * #{$space-3} + #{$space-4} + env(safe-area-inset-bottom));
     }
 
