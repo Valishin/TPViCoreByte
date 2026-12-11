@@ -437,6 +437,13 @@ de Vite.
 `admin`, `api`, `livewire`, `filament`, `broadcasting`, `sanctum`, `storage`,
 `build`, `up` y los assets estáticos.
 
+## Novedades de cada versión
+
+Lo que trae cada versión para el cliente está en `resources/changelog/changelog.json` y se ve en
+«Acerca de» y en el aviso tras actualizar. Antes de etiquetar una versión:
+`sail artisan tpv:changelog:new X.Y.Z`, rellenarla y `tpv:changelog:check X.Y.Z`
+(ver [CONTRIBUTING.md](CONTRIBUTING.md)); sin ella, `tpv-publicar` no la publica.
+
 ## Producción (mini PC)
 
 Guía paso a paso: **[docs/instalacion-minipc.md](docs/instalacion-minipc.md)**

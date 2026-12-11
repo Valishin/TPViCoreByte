@@ -3,7 +3,21 @@
 Cambios de cada versión del TPV: para el cliente (lo que nota) y para el taller (lo que hay que saber al
 desplegar). Las versiones publicadas llevan su etiqueta `vX.Y.Z` en git.
 
-## Próxima versión (después de la 1.1.5)
+Desde la 1.1.6, **lo que ve el cliente** se escribe en `resources/changelog/changelog.json` (sale en
+«Acerca de» y en el aviso tras actualizar; ver [CONTRIBUTING.md](../CONTRIBUTING.md)). Este documento
+queda para el taller.
+
+## Próxima versión
+
+### Para el taller
+
+- **Novedades en «Acerca de»** y aviso «Novedades de la versión X» una vez por dispositivo tras
+  actualizar. `tpv-publicar` ya no publica una versión sin su entrada en
+  `resources/changelog/changelog.json` (las etiquetas anteriores, sin registro, siguen pudiéndose
+  publicar). Hay que actualizar los scripts del taller (`preparar-taller`) para que lo compruebe.
+- Sin migraciones.
+
+## 1.1.6 (10/12/2026)
 
 ### Para el cliente
 

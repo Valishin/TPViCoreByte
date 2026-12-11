@@ -3,9 +3,11 @@
 # Imagen de producción del TPV (mini PC Debian 13, linux/amd64). Base Debian 13 (trixie).
 #
 #   docker buildx build --platform linux/amd64 -f docker/production/Dockerfile \
-#     --build-arg APP_VERSION=$(cat VERSION) --build-arg APP_COMMIT=$(git rev-parse --short HEAD) \
+#     --build-arg APP_VERSION=1.3.0 --build-arg APP_COMMIT=$(git rev-parse --short HEAD) \
 #     --build-arg APP_DATE=$(git log -1 --format=%cs) \
-#     -t ghcr.io/<usuario>/tpv-hosteleria:$(cat VERSION) .
+#     -t ghcr.io/<usuario>/tpv-hosteleria:1.3.0 .
+#
+# (la versión es la etiqueta git v1.3.0: scripts/lib/version.sh)
 #
 # (o scripts/build-image.sh). Una sola imagen para todos los servicios: app
 # (FrankenPHP en :80), reverb, colas y scheduler; cambia solo el comando.

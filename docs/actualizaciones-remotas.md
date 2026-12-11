@@ -114,7 +114,7 @@ Prevalecen sobre lo que diga el resto del documento.
   | Unidades systemd | Las de esos servicios |
 
 - **Imagen:** `scripts/build-image.sh` la construye **en el Mac** (buildx, linux/amd64)
-  con `APP_VERSION` (fichero `VERSION`) y `APP_COMMIT` (añade `-dirty` si hay cambios sin
+  con `APP_VERSION` (la etiqueta git `vX.Y.Z` del commit; ya no hay fichero `VERSION`) y `APP_COMMIT` (añade `-dirty` si hay cambios sin
   commit). Le pone las etiquetas `:<versión>` y `:latest`, y la sube con `--push` o la
   exporta con `--tar`.
 - **Sin CI:** no hay `.github/workflows`, ni etiquetas git, ni releases. El repositorio
@@ -152,9 +152,12 @@ Una actualización no lo toca, **siempre que solo cambie la imagen**:
 
 ### 1.4 Versión instalada
 
-- Está en varios sitios: `TPV_VERSION` en `.env`; la etiqueta OCI de la imagen;
-  `APP_VERSION`/`APP_COMMIT` dentro del contenedor; `config('app.version')`; «Acerca de» en
-  /admin.
+- **Fuente única: la etiqueta git `vX.Y.Z`.** De ella salen, al construir la imagen, la
+  etiqueta OCI, `APP_VERSION`/`APP_COMMIT`/`APP_DATE` dentro del contenedor y
+  `config('app.version')` («Acerca de», /estado, VERI\*FACTU). `TPV_VERSION` en el `.env` del
+  equipo solo dice qué imagen arrancar. Las novedades para el cliente
+  (`resources/changelog/changelog.json`) se guardan por versión y `tpv-publicar` exige la de la
+  etiqueta; no fijan la versión.
 - En VERI*FACTU va en el campo **`Version`** de `SistemaInformatico`
   (`config('verifactu.system.version')`) y en la **declaración responsable**
   (`docs/verifactu/declaracion-responsable.md`, con `{{version}}`).

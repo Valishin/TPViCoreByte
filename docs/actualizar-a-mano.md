@@ -23,7 +23,9 @@ aplazado: [actualizaciones-remotas.md](actualizaciones-remotas.md).
 
 ## 1. Publicar una versión
 
-En el Mac, con todo en `main`:
+En el Mac, con todo en `main` y **las novedades de la versión escritas** para el cliente
+(`php artisan tpv:changelog:new 1.3.0`, rellenarla y `tpv:changelog:check 1.3.0`; ver
+[CONTRIBUTING.md](../CONTRIBUTING.md)):
 
 ```bash
 git tag v1.3.0 && git push origin main --tags
@@ -32,7 +34,8 @@ scripts/taller/tpv publicar v1.3.0          # o, en el taller: sudo tpv-publicar
 
 `tpv-publicar`:
 1. Descarga la etiqueta con la deploy key de solo lectura. **Si no existe, para.** Construye
-   exactamente ese commit en una copia limpia; no crea commits ni etiquetas.
+   exactamente ese commit en una copia limpia; no crea commits ni etiquetas. **Si la versión no
+   tiene sus novedades** en `resources/changelog/changelog.json`, también para.
 2. Pasa **todas** las pruebas en contenedores, sin opción de saltarlas: PHP con
    PostgreSQL, SPA, formato, instalador y actualizador. Tarda unos minutos. Si alguna
    falla, para.
