@@ -12,10 +12,8 @@ use App\Models\ModifierGroup;
 use App\Models\Product;
 use App\Models\ProductVariant;
 use App\Models\VariantGroup;
-use App\Services\Catalog\ProductImage;
 use App\Support\Format;
 use Filament\Forms\Components\CheckboxList;
-use Filament\Forms\Components\FileUpload;
 use Filament\Forms\Components\Repeater;
 use Filament\Forms\Components\Repeater\TableColumn;
 use Filament\Forms\Components\Select;
@@ -32,7 +30,6 @@ use Filament\Schemas\Components\Utilities\Set;
 use Filament\Schemas\Schema;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Support\Str;
-use Livewire\Features\SupportFileUploads\TemporaryUploadedFile;
 
 class ProductForm
 {
@@ -55,26 +52,19 @@ class ProductForm
     {
         return Tab::make('General')->icon('heroicon-o-information-circle')->schema([
             Grid::make(3)->schema([
-                TextInput::make('name')->label('Nombre')->required()->maxLength(255)->columnSpan(2),
+                TextInput::make('name')->label('Nombre')->required()->maxLength(255)->columnSpan(2)
+                    ->live(onBlur: true)
+                    ->afterStateUpdated(fn (Get $get, Set $set, string $operation) => ProductImageFields::autoPropose($get, $set, $operation)),
                 TextInput::make('short_name')->label('Nombre corto (cocina)')->maxLength(40)
                     ->helperText('Opcional. Lo que se imprime en la comanda.'),
                 Select::make('category_id')->label('Categoría')
-                    ->relationship('category', 'name')->required()->searchable()->preload()->live(),
+                    ->relationship('category', 'name')->required()->searchable()->preload()->live()
+                    ->afterStateUpdated(fn (Get $get, Set $set, string $operation) => ProductImageFields::autoPropose($get, $set, $operation)),
                 ToggleButtons::make('type')->label('Tipo')
                     ->options(ProductType::class)->default(ProductType::Simple)
                     ->inline()->required()->live()->columnSpan(2),
             ]),
-            // Foto: se recorta cuadrada y se guarda en WebP de 400 px (ProductImage). Cambiarla o
-            // quitarla borra el archivo anterior al guardar.
-            Section::make('Foto')->columns(2)->schema([
-                FileUpload::make('image_path')->hiddenLabel()
-                    ->image()->disk('public')->directory(ProductImage::DIRECTORY)->visibility('public')
-                    ->acceptedFileTypes(['image/jpeg', 'image/png', 'image/webp'])->maxSize(10240)
-                    ->imagePreviewHeight('160')
-                    ->saveUploadedFileUsing(fn (TemporaryUploadedFile $file) => app(ProductImage::class)->store($file))
-                    ->helperText('Opcional. JPG, PNG o WebP de hasta 10 MB: se recorta cuadrada por el centro y se reduce a 400 px. '
-                        .'Se ve en la pantalla de pedido si en Ajustes del local → Pantalla de pedido hay un estilo con foto.'),
-            ]),
+            ProductImageFields::section(),
             Section::make('Precio e IVA')->columns(3)->schema([
                 MoneyInput::make('price')
                     ->label(fn (Get $get) => self::isType($get, ProductType::Variants) ? 'Precio orientativo' : 'Precio')
