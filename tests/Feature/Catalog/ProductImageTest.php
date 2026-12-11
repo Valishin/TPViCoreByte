@@ -3,6 +3,7 @@
 namespace Tests\Feature\Catalog;
 
 use App\Enums\ProductCardStyle;
+use App\Enums\ProductImageFit;
 use App\Enums\UserRole;
 use App\Filament\Resources\Products\Pages\EditProduct;
 use App\Models\Product;
@@ -117,13 +118,29 @@ class ProductImageTest extends TestCase
 
         // Relativa: vale en la caja (localhost) y en los móviles por IP, sin internet.
         $this->assertSame('/storage/'.$product->image_path, collect($data['products'])->firstWhere('id', $product->id)['image']);
-        $this->assertSame(['card_style' => 'foto_arriba', 'images_mobile' => true], $data['display']);
+        $this->assertSame(['card_style' => 'foto_arriba', 'images_mobile' => true, 'image_fit' => 'contain'], $data['display']);
+        $this->assertFalse(collect($data['products'])->firstWhere('id', $product->id)['image_from_library']);
+    }
+
+    public function test_library_photos_are_flagged_and_the_fit_of_own_photos_is_a_setting(): void
+    {
+        $product = Product::query()->where('is_active', true)->firstOrFail();
+        $product->update(['image_path' => app(ProductImage::class)->store($this->photo()), 'image_library_id' => 'cana']);
+        $other = Product::query()->where('is_active', true)->whereKeyNot($product->id)->firstOrFail();
+        $other->update(['image_library_id' => 'cerveza']); // sin archivo: no es una foto de la biblioteca
+        Setting::current()->update(['product_image_fit' => ProductImageFit::Cover]);
+
+        $data = app(CatalogService::class)->get()['data'];
+
+        $this->assertSame('cover', $data['display']['image_fit']);
+        $this->assertTrue(collect($data['products'])->firstWhere('id', $product->id)['image_from_library']);
+        $this->assertFalse(collect($data['products'])->firstWhere('id', $other->id)['image_from_library']);
     }
 
     public function test_display_defaults_to_text_only_and_changing_it_refreshes_the_catalog(): void
     {
         $before = app(CatalogService::class)->get();
-        $this->assertSame(['card_style' => 'solo_texto', 'images_mobile' => false], $before['data']['display']);
+        $this->assertSame(['card_style' => 'solo_texto', 'images_mobile' => false, 'image_fit' => 'contain'], $before['data']['display']);
 
         Setting::current()->update(['product_card_style' => ProductCardStyle::ImageBackground]);
         app()->terminate(); // CatalogService::touched() invalida al terminar la petición

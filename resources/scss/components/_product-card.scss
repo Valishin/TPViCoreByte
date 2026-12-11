@@ -7,10 +7,15 @@ $card-bar: 8px;
 $card-padding-y: $space-2;
 $card-padding-x: $space-3;
 $card-min-height: calc(#{$touch-target} * 1.4);   // solo texto y miniatura (90 px en caja)
-$card-image-top-height: clamp(72px, 11dvh, 112px); // foto arriba (de 72 a 112 px según el alto)
-$card-image-bg-height: clamp(120px, 18dvh, 168px);  // foto de fondo: alto de toda la tarjeta
+$card-image-top-ratio: 16 / 9;                      // foto arriba: nunca más ancha que 16:9
+$card-image-top-min-height: 88px;                   // … y nunca más baja (columnas estrechas)
 $card-thumb-size: clamp(44px, 6.5dvh, 60px);       // miniatura a la izquierda
 $card-initials-tint: 22%;                           // fondo suave del color de la categoría
+$card-image-bg-photo-height: clamp(84px, 13dvh, 128px); // foto de fondo entera o sin foto: alto de la foto
+$card-image-bg-strip-height: 64px;                  // franja de nombre y precio (una línea de nombre)
+$card-image-bg-height: calc(#{$card-image-bg-photo-height} + #{$card-image-bg-strip-height}); // foto de fondo: alto de la tarjeta
+// Fondo de las fotos encajadas: blanco, como el de las fotos de la biblioteca de imágenes.
+$card-photo-bg: #fff;
 
 .c-product-card {
     position: relative;
@@ -92,6 +97,15 @@ $card-initials-tint: 22%;                           // fondo suave del color de 
         width: 100%;
         height: 100%;
         object-fit: cover;
+
+        // Entera, sin recortar (bebidas, fotos verticales): el hueco que sobra queda en blanco.
+        &--contain {
+            object-fit: contain;
+        }
+    }
+
+    &--contain &__media {
+        background: $card-photo-bg;
     }
 
     &__initials {
@@ -121,7 +135,8 @@ $card-initials-tint: 22%;                           // fondo suave del color de 
 
     // Foto arriba a lo ancho; nombre y precio debajo.
     &--image-top &__media {
-        height: $card-image-top-height;
+        aspect-ratio: $card-image-top-ratio;
+        min-height: $card-image-top-min-height;
     }
 
     // Miniatura cuadrada a la izquierda; nombre y precio a su derecha (mismo alto que solo texto).
@@ -172,6 +187,28 @@ $card-initials-tint: 22%;                           // fondo suave del color de 
 
     &--image-bg:active &__body {
         background: $color-surface-3;
+    }
+
+    // Foto de fondo con la foto entera o sin foto (--stacked): la foto o las iniciales en una zona
+    // de alto fijo encima de la franja, para que la franja con el nombre no tape el producto. Con
+    // un nombre de dos líneas crece la franja, no encoge la foto.
+    &--stacked &__media {
+        position: relative;
+        inset: auto;
+        height: $card-image-bg-photo-height;
+    }
+
+    &--stacked &__img {
+        position: absolute;
+        inset: 0;
+    }
+
+    &--stacked &__initials {
+        margin-bottom: 0;
+    }
+
+    &--stacked &__body {
+        flex: 1;
     }
 
     // --- Estados -------------------------------------------------------------------------

@@ -34,6 +34,11 @@ queda para el taller.
   se ve nada; antes de publicarla, genera las fotos con `docs/image-library-prompts.csv` y pasa
   `tpv:image-library:build` y `tpv:image-library:check`. Migración nueva
   `2026_12_11_000002_add_product_image_library_id` (solo añade `products.image_library_id`).
+- **Ajuste de la foto** (Ajustes del local → Pantalla de pedido): «Encajar (se ve entera)», por
+  defecto, o «Rellenar (recorta)». Solo para las fotos subidas; las de la biblioteca se ven siempre
+  enteras sobre blanco. En «Foto arriba» la foto va en 16:9 y en «Foto de fondo», con la foto entera o
+  sin foto, la foto queda encima de la franja del nombre. Migración nueva
+  `2026_12_11_000003_add_product_image_fit` (solo añade `settings.product_image_fit`).
 - **Migración nueva** `2026_12_11_000001_add_product_images`: solo añade columnas
   (`products.image_path`, `settings.product_card_style`, `settings.product_images_mobile`). Si se
   vuelve a la versión anterior, la caja sale en «Solo texto» y las fotos siguen en el disco.

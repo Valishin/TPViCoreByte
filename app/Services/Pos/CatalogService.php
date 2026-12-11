@@ -3,6 +3,7 @@
 namespace App\Services\Pos;
 
 use App\Enums\ProductCardStyle;
+use App\Enums\ProductImageFit;
 use App\Events\Pos\CatalogChanged;
 use App\Models\Category;
 use App\Models\ModifierGroup;
@@ -80,6 +81,8 @@ class CatalogService
             'display' => [
                 'card_style' => ($settings?->product_card_style ?? ProductCardStyle::Text)->value,
                 'images_mobile' => (bool) ($settings?->product_images_mobile ?? false),
+                // object-fit de las fotos propias; las de la biblioteca van siempre enteras (contain).
+                'image_fit' => ($settings?->product_image_fit ?? ProductImageFit::Contain)->css(),
             ],
             'categories' => $categories->map(fn (Category $c) => [
                 'id' => $c->id, 'name' => $c->name, 'color' => $c->color,
@@ -93,6 +96,7 @@ class CatalogService
                 'name' => $p->name,
                 'short_name' => $p->short_name,
                 'image' => $p->imageUrl(),
+                'image_from_library' => $p->image_path !== null && $p->image_library_id !== null,
                 'type' => $p->type->value,
                 'price' => $p->price,
                 'available' => $p->is_available,

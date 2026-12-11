@@ -74,6 +74,7 @@
                     :color="category?.color"
                     :flash="flashId === p.id"
                     :variant="cardStyle"
+                    :fit="imageFit(catalog.data?.display, p)"
                     @select="tapProduct"
                 />
                 <!-- Fuera de la carta: nombre y precio a mano (va a la impresora de esta categoría).
@@ -217,7 +218,7 @@ import ModalDialog from '@/components/ModalDialog.vue';
 import MoveDialog from '@/components/MoveDialog.vue';
 import OrderPanel from '@/components/OrderPanel.vue';
 import ProductCard from '@/components/ProductCard.vue';
-import { cardVariant } from '@/utils/productCard';
+import { cardVariant, imageFit } from '@/utils/productCard';
 import CustomProductDialog from '@/components/CustomProductDialog.vue';
 import ProductConfigurator from '@/components/ProductConfigurator.vue';
 import DispatchSheet from '@/components/DispatchSheet.vue';

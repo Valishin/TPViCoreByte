@@ -4,7 +4,12 @@
         :class="[
             'c-product-card',
             `c-product-card--${variant}`,
-            { 'c-product-card--unavailable': !product.available, 'c-product-card--flash': flash },
+            {
+                'c-product-card--unavailable': !product.available,
+                'c-product-card--flash': flash,
+                'c-product-card--contain': withMedia && product.image && fit === 'contain',
+                'c-product-card--stacked': stacked,
+            },
         ]"
         :style="{ '--category-color': color }"
         :disabled="!product.available"
@@ -14,7 +19,7 @@
         <span v-if="withMedia" class="c-product-card__media" aria-hidden="true">
             <img
                 v-if="product.image"
-                class="c-product-card__img"
+                :class="['c-product-card__img', `c-product-card__img--${fit}`]"
                 :src="product.image"
                 alt=""
                 width="400"
@@ -47,17 +52,23 @@ import { money } from '@/utils/format';
  *   image-top   foto arriba a lo ancho; el indicador (½ / ⋯ / Menú) en una etiqueta sobre ella
  *   image-left  miniatura a la izquierda; casi el mismo alto que solo texto
  *   image-bg    foto de fondo y franja sólida abajo con nombre y precio
- * Siempre con la barra del color de la categoría.
+ * Siempre con la barra del color de la categoría. La foto, entera sobre blanco (--contain) o
+ * recortada para llenar su zona, según `fit`.
  */
 const props = defineProps({
     product: { type: Object, required: true },
     color: { type: String, default: null },
     flash: { type: Boolean, default: false },
     variant: { type: String, default: 'text' },
+    // object-fit de la foto: 'contain' (entera sobre blanco) o 'cover' (recorta). Ver imageFit().
+    fit: { type: String, default: 'contain' },
 });
 defineEmits(['select']);
 
 const withMedia = computed(() => props.variant !== 'text');
+// Foto de fondo con la foto entera (o sin foto): la foto o las iniciales van encima de la franja
+// del nombre, nunca debajo de ella.
+const stacked = computed(() => props.variant === 'image-bg' && (!props.product.image || props.fit === 'contain'));
 const badgeOnMedia = computed(() => props.variant === 'image-top' || props.variant === 'image-bg');
 const initials = computed(() => initialsOf(props.product.name));
 

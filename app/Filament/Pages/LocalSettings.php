@@ -6,6 +6,7 @@ use App\Enums\HalfAndHalfModifierPricing;
 use App\Enums\HalfAndHalfPricing;
 use App\Enums\OrderType;
 use App\Enums\ProductCardStyle;
+use App\Enums\ProductImageFit;
 use App\Filament\Components\MoneyInput;
 use App\Filament\Components\VatRateSelect;
 use App\Filament\Resources\Categories\Schemas\CategoryForm;
@@ -157,6 +158,9 @@ class LocalSettings extends Page
                             ->options(ProductCardStyle::class)->required()->live(),
                         View::make('filament.pages.partials.product-card-styles')
                             ->viewData(fn (Get $get) => ['selected' => self::cardStyle($get('product_card_style'))]),
+                        Radio::make('product_image_fit')->label('Ajuste de la foto')
+                            ->options(ProductImageFit::class)->required()
+                            ->helperText('Para las fotos que subes tú. Las de la biblioteca de imágenes se ven siempre enteras.'),
                         Toggle::make('product_images_mobile')->label('Mostrar imágenes en móviles')->inline(false)
                             ->helperText('Desactivado, los móviles de los camareros ven «Solo texto» sea cual sea el estilo (cargan menos y caben más productos).'),
                     ]),

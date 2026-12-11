@@ -6,6 +6,7 @@ use App\Enums\HalfAndHalfModifierPricing;
 use App\Enums\HalfAndHalfPricing;
 use App\Enums\OrderType;
 use App\Enums\ProductCardStyle;
+use App\Enums\ProductImageFit;
 use App\Services\Pos\CatalogService;
 use App\Support\InstallMode;
 use App\Support\QuickNotes;
@@ -47,6 +48,7 @@ class Setting extends Model
             'show_floor_background_pos' => 'boolean',
             'product_card_style' => ProductCardStyle::class,
             'product_images_mobile' => 'boolean',
+            'product_image_fit' => ProductImageFit::class,
             'backup_keep_daily' => 'integer',
             'backup_keep_weekly' => 'integer',
             'backup_keep_monthly' => 'integer',
@@ -96,7 +98,7 @@ class Setting extends Model
 
         // Las notas generales y cómo se ven las tarjetas viajan con la carta del TPV.
         static::saved(function (Setting $setting) {
-            if ($setting->wasChanged(['quick_notes', 'product_card_style', 'product_images_mobile']) || $setting->wasRecentlyCreated) {
+            if ($setting->wasChanged(['quick_notes', 'product_card_style', 'product_images_mobile', 'product_image_fit']) || $setting->wasRecentlyCreated) {
                 CatalogService::touched();
             }
         });

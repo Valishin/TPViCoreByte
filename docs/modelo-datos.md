@@ -74,7 +74,7 @@ erDiagram
 
 | Tabla | Campos | Notas |
 |---|---|---|
-| `settings` | `trade_name`, `legal_name`, `tax_id`, `address`, `postal_code`, `city`, `province`, `phone`, `email`, `ticket_footer`, `logo_path`, `enabled_order_types` (json `OrderType[]`), `default_ticket_series_id`, `rectifying_ticket_series_id`, `half_and_half_pricing` (`mas_cara`\|`media`), `half_and_half_modifier_pricing` (`entero`\|`mitad`), `delivery_fee_vat_rate` | Una sola fila: `Setting::current()`., `product_card_style` (`solo_texto`\|`foto_arriba`\|`miniatura_izquierda`\|`foto_fondo`, enum `ProductCardStyle`), `product_images_mobile` |
+| `settings` | `trade_name`, `legal_name`, `tax_id`, `address`, `postal_code`, `city`, `province`, `phone`, `email`, `ticket_footer`, `logo_path`, `enabled_order_types` (json `OrderType[]`), `default_ticket_series_id`, `rectifying_ticket_series_id`, `half_and_half_pricing` (`mas_cara`\|`media`), `half_and_half_modifier_pricing` (`entero`\|`mitad`), `delivery_fee_vat_rate` | Una sola fila: `Setting::current()`., `product_card_style` (`solo_texto`\|`foto_arriba`\|`miniatura_izquierda`\|`foto_fondo`, enum `ProductCardStyle`), `product_images_mobile`, `product_image_fit` (`encajar`\|`rellenar`, enum `ProductImageFit`: cómo se ven las fotos subidas; las de la biblioteca, siempre enteras) |
 | `ticket_series` | `code` (único), `name`, `digits` (cifras del número, 6 por defecto, mínimo 5), `is_rectifying`, `is_active` | |
 | `ticket_series_counters` | `ticket_series_id`, `year`, `last_number` (único por serie y año) | Contador por serie y año natural; su fila se bloquea para numerar. |
 | `z_counters` | `year` (clave), `last_number` | Contador de cierres Z por año. |
