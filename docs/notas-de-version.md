@@ -29,6 +29,11 @@ queda para el taller.
   pedido**: «Visualización de productos» (por defecto «Solo texto»: nada cambia para quien ya la usa) y
   «Mostrar imágenes en móviles» (por defecto no). La imagen del equipo lleva ahora la extensión `exif`
   (gira bien las fotos hechas con el móvil).
+- **Biblioteca de imágenes** (docs/biblioteca-imagenes.md): /admin → Productos → Foto → «Seleccionar
+  imagen» y «Asignar imágenes sugeridas». Mientras `resources/image-library/catalog.json` esté vacío no
+  se ve nada; antes de publicarla, genera las fotos con `docs/image-library-prompts.csv` y pasa
+  `tpv:image-library:build` y `tpv:image-library:check`. Migración nueva
+  `2026_12_11_000002_add_product_image_library_id` (solo añade `products.image_library_id`).
 - **Migración nueva** `2026_12_11_000001_add_product_images`: solo añade columnas
   (`products.image_path`, `settings.product_card_style`, `settings.product_images_mobile`). Si se
   vuelve a la versión anterior, la caja sale en «Solo texto» y las fotos siguen en el disco.

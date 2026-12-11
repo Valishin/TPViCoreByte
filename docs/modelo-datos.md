@@ -99,7 +99,7 @@ erDiagram
 |---|---|
 | `printers` | `name`, `type` (`ticket`\|`cocina`\|`barra`), `host`, `port`, `columns` (48/32), `codepage`, `profile`, `is_active` |
 | `categories` | `name`, `color`, `sort_order`, `printer_id`, `is_active`, soft deletes |
-| `products` | `category_id`, `name`, `short_name`, `price`, `vat_rate`, `vat_rate_takeaway` (nullable), `printer_id` (sobrescribe la de la categoría), `type` (`simple`\|`variantes`\|`menu`), `allows_half_and_half`, `allergens` (json, enum `Allergen`), `is_active`, `is_available` (agotado temporal), `sort_order`, `image_path` (nullable: foto WebP 400×400 en el disco public, `productos/<uuid>.webp`; se borra al cambiarla o al borrar el producto definitivamente, no al enviarlo a la papelera), soft deletes |
+| `products` | `category_id`, `name`, `short_name`, `price`, `vat_rate`, `vat_rate_takeaway` (nullable), `printer_id` (sobrescribe la de la categoría), `type` (`simple`\|`variantes`\|`menu`), `allows_half_and_half`, `allergens` (json, enum `Allergen`), `is_active`, `is_available` (agotado temporal), `sort_order`, `image_path` (nullable: foto WebP 400×400 en el disco public, `productos/<uuid>.webp`; se borra al cambiarla o al borrar el producto definitivamente, no al enviarlo a la papelera), `image_library_id` (nullable: imagen de la biblioteca de la que se copió la foto, docs/biblioteca-imagenes.md), soft deletes |
 | `product_variants` | `product_id`, `code`, `name`, `price`, `sort_order`, `is_active`; único (`product_id`, `code`) |
 | `modifier_groups` | `name`, `min_select`, `max_select` (null = sin límite), `sort_order` |
 | `modifiers` | `modifier_group_id`, `name`, `price_delta`, `sort_order`, `is_active` |

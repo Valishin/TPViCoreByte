@@ -53,3 +53,15 @@ scripts/taller/tpv publicar v1.4.0
 
 Una versión ya publicada no se rehace: si las novedades tienen un error, se corrigen en la
 siguiente (se puede editar la entrada antigua; se verá corregida desde esa versión).
+
+## Biblioteca de imágenes
+
+Las fotos de platos y bebidas que vienen con la TPV se generan a partir de
+`docs/image-library-prompts.csv` y se construyen con `tpv:image-library:build`. Antes de publicar,
+si las has cambiado:
+
+```bash
+./vendor/bin/sail artisan tpv:image-library:check
+```
+
+Todo el flujo está en [docs/biblioteca-imagenes.md](docs/biblioteca-imagenes.md).
