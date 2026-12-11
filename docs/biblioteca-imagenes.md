@@ -53,12 +53,12 @@ Se propone sola a partir de 80 y entra en la asignación masiva a partir de 55.
      habitual del plato.
 2. Genera la foto con el `prompt_generacion` de esa fila (el estilo es común a todas para que la
    biblioteca se vea homogénea: plato blanco, 45°, luz natural, fondo neutro, sin texto ni marcas).
-   Guárdala como `<id>.png` (o `.jpg`/`.webp`) en una carpeta cualquiera, por ejemplo
-   `~/biblioteca-originales`.
+   Con `tpv:image-library:generate` (abajo) quedan en `storage/image-library-raw/<id>.png`; también
+   valen fotos hechas a mano con ese nombre (`.png`, `.jpg` o `.webp`) en cualquier carpeta.
 3. Construye y valida:
 
 ```bash
-./vendor/bin/sail artisan tpv:image-library:build --source=/ruta/a/biblioteca-originales
+./vendor/bin/sail artisan tpv:image-library:build --source=storage/image-library-raw
 ```
 
    Convierte cada original a WebP de 400 px (recorte cuadrado centrado, ≤ 40 KB), escribe
@@ -75,3 +75,47 @@ Se propone sola a partir de 80 y entra en la asignación masiva a partir de 55.
 
 Para quitar una imagen, borra su fila del CSV y su `images/<id>.webp` y vuelve a construir. Los
 productos que ya la usaban conservan su copia.
+
+## Generar las fotos con una API
+
+`tpv:image-library:generate` lee el CSV y pide cada foto a la API configurada. Solo se usa en el Mac
+del taller (en un equipo se niega).
+
+- **Proveedores:** `openai` (gpt-image), `replicate` (FLUX) y `fal` (FLUX).
+- **Configuración en el `.env`** (las claves solo ahí, nunca en el repositorio):
+
+```bash
+IMAGE_GEN_PROVIDER=openai          # openai | replicate | fal
+IMAGE_GEN_QUALITY=medium           # low | medium | high
+IMAGE_GEN_MODEL=                   # vacío: el del proveedor según la calidad
+IMAGE_GEN_SIZE=1024x1024
+IMAGE_GEN_OPENAI_KEY=…
+IMAGE_GEN_REPLICATE_TOKEN=…
+IMAGE_GEN_FAL_KEY=…
+```
+
+  Modelos por calidad (low / medium / high): OpenAI `gpt-image-1` con esa calidad; Replicate
+  `flux-schnell` / `flux-dev` / `flux-1.1-pro`; fal `flux/schnell` / `flux/dev` / `flux-pro/v1.1`.
+- **Salida:** `storage/image-library-raw/<id>.png` (fuera del repositorio y de la imagen del equipo).
+  Las que ya existen se saltan: si se corta, se relanza igual. Cada imagen se apunta en
+  `storage/image-library-raw/generate.log` (id, proveedor, modelo, resultado y coste estimado).
+- **Opciones:** `--only=<categoría>`, `--ids=a,b,c`, `--limit=N`, `--force` (regenerar),
+  `--dry-run` (cuántas y cuánto costaría, sin llamar a nadie), `--provider`, `--model`, `--quality`
+  y `--output=<carpeta>`.
+- **Errores:** 429 y 5xx se reintentan hasta 5 veces con espera (la que diga `Retry-After`, o 2, 4,
+  8, 16 y 32 s). Una clave mala (401/403) para la tanda. Los demás errores se apuntan y se sigue.
+- **Coste:** la estimación usa precios públicos aproximados (`config/image_generation.php`); para
+  usar el tuyo, `IMAGE_GEN_COST_PER_IMAGE=0.04`.
+
+### Comparar proveedores con 5 fotos
+
+```bash
+./vendor/bin/sail artisan tpv:image-library:generate --dry-run --ids=patatas-bravas,cana,cafe-cortado,paella-valenciana,cerveza-tercio --provider=openai
+```
+
+```bash
+./vendor/bin/sail artisan tpv:image-library:generate --ids=patatas-bravas,cana,cafe-cortado,paella-valenciana,cerveza-tercio --provider=openai --output=storage/image-library-raw/prueba-openai
+```
+
+Repite con `--provider=replicate` y `--provider=fal` (cada uno en su carpeta `prueba-…`) y compara.
+Cuando elijas, pon ese proveedor en `IMAGE_GEN_PROVIDER` y genera el resto sin `--output`.

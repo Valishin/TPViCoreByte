@@ -16,6 +16,7 @@ storage/framework/cache/*
 storage/framework/sessions/*
 storage/framework/views/*
 storage/logs/*
+storage/image-library-raw
 bootstrap/cache/*.php
 tests
 .phpunit.cache

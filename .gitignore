@@ -31,3 +31,6 @@ Thumbs.db
 /storage/app/private/exports
 /dist
 /docs/verifactu/declaraciones/*-sin-firmar.pdf
+
+# Originales de la biblioteca de imágenes (tpv:image-library:generate): no van al repositorio.
+/storage/image-library-raw
