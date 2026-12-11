@@ -1,3 +1,651 @@
 {
-    "entries": []
+    "entries": [
+        {
+            "id": "zumo-naranja",
+            "file": "zumo-naranja.webp",
+            "name": "Zumo de naranja natural",
+            "category": "desayunos",
+            "keywords": [
+                "zumo de naranja",
+                "suc de taronja",
+                "zumo natural",
+                "naranja natural",
+                "orange juice",
+                "zumo de naranja natural",
+                "zumo",
+                "suc"
+            ],
+            "source_px": 309
+        },
+        {
+            "id": "cafe-solo",
+            "file": "cafe-solo.webp",
+            "name": "Café solo",
+            "category": "cafes",
+            "keywords": [
+                "cafe",
+                "cafe solo",
+                "expreso",
+                "espresso",
+                "cafe sol",
+                "solo",
+                "cafe expres"
+            ],
+            "source_px": 193
+        },
+        {
+            "id": "cafe-con-leche",
+            "file": "cafe-con-leche.webp",
+            "name": "Café con leche",
+            "category": "cafes",
+            "keywords": [
+                "cafe con leche",
+                "cafe amb llet",
+                "cafe au lait"
+            ],
+            "source_px": 181
+        },
+        {
+            "id": "latte-macchiato",
+            "file": "latte-macchiato.webp",
+            "name": "Latte macchiato",
+            "category": "cafes",
+            "keywords": [
+                "latte macchiato",
+                "latte",
+                "cafe latte",
+                "latte machiato",
+                "cafe con leche en vaso",
+                "cafe amb llet en got",
+                "caffe latte"
+            ],
+            "source_px": 195
+        },
+        {
+            "id": "capuchino",
+            "file": "capuchino.webp",
+            "name": "Capuchino",
+            "category": "cafes",
+            "keywords": [
+                "capuchino",
+                "cappuccino",
+                "caputxino",
+                "capuccino"
+            ],
+            "source_px": 209
+        },
+        {
+            "id": "vaso-leche",
+            "file": "vaso-leche.webp",
+            "name": "Vaso de leche",
+            "category": "cafes",
+            "keywords": [
+                "vaso de leche",
+                "leche",
+                "llet",
+                "got de llet",
+                "leche fria",
+                "leche caliente",
+                "leche entera",
+                "leche desnatada",
+                "llet freda",
+                "llet calenta"
+            ],
+            "source_px": 183
+        },
+        {
+            "id": "infusion-menta",
+            "file": "infusion-menta.webp",
+            "name": "Infusión de menta",
+            "category": "cafes",
+            "keywords": [
+                "menta",
+                "poleo",
+                "poleo menta",
+                "menta poleo",
+                "infusion de menta",
+                "te de menta",
+                "te moruno",
+                "infusio de menta",
+                "poliol"
+            ],
+            "source_px": 189
+        },
+        {
+            "id": "infusion",
+            "file": "infusion.webp",
+            "name": "Infusión",
+            "category": "cafes",
+            "keywords": [
+                "infusion",
+                "te",
+                "te verde",
+                "manzanilla",
+                "tila",
+                "infusio",
+                "te negro",
+                "camomila",
+                "tea"
+            ],
+            "source_px": 193
+        },
+        {
+            "id": "chocolate-caliente",
+            "file": "chocolate-caliente.webp",
+            "name": "Chocolate a la taza",
+            "category": "cafes",
+            "keywords": [
+                "chocolate",
+                "xocolata",
+                "chocolate a la taza",
+                "chocolate caliente",
+                "cacao",
+                "colacao",
+                "cola cao"
+            ],
+            "source_px": 203
+        },
+        {
+            "id": "frappe-chocolate",
+            "file": "frappe-chocolate.webp",
+            "name": "Frappé de chocolate",
+            "category": "cafes",
+            "keywords": [
+                "frappe de chocolate",
+                "frappe chocolate",
+                "chocolate frio",
+                "chocolate frappe",
+                "frape de xocolata",
+                "frappe de xocolata"
+            ],
+            "source_px": 198
+        },
+        {
+            "id": "frappe-caramelo",
+            "file": "frappe-caramelo.webp",
+            "name": "Frappé de caramelo",
+            "category": "cafes",
+            "keywords": [
+                "frappe de caramelo",
+                "frappe caramelo",
+                "caramel frappe",
+                "frappe",
+                "cafe frappe",
+                "frape",
+                "frappe de cafe",
+                "frappe de caramel"
+            ],
+            "source_px": 209
+        },
+        {
+            "id": "refresco-cola",
+            "file": "refresco-cola.webp",
+            "name": "Refresco de cola",
+            "category": "refrescos",
+            "keywords": [
+                "cola",
+                "coca cola",
+                "cocacola",
+                "coca",
+                "pepsi",
+                "refresco de cola",
+                "refresc de cola"
+            ],
+            "source_px": 310
+        },
+        {
+            "id": "refresco-naranja",
+            "file": "refresco-naranja.webp",
+            "name": "Refresco de naranja",
+            "category": "refrescos",
+            "keywords": [
+                "fanta",
+                "naranja",
+                "fanta naranja",
+                "kas naranja",
+                "refresco de naranja",
+                "taronja",
+                "refresc de taronja"
+            ],
+            "source_px": 310
+        },
+        {
+            "id": "refresco-limon",
+            "file": "refresco-limon.webp",
+            "name": "Refresco de limón",
+            "category": "refrescos",
+            "keywords": [
+                "fanta limon",
+                "kas limon",
+                "limon",
+                "refresco de limon",
+                "llimona",
+                "refresc de llimona"
+            ],
+            "source_px": 314
+        },
+        {
+            "id": "gaseosa",
+            "file": "gaseosa.webp",
+            "name": "Gaseosa",
+            "category": "refrescos",
+            "keywords": [
+                "gaseosa",
+                "sprite",
+                "7up",
+                "seven up",
+                "lima limon",
+                "casera"
+            ],
+            "source_px": 175
+        },
+        {
+            "id": "tonica",
+            "file": "tonica.webp",
+            "name": "Tónica",
+            "category": "refrescos",
+            "keywords": [
+                "tonica",
+                "tonic",
+                "schweppes",
+                "agua tonica"
+            ],
+            "source_px": 311
+        },
+        {
+            "id": "agua-mineral",
+            "file": "agua-mineral.webp",
+            "name": "Agua mineral",
+            "category": "refrescos",
+            "keywords": [
+                "agua",
+                "agua mineral",
+                "aigua",
+                "agua sin gas",
+                "botella de agua",
+                "aigua mineral",
+                "agua natural"
+            ],
+            "source_px": 309
+        },
+        {
+            "id": "agua-con-gas",
+            "file": "agua-con-gas.webp",
+            "name": "Agua con gas",
+            "category": "refrescos",
+            "keywords": [
+                "agua con gas",
+                "aigua amb gas",
+                "vichy",
+                "agua gasificada",
+                "perrier",
+                "font vella con gas"
+            ],
+            "source_px": 310
+        },
+        {
+            "id": "te-frio",
+            "file": "te-frio.webp",
+            "name": "Té frío",
+            "category": "refrescos",
+            "keywords": [
+                "te frio",
+                "nestea",
+                "ice tea",
+                "te helado",
+                "fuze tea",
+                "lipton"
+            ],
+            "source_px": 312
+        },
+        {
+            "id": "zumo-pina",
+            "file": "zumo-pina.webp",
+            "name": "Zumo de piña",
+            "category": "refrescos",
+            "keywords": [
+                "zumo de pina",
+                "pina",
+                "suc de pinya",
+                "pinya",
+                "nectar de pina",
+                "zumo pina"
+            ],
+            "source_px": 310
+        },
+        {
+            "id": "zumo-manzana",
+            "file": "zumo-manzana.webp",
+            "name": "Zumo de manzana",
+            "category": "refrescos",
+            "keywords": [
+                "zumo de manzana",
+                "manzana",
+                "suc de poma",
+                "poma",
+                "zumo manzana"
+            ],
+            "source_px": 310
+        },
+        {
+            "id": "zumo-melocoton",
+            "file": "zumo-melocoton.webp",
+            "name": "Zumo de melocotón",
+            "category": "refrescos",
+            "keywords": [
+                "zumo de melocoton",
+                "melocoton",
+                "suc de pressec",
+                "pressec",
+                "nectar de melocoton",
+                "zumo melocoton"
+            ],
+            "source_px": 310
+        },
+        {
+            "id": "zumo-tomate",
+            "file": "zumo-tomate.webp",
+            "name": "Zumo de tomate",
+            "category": "refrescos",
+            "keywords": [
+                "zumo de tomate",
+                "tomate",
+                "suc de tomaquet",
+                "tomaquet",
+                "zumo tomate"
+            ],
+            "source_px": 311
+        },
+        {
+            "id": "batido",
+            "file": "batido.webp",
+            "name": "Batido",
+            "category": "refrescos",
+            "keywords": [
+                "batido",
+                "batido de chocolate",
+                "batut",
+                "cacaolat",
+                "milkshake",
+                "batido de vainilla"
+            ],
+            "source_px": 206
+        },
+        {
+            "id": "batido-fresa",
+            "file": "batido-fresa.webp",
+            "name": "Batido de fresa",
+            "category": "refrescos",
+            "keywords": [
+                "batido de fresa",
+                "batido fresa",
+                "batut de maduixa",
+                "maduixa",
+                "milkshake de fresa",
+                "strawberry milkshake",
+                "fresa"
+            ],
+            "source_px": 199
+        },
+        {
+            "id": "limonada",
+            "file": "limonada.webp",
+            "name": "Limonada",
+            "category": "refrescos",
+            "keywords": [
+                "limonada",
+                "llimonada",
+                "limonada natural",
+                "lemonade"
+            ],
+            "source_px": 311
+        },
+        {
+            "id": "granizado",
+            "file": "granizado.webp",
+            "name": "Granizado",
+            "category": "refrescos",
+            "keywords": [
+                "granizado",
+                "granissat",
+                "granizado de limon",
+                "slush",
+                "granizada"
+            ],
+            "source_px": 208
+        },
+        {
+            "id": "ginger-ale",
+            "file": "ginger-ale.webp",
+            "name": "Ginger ale",
+            "category": "refrescos",
+            "keywords": [
+                "ginger ale",
+                "ginger beer",
+                "refresco de jengibre",
+                "jengibre",
+                "gingebre",
+                "refresc de gingebre"
+            ],
+            "source_px": 311
+        },
+        {
+            "id": "cana",
+            "file": "cana.webp",
+            "name": "Caña",
+            "category": "cervezas",
+            "keywords": [
+                "cana",
+                "canya",
+                "cerveza de barril",
+                "cana de cerveza",
+                "tubo",
+                "cerveza de grifo",
+                "caña"
+            ],
+            "source_px": 268
+        },
+        {
+            "id": "cerveza",
+            "file": "cerveza.webp",
+            "name": "Cerveza",
+            "category": "cervezas",
+            "keywords": [
+                "cerveza",
+                "birra",
+                "beer",
+                "cervesa",
+                "cerveza nacional",
+                "cervezas"
+            ],
+            "source_px": 241
+        },
+        {
+            "id": "jarra-cerveza",
+            "file": "jarra-cerveza.webp",
+            "name": "Jarra de cerveza",
+            "category": "cervezas",
+            "keywords": [
+                "jarra",
+                "jarra de cerveza",
+                "gerra",
+                "pinta",
+                "pint",
+                "doble",
+                "jarra de cervesa"
+            ],
+            "source_px": 242
+        },
+        {
+            "id": "cerveza-artesana",
+            "file": "cerveza-artesana.webp",
+            "name": "Cerveza artesana",
+            "category": "cervezas",
+            "keywords": [
+                "artesana",
+                "ipa",
+                "cerveza artesana",
+                "craft beer",
+                "cervesa artesana",
+                "pale ale"
+            ],
+            "source_px": 244
+        },
+        {
+            "id": "vino-tinto",
+            "file": "vino-tinto.webp",
+            "name": "Copa de vino tinto",
+            "category": "vinos",
+            "keywords": [
+                "vino tinto",
+                "tinto",
+                "vi negre",
+                "copa de vino",
+                "rioja",
+                "ribera",
+                "crianza",
+                "vino",
+                "copa de tinto",
+                "vi"
+            ],
+            "source_px": 229
+        },
+        {
+            "id": "vino-blanco",
+            "file": "vino-blanco.webp",
+            "name": "Copa de vino blanco",
+            "category": "vinos",
+            "keywords": [
+                "vino blanco",
+                "blanco",
+                "vi blanc",
+                "verdejo",
+                "albarino",
+                "rueda",
+                "copa de blanco"
+            ],
+            "source_px": 229
+        },
+        {
+            "id": "vino-rosado",
+            "file": "vino-rosado.webp",
+            "name": "Copa de vino rosado",
+            "category": "vinos",
+            "keywords": [
+                "rosado",
+                "vino rosado",
+                "vi rosat",
+                "rose",
+                "copa de rosado"
+            ],
+            "source_px": 229
+        },
+        {
+            "id": "cava",
+            "file": "cava.webp",
+            "name": "Cava",
+            "category": "vinos",
+            "keywords": [
+                "cava",
+                "champan",
+                "champagne",
+                "espumoso",
+                "copa de cava",
+                "brut",
+                "prosecco"
+            ],
+            "source_px": 228
+        },
+        {
+            "id": "sangria",
+            "file": "sangria.webp",
+            "name": "Sangría",
+            "category": "vinos",
+            "keywords": [
+                "sangria",
+                "jarra de sangria",
+                "sangria de cava"
+            ],
+            "source_px": 200
+        },
+        {
+            "id": "mojito",
+            "file": "mojito.webp",
+            "name": "Mojito",
+            "category": "cocteles",
+            "keywords": [
+                "mojito",
+                "mojito de fresa"
+            ],
+            "source_px": 206
+        },
+        {
+            "id": "gin-tonic",
+            "file": "gin-tonic.webp",
+            "name": "Gin tonic",
+            "category": "cocteles",
+            "keywords": [
+                "gin tonic",
+                "gintonic",
+                "gin",
+                "ginebra",
+                "copa de balon",
+                "gin-tonic"
+            ],
+            "source_px": 225
+        },
+        {
+            "id": "cuba-libre",
+            "file": "cuba-libre.webp",
+            "name": "Cuba libre",
+            "category": "cocteles",
+            "keywords": [
+                "cubata",
+                "cuba libre",
+                "ron cola",
+                "ron con cola",
+                "cubalibre",
+                "ron amb cola"
+            ],
+            "source_px": 169
+        },
+        {
+            "id": "whisky-cola",
+            "file": "whisky-cola.webp",
+            "name": "Whisky con cola",
+            "category": "cocteles",
+            "keywords": [
+                "whisky cola",
+                "whisky con cola",
+                "cubata de whisky",
+                "whisky amb cola"
+            ],
+            "source_px": 163
+        },
+        {
+            "id": "tequila-sunrise",
+            "file": "tequila-sunrise.webp",
+            "name": "Tequila sunrise",
+            "category": "cocteles",
+            "keywords": [
+                "tequila sunrise",
+                "sunrise",
+                "tequila amb taronja",
+                "tequila con naranja"
+            ],
+            "source_px": 209
+        },
+        {
+            "id": "spritz",
+            "file": "spritz.webp",
+            "name": "Aperol spritz",
+            "category": "cocteles",
+            "keywords": [
+                "spritz",
+                "aperol",
+                "aperol spritz"
+            ],
+            "source_px": 229
+        }
+    ]
 }
