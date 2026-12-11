@@ -1,6 +1,7 @@
 <?php
 
 use App\Http\Controllers\Admin\FirstRunController;
+use App\Http\Controllers\Admin\LibraryImageController;
 use App\Http\Controllers\Admin\NetworkNoticeController;
 use Illuminate\Support\Facades\Route;
 
@@ -19,6 +20,10 @@ Route::middleware('throttle:10,1')->group(function () {
 
 // «Entendido» del aviso de /admin de que la IP local ha cambiado (sesión de /admin).
 Route::post('/admin/aviso-red', NetworkNoticeController::class)->middleware(['web', 'auth'])->name('admin.network.ack');
+
+// Miniaturas de la biblioteca de imágenes (selector de fotos de /admin).
+Route::get('/admin/biblioteca-imagenes/{file}', LibraryImageController::class)
+    ->middleware('web')->where('file', '[a-z0-9-]+\\.webp')->name('admin.image-library');
 
 Route::view('/{any?}', 'app')
     ->where('any', '^(?!(admin|api|livewire|filament|broadcasting|sanctum|storage|build|up|css|js|fonts|favicon\.ico|robots\.txt)(/|$)).*$')

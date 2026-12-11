@@ -27,6 +27,7 @@ use App\Models\Room;
 use App\Models\Table;
 use App\Models\Ticket;
 use App\Services\Billing\InvoiceMailer;
+use App\Services\Catalog\ImageLibrary;
 use App\Services\Pos\CatalogService;
 use App\Services\Printing\PrinterManager;
 use App\Support\PosNotifier;
@@ -45,6 +46,7 @@ class AppServiceProvider extends ServiceProvider
     public function register(): void
     {
         $this->app->singleton(PrinterManager::class, fn () => new PrinterManager(config('printing')));
+        $this->app->singleton(ImageLibrary::class);
         // Salir de /admin no cierra la sesión de la TPV (comparten cookie).
         $this->app->bind(LogoutController::class, AdminLogoutController::class);
     }

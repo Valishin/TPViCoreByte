@@ -33,5 +33,9 @@ return [
     // «Apagar TPV» solo se acepta desde la caja del propio equipo (App\Support\LocalRequest).
     'host_gateway' => env('TPV_HOST_GATEWAY'),
 
+    // Biblioteca de imágenes de hostelería (App\Services\Catalog\ImageLibrary): va dentro del
+    // programa (catalog.json + images/*.webp) y se actualiza con él. Ver docs/biblioteca-imagenes.md.
+    'image_library' => env('TPV_IMAGE_LIBRARY', resource_path('image-library')),
+
     'install_mode' => in_array(env('TPV_INSTALL_MODE'), ['demo', 'pruebas'], true) ? env('TPV_INSTALL_MODE') : 'cliente',
 ];

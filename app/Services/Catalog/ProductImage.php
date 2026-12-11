@@ -35,17 +35,35 @@ class ProductImage
             throw new RuntimeException('No se ha podido leer la imagen.');
         }
 
+        $file = self::DIRECTORY.'/'.Str::uuid().'.webp';
+        Storage::disk('public')->put($file, $this->webp($bytes));
+
+        return $file;
+    }
+
+    /** JPG/PNG/WebP → WebP cuadrado de 400 px y ≤ 40 KB (también la biblioteca de imágenes). */
+    public function webp(string $bytes): string
+    {
         $image = @imagecreatefromstring($bytes);
         if (! $image instanceof GdImage) {
             throw new RuntimeException('El archivo no es una imagen válida (JPG, PNG o WebP).');
         }
 
-        $image = $this->orient($image, $bytes);
-        $square = $this->squareCrop($image);
-        $webp = $this->encode($square);
+        return $this->encode($this->squareCrop($this->orient($image, $bytes)));
+    }
 
+    /**
+     * Copia una foto ya procesada (de la biblioteca de imágenes) a las del producto: el
+     * producto tiene su propio archivo y no cambia si la biblioteca cambia al actualizar.
+     */
+    public function storeCopyOf(string $absolutePath): string
+    {
+        $bytes = @file_get_contents($absolutePath);
+        if ($bytes === false || $bytes === '') {
+            throw new RuntimeException('No se ha podido leer la imagen de la biblioteca.');
+        }
         $file = self::DIRECTORY.'/'.Str::uuid().'.webp';
-        Storage::disk('public')->put($file, $webp);
+        Storage::disk('public')->put($file, $bytes);
 
         return $file;
     }
