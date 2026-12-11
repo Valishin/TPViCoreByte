@@ -52,6 +52,19 @@ class ImageLibraryMatchTest extends TestCase
             ['Ginger ale', 'ginger-ale'],
             ['Tequila sunrise', 'tequila-sunrise'],
             ['Tequila', 'tequila'],
+            // Comida: ids añadidos para las fotos de bocadillos, pizzas y desayunos.
+            ['Pollo', 'pollo-asado'],
+            ['Lomo', 'lomo-plancha'],
+            ['Bocadillo', 'bocadillo-jamon'],
+            ['Bocadillo de atún', 'bocadillo-atun'],
+            ['Pizza de jamón y queso', 'pizza-jamon-queso'],
+            ['Pizza de pollo', 'pizza-pollo'],
+            ['Churros', 'churros'],
+            ['Churros con chocolate', 'churros-chocolate'],
+            ['Porras', 'porras'],
+            ['Desayuno inglés', 'desayuno-ingles'],
+            ['Huevos con bacon', 'huevos-bacon'],
+            ['Hamburguesa con queso', 'hamburguesa-queso'],
         ];
     }
 

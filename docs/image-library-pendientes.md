@@ -2,7 +2,7 @@
 
 <!-- Lo genera `php artisan tpv:image-library:pendientes`: no lo edites a mano. -->
 
-**43 de 317** ids tienen foto; faltan **274**. Ordenadas por categoría y, dentro de cada una, de lo más pedido en un bar a lo menos.
+**43 de 403** ids tienen foto; faltan **360**. Ordenadas por categoría y, dentro de cada una, de lo más pedido en un bar a lo menos.
 
 Guarda cada foto con el nombre exacto que se indica en `storage/image-library-raw/` (PNG cuadrado, mejor de 1024 px). ⚠ **de marca**: la foto que había era de una marca y está en `_marcas/`; hace falta una genérica, sin logos ni etiquetas.
 
@@ -138,7 +138,7 @@ Professional drink photography of Valencian horchata, served in a tall clear gla
 Professional drink photography of energy drink, a generic unbranded aluminium can with no label next to a glass with ice, top-down 45-degree angle, soft natural light, plain light neutral background, centered, no text, no logos, no brand names, no hands, square format
 ```
 
-## Tapas y raciones (42)
+## Tapas y raciones (47)
 
 ### `patatas-bravas.png` — Patatas bravas
 
@@ -392,7 +392,37 @@ Professional food photography of snails in spicy sauce, served in a rustic Spani
 Professional food photography of grilled queen scallops in their shells, served on a small white plate, top-down 45-degree angle, soft natural light, plain light neutral background, centered, no text, no logos, no brand names, no hands, square format
 ```
 
-## Bocadillos y sándwiches (16)
+### `croquetas-boletus.png` — Croquetas de boletus
+
+```text
+Professional food photography of Spanish porcini mushroom croquettes, served on a simple white plate, top-down 45-degree angle, soft natural light, plain light neutral background, centered, no text, no logos, no brand names, no hands, square format
+```
+
+### `torreznos.png` — Torreznos
+
+```text
+Professional food photography of crispy Spanish pork belly torreznos, served on a simple white plate, top-down 45-degree angle, soft natural light, plain light neutral background, centered, no text, no logos, no brand names, no hands, square format
+```
+
+### `lacon-gallega.png` — Lacón a la gallega
+
+```text
+Professional food photography of Galician sliced lacon pork shoulder with paprika and olive oil, served on a simple white plate, top-down 45-degree angle, soft natural light, plain light neutral background, centered, no text, no logos, no brand names, no hands, square format
+```
+
+### `berenjenas-miel.png` — Berenjenas con miel
+
+```text
+Professional food photography of fried aubergine slices drizzled with cane honey, served on a simple white plate, top-down 45-degree angle, soft natural light, plain light neutral background, centered, no text, no logos, no brand names, no hands, square format
+```
+
+### `pisto.png` — Pisto manchego
+
+```text
+Professional food photography of Spanish pisto vegetable stew with a fried egg on top, served in a small clay dish, top-down 45-degree angle, soft natural light, plain light neutral background, centered, no text, no logos, no brand names, no hands, square format
+```
+
+## Bocadillos y sándwiches (48)
 
 ### `bocadillo-jamon.png` — Bocadillo de jamón
 
@@ -490,7 +520,199 @@ Professional food photography of hot dog with mustard and ketchup, served on a s
 Professional food photography of croissant filled with ham and cheese, served on a simple white plate on a light wooden table, top-down 45-degree angle, soft natural light, plain light neutral background, centered, no text, no logos, no brand names, no hands, square format
 ```
 
-## Desayunos y bollería (10)
+### `bocadillo-jamon-queso.png` — Bocadillo de jamón y queso
+
+```text
+Professional food photography of Spanish baguette sandwich with cured ham and cheese, served on a simple white plate on a light wooden table, top-down 45-degree angle, soft natural light, plain light neutral background, centered, no text, no logos, no brand names, no hands, square format
+```
+
+### `bocadillo-jamon-tomate.png` — Bocadillo de jamón con tomate
+
+```text
+Professional food photography of Spanish baguette sandwich with cured ham and sliced tomato, served on a simple white plate on a light wooden table, top-down 45-degree angle, soft natural light, plain light neutral background, centered, no text, no logos, no brand names, no hands, square format
+```
+
+### `bocadillo-lomo.png` — Bocadillo de lomo
+
+```text
+Professional food photography of Spanish baguette sandwich with grilled pork loin, served on a simple white plate on a light wooden table, top-down 45-degree angle, soft natural light, plain light neutral background, centered, no text, no logos, no brand names, no hands, square format
+```
+
+### `bocadillo-lomo-pimientos.png` — Bocadillo de lomo con pimientos
+
+```text
+Professional food photography of Spanish baguette sandwich with grilled pork loin and green peppers, served on a simple white plate on a light wooden table, top-down 45-degree angle, soft natural light, plain light neutral background, centered, no text, no logos, no brand names, no hands, square format
+```
+
+### `bocadillo-bacon.png` — Bocadillo de bacon
+
+```text
+Professional food photography of Spanish baguette sandwich with crispy bacon, served on a simple white plate on a light wooden table, top-down 45-degree angle, soft natural light, plain light neutral background, centered, no text, no logos, no brand names, no hands, square format
+```
+
+### `bocadillo-bacon-huevo.png` — Bocadillo de bacon y huevo
+
+```text
+Professional food photography of Spanish baguette sandwich with bacon and a fried egg, served on a simple white plate on a light wooden table, top-down 45-degree angle, soft natural light, plain light neutral background, centered, no text, no logos, no brand names, no hands, square format
+```
+
+### `sandwich-bacon-queso.png` — Sándwich de bacon y queso
+
+```text
+Professional food photography of toasted sandwich with bacon and melted cheese, served on a simple white plate on a light wooden table, top-down 45-degree angle, soft natural light, plain light neutral background, centered, no text, no logos, no brand names, no hands, square format
+```
+
+### `bocadillo-tortilla-francesa.png` — Bocadillo de tortilla francesa
+
+```text
+Professional food photography of Spanish baguette sandwich with a French omelette, served on a simple white plate on a light wooden table, top-down 45-degree angle, soft natural light, plain light neutral background, centered, no text, no logos, no brand names, no hands, square format
+```
+
+### `bocadillo-tortilla-jamon.png` — Bocadillo de tortilla con jamón
+
+```text
+Professional food photography of Spanish baguette sandwich with French omelette and ham, served on a simple white plate on a light wooden table, top-down 45-degree angle, soft natural light, plain light neutral background, centered, no text, no logos, no brand names, no hands, square format
+```
+
+### `bocadillo-chipirones.png` — Bocadillo de chipirones
+
+```text
+Professional food photography of Spanish baguette sandwich with fried baby squid, served on a simple white plate on a light wooden table, top-down 45-degree angle, soft natural light, plain light neutral background, centered, no text, no logos, no brand names, no hands, square format
+```
+
+### `bocadillo-atun.png` — Bocadillo de atún
+
+```text
+Professional food photography of Spanish baguette sandwich with tuna and olives, served on a simple white plate on a light wooden table, top-down 45-degree angle, soft natural light, plain light neutral background, centered, no text, no logos, no brand names, no hands, square format
+```
+
+### `bocadillo-atun-pimientos.png` — Bocadillo de atún con pimientos
+
+```text
+Professional food photography of Spanish baguette sandwich with tuna and roasted red peppers, served on a simple white plate on a light wooden table, top-down 45-degree angle, soft natural light, plain light neutral background, centered, no text, no logos, no brand names, no hands, square format
+```
+
+### `pepito-pollo.png` — Pepito de pollo
+
+```text
+Professional food photography of Spanish soft bread roll sandwich with grilled chicken strips, served on a simple white plate on a light wooden table, top-down 45-degree angle, soft natural light, plain light neutral background, centered, no text, no logos, no brand names, no hands, square format
+```
+
+### `sandwich-pollo.png` — Sándwich de pollo
+
+```text
+Professional food photography of sandwich of sliced bread with chicken and lettuce, served on a simple white plate on a light wooden table, top-down 45-degree angle, soft natural light, plain light neutral background, centered, no text, no logos, no brand names, no hands, square format
+```
+
+### `bocadillo-pollo-queso.png` — Bocadillo de pollo con queso
+
+```text
+Professional food photography of Spanish baguette sandwich with grilled chicken and cheese, served on a simple white plate on a light wooden table, top-down 45-degree angle, soft natural light, plain light neutral background, centered, no text, no logos, no brand names, no hands, square format
+```
+
+### `bocadillo-pollo-alioli.png` — Bocadillo de pollo con alioli
+
+```text
+Professional food photography of Spanish baguette sandwich with grilled chicken and aioli, served on a simple white plate on a light wooden table, top-down 45-degree angle, soft natural light, plain light neutral background, centered, no text, no logos, no brand names, no hands, square format
+```
+
+### `bocadillo-salchichon.png` — Bocadillo de salchichón
+
+```text
+Professional food photography of Spanish baguette sandwich with sliced salchichon sausage, served on a simple white plate on a light wooden table, top-down 45-degree angle, soft natural light, plain light neutral background, centered, no text, no logos, no brand names, no hands, square format
+```
+
+### `bocadillo-fuet.png` — Bocadillo de fuet
+
+```text
+Professional food photography of Spanish baguette sandwich with sliced fuet sausage, served on a simple white plate on a light wooden table, top-down 45-degree angle, soft natural light, plain light neutral background, centered, no text, no logos, no brand names, no hands, square format
+```
+
+### `bocadillo-sobrasada.png` — Bocadillo de sobrasada
+
+```text
+Professional food photography of Spanish baguette sandwich spread with sobrasada, served on a simple white plate on a light wooden table, top-down 45-degree angle, soft natural light, plain light neutral background, centered, no text, no logos, no brand names, no hands, square format
+```
+
+### `bocadillo-morcilla.png` — Bocadillo de morcilla
+
+```text
+Professional food photography of Spanish baguette sandwich with sliced blood sausage, served on a simple white plate on a light wooden table, top-down 45-degree angle, soft natural light, plain light neutral background, centered, no text, no logos, no brand names, no hands, square format
+```
+
+### `bocadillo-queso.png` — Bocadillo de queso
+
+```text
+Professional food photography of Spanish baguette sandwich with sliced Manchego cheese, served on a simple white plate on a light wooden table, top-down 45-degree angle, soft natural light, plain light neutral background, centered, no text, no logos, no brand names, no hands, square format
+```
+
+### `sandwich-queso.png` — Sándwich de queso fundido
+
+```text
+Professional food photography of toasted sandwich with melted cheese, served on a simple white plate on a light wooden table, top-down 45-degree angle, soft natural light, plain light neutral background, centered, no text, no logos, no brand names, no hands, square format
+```
+
+### `bocadillo-vegetal.png` — Bocadillo vegetal
+
+```text
+Professional food photography of Spanish baguette sandwich with lettuce, tomato, boiled egg and mayonnaise, served on a simple white plate on a light wooden table, top-down 45-degree angle, soft natural light, plain light neutral background, centered, no text, no logos, no brand names, no hands, square format
+```
+
+### `bocadillo-vegetal-atun.png` — Bocadillo vegetal con atún
+
+```text
+Professional food photography of Spanish baguette sandwich with lettuce, tomato and tuna, served on a simple white plate on a light wooden table, top-down 45-degree angle, soft natural light, plain light neutral background, centered, no text, no logos, no brand names, no hands, square format
+```
+
+### `bocadillo-vegetal-pollo.png` — Bocadillo vegetal con pollo
+
+```text
+Professional food photography of Spanish baguette sandwich with lettuce, tomato and grilled chicken, served on a simple white plate on a light wooden table, top-down 45-degree angle, soft natural light, plain light neutral background, centered, no text, no logos, no brand names, no hands, square format
+```
+
+### `bocadillo-anchoas.png` — Bocadillo de anchoas
+
+```text
+Professional food photography of Spanish baguette sandwich with anchovies, served on a simple white plate on a light wooden table, top-down 45-degree angle, soft natural light, plain light neutral background, centered, no text, no logos, no brand names, no hands, square format
+```
+
+### `bocadillo-boquerones.png` — Bocadillo de boquerones
+
+```text
+Professional food photography of Spanish baguette sandwich with marinated anchovies, served on a simple white plate on a light wooden table, top-down 45-degree angle, soft natural light, plain light neutral background, centered, no text, no logos, no brand names, no hands, square format
+```
+
+### `bocadillo-sardinas.png` — Bocadillo de sardinas
+
+```text
+Professional food photography of Spanish baguette sandwich with sardines, served on a simple white plate on a light wooden table, top-down 45-degree angle, soft natural light, plain light neutral background, centered, no text, no logos, no brand names, no hands, square format
+```
+
+### `bocadillo-salmon.png` — Bocadillo de salmón ahumado
+
+```text
+Professional food photography of Spanish baguette sandwich with smoked salmon, served on a simple white plate on a light wooden table, top-down 45-degree angle, soft natural light, plain light neutral background, centered, no text, no logos, no brand names, no hands, square format
+```
+
+### `pulga-jamon.png` — Pulga de jamón
+
+```text
+Professional food photography of small Spanish bread roll sandwich with cured ham, served on a simple white plate on a light wooden table, top-down 45-degree angle, soft natural light, plain light neutral background, centered, no text, no logos, no brand names, no hands, square format
+```
+
+### `montadito-lomo.png` — Montadito de lomo
+
+```text
+Professional food photography of small Spanish bread roll sandwich with grilled pork loin, served on a simple white plate on a light wooden table, top-down 45-degree angle, soft natural light, plain light neutral background, centered, no text, no logos, no brand names, no hands, square format
+```
+
+### `montadito-tortilla.png` — Montadito de tortilla
+
+```text
+Professional food photography of small Spanish bread roll sandwich with Spanish potato omelette, served on a simple white plate on a light wooden table, top-down 45-degree angle, soft natural light, plain light neutral background, centered, no text, no logos, no brand names, no hands, square format
+```
+
+## Desayunos y bollería (31)
 
 ### `tostada-tomate.png` — Tostada con tomate
 
@@ -550,6 +772,132 @@ Professional food photography of fried eggs with bacon and toast, served on a si
 
 ```text
 Professional food photography of yogurt bowl with granola and fresh fruit, served in a simple white bowl, top-down 45-degree angle, soft natural light, plain light neutral background, centered, no text, no logos, no brand names, no hands, square format
+```
+
+### `tostada-aceite.png` — Tostada con aceite
+
+```text
+Professional food photography of toast with extra virgin olive oil, served on a simple white plate, top-down 45-degree angle, soft natural light, plain light neutral background, centered, no text, no logos, no brand names, no hands, square format
+```
+
+### `tostada-jamon.png` — Tostada con jamón
+
+```text
+Professional food photography of toast with tomato and cured ham, served on a simple white plate, top-down 45-degree angle, soft natural light, plain light neutral background, centered, no text, no logos, no brand names, no hands, square format
+```
+
+### `tostada-queso.png` — Tostada con queso
+
+```text
+Professional food photography of toast with sliced cheese, served on a simple white plate, top-down 45-degree angle, soft natural light, plain light neutral background, centered, no text, no logos, no brand names, no hands, square format
+```
+
+### `tostada-atun.png` — Tostada con atún
+
+```text
+Professional food photography of toast with tuna and tomato slices, served on a simple white plate, top-down 45-degree angle, soft natural light, plain light neutral background, centered, no text, no logos, no brand names, no hands, square format
+```
+
+### `tostada-integral.png` — Tostada integral
+
+```text
+Professional food photography of wholemeal toast slices, served on a simple white plate, top-down 45-degree angle, soft natural light, plain light neutral background, centered, no text, no logos, no brand names, no hands, square format
+```
+
+### `napolitana-crema.png` — Napolitana de crema
+
+```text
+Professional food photography of custard-filled pastry napolitana, served on a simple white plate, top-down 45-degree angle, soft natural light, plain light neutral background, centered, no text, no logos, no brand names, no hands, square format
+```
+
+### `palmera-chocolate.png` — Palmera de chocolate
+
+```text
+Professional food photography of chocolate-coated palmier pastry, served on a simple white plate, top-down 45-degree angle, soft natural light, plain light neutral background, centered, no text, no logos, no brand names, no hands, square format
+```
+
+### `bizcocho.png` — Bizcocho
+
+```text
+Professional food photography of slice of homemade sponge cake, served on a simple white plate, top-down 45-degree angle, soft natural light, plain light neutral background, centered, no text, no logos, no brand names, no hands, square format
+```
+
+### `churros.png` — Churros
+
+```text
+Professional food photography of Spanish churros, served on a simple white plate, top-down 45-degree angle, soft natural light, plain light neutral background, centered, no text, no logos, no brand names, no hands, square format
+```
+
+### `porras.png` — Porras
+
+```text
+Professional food photography of thick Spanish porras fried dough sticks, served on a simple white plate, top-down 45-degree angle, soft natural light, plain light neutral background, centered, no text, no logos, no brand names, no hands, square format
+```
+
+### `tortitas.png` — Tortitas
+
+```text
+Professional food photography of stack of American pancakes with maple syrup, served on a simple white plate, top-down 45-degree angle, soft natural light, plain light neutral background, centered, no text, no logos, no brand names, no hands, square format
+```
+
+### `huevos-revueltos.png` — Huevos revueltos
+
+```text
+Professional food photography of scrambled eggs, served on a simple white plate, top-down 45-degree angle, soft natural light, plain light neutral background, centered, no text, no logos, no brand names, no hands, square format
+```
+
+### `bacon-frito.png` — Bacon frito
+
+```text
+Professional food photography of crispy fried bacon strips, served on a simple white plate, top-down 45-degree angle, soft natural light, plain light neutral background, centered, no text, no logos, no brand names, no hands, square format
+```
+
+### `salchichas.png` — Salchichas
+
+```text
+Professional food photography of grilled sausages, served on a simple white plate, top-down 45-degree angle, soft natural light, plain light neutral background, centered, no text, no logos, no brand names, no hands, square format
+```
+
+### `bol-cereales.png` — Bol de cereales
+
+```text
+Professional food photography of bowl of breakfast cereal with milk, served in a white ceramic bowl, top-down 45-degree angle, soft natural light, plain light neutral background, centered, no text, no logos, no brand names, no hands, square format
+```
+
+### `porridge.png` — Porridge de avena
+
+```text
+Professional food photography of oatmeal porridge with banana and berries, served in a white ceramic bowl, top-down 45-degree angle, soft natural light, plain light neutral background, centered, no text, no logos, no brand names, no hands, square format
+```
+
+### `platano.png` — Plátano
+
+```text
+Professional food photography of a ripe banana, on a plain surface, top-down 45-degree angle, soft natural light, plain light neutral background, centered, no text, no logos, no brand names, no hands, square format
+```
+
+### `manzana.png` — Manzana
+
+```text
+Professional food photography of a red apple, on a plain surface, top-down 45-degree angle, soft natural light, plain light neutral background, centered, no text, no logos, no brand names, no hands, square format
+```
+
+### `galletas.png` — Galletas
+
+```text
+Professional food photography of oatmeal cookies, served on a simple white plate, top-down 45-degree angle, soft natural light, plain light neutral background, centered, no text, no logos, no brand names, no hands, square format
+```
+
+### `barrita-cereales.png` — Barrita de cereales
+
+```text
+Professional food photography of granola cereal bar, on a plain surface, top-down 45-degree angle, soft natural light, plain light neutral background, centered, no text, no logos, no brand names, no hands, square format
+```
+
+### `desayuno-ingles.png` — Desayuno inglés
+
+```text
+Professional food photography of full English breakfast with fried eggs, bacon, sausages, baked beans and toast, served on a simple white plate, top-down 45-degree angle, soft natural light, plain light neutral background, centered, no text, no logos, no brand names, no hands, square format
 ```
 
 ## Vinos y cavas (6)
@@ -658,7 +1006,7 @@ Professional drink photography of moscow mule in a copper mug with lime, served 
 Professional drink photography of irish coffee with cream on top, served in a tall clear glass, top-down 45-degree angle, soft natural light, plain light neutral background, centered, no text, no logos, no brand names, no hands, square format
 ```
 
-## Entrantes (18)
+## Entrantes (20)
 
 ### `nachos.png` — Nachos con queso
 
@@ -766,6 +1114,18 @@ Professional food photography of plain French omelette, served on a simple white
 
 ```text
 Professional food photography of two fried eggs with crispy edges, served on a simple white plate, top-down 45-degree angle, soft natural light, plain light neutral background, centered, no text, no logos, no brand names, no hands, square format
+```
+
+### `quesadilla.png` — Quesadilla
+
+```text
+Professional food photography of Mexican cheese quesadilla cut into wedges, served on a simple white plate, top-down 45-degree angle, soft natural light, plain light neutral background, centered, no text, no logos, no brand names, no hands, square format
+```
+
+### `cesta-pan.png` — Cesta de pan
+
+```text
+Professional food photography of sliced rustic bread, served in a wicker bread basket, top-down 45-degree angle, soft natural light, plain light neutral background, centered, no text, no logos, no brand names, no hands, square format
 ```
 
 ## Licores y chupitos (13)
@@ -1338,7 +1698,7 @@ Professional food photography of cooked king prawns, served on a simple white pl
 Professional food photography of fish and chips with lemon, served on a simple white plate, top-down 45-degree angle, soft natural light, plain light neutral background, centered, no text, no logos, no brand names, no hands, square format
 ```
 
-## Pizzas (14)
+## Pizzas (37)
 
 ### `pizza-margarita.png` — Pizza margarita
 
@@ -1422,6 +1782,144 @@ Professional food photography of quattro stagioni pizza with ham, mushrooms, art
 
 ```text
 Professional food photography of pizza topped with burrata and rocket, served on a round wooden pizza board, top-down 45-degree angle, soft natural light, plain light neutral background, centered, no text, no logos, no brand names, no hands, square format
+```
+
+### `pizza-jamon-queso.png` — Pizza de jamón y queso
+
+```text
+Professional food photography of pizza with cooked ham and mozzarella, served on a round wooden pizza board, top-down 45-degree angle, soft natural light, plain light neutral background, centered, no text, no logos, no brand names, no hands, square format
+```
+
+### `pizza-funghi.png` — Pizza funghi
+
+```text
+Professional food photography of pizza with mushrooms and mozzarella, served on a round wooden pizza board, top-down 45-degree angle, soft natural light, plain light neutral background, centered, no text, no logos, no brand names, no hands, square format
+```
+
+### `pizza-capricciosa.png` — Pizza capricciosa
+
+```text
+Professional food photography of pizza capricciosa with ham, mushrooms, artichokes and olives, served on a round wooden pizza board, top-down 45-degree angle, soft natural light, plain light neutral background, centered, no text, no logos, no brand names, no hands, square format
+```
+
+### `pizza-napolitana.png` — Pizza napolitana
+
+```text
+Professional food photography of pizza napoletana with anchovies, capers and olives, served on a round wooden pizza board, top-down 45-degree angle, soft natural light, plain light neutral background, centered, no text, no logos, no brand names, no hands, square format
+```
+
+### `pizza-vegana.png` — Pizza vegana
+
+```text
+Professional food photography of vegan pizza with rocket, cherry tomatoes and vegan cheese, served on a round wooden pizza board, top-down 45-degree angle, soft natural light, plain light neutral background, centered, no text, no logos, no brand names, no hands, square format
+```
+
+### `pizza-pollo.png` — Pizza de pollo
+
+```text
+Professional food photography of pizza with grilled chicken and peppers, served on a round wooden pizza board, top-down 45-degree angle, soft natural light, plain light neutral background, centered, no text, no logos, no brand names, no hands, square format
+```
+
+### `pizza-bolonesa.png` — Pizza boloñesa
+
+```text
+Professional food photography of pizza with bolognese minced meat sauce and mozzarella, served on a round wooden pizza board, top-down 45-degree angle, soft natural light, plain light neutral background, centered, no text, no logos, no brand names, no hands, square format
+```
+
+### `pizza-mexicana.png` — Pizza mexicana
+
+```text
+Professional food photography of Mexican-style pizza with minced beef, jalapenos, peppers and corn, served on a round wooden pizza board, top-down 45-degree angle, soft natural light, plain light neutral background, centered, no text, no logos, no brand names, no hands, square format
+```
+
+### `pizza-diavola.png` — Pizza diavola
+
+```text
+Professional food photography of pizza diavola with spicy salami and chili, served on a round wooden pizza board, top-down 45-degree angle, soft natural light, plain light neutral background, centered, no text, no logos, no brand names, no hands, square format
+```
+
+### `pizza-trufa.png` — Pizza trufada
+
+```text
+Professional food photography of white pizza with truffle, mushrooms and rocket, served on a round wooden pizza board, top-down 45-degree angle, soft natural light, plain light neutral background, centered, no text, no logos, no brand names, no hands, square format
+```
+
+### `pizza-cabra.png` — Pizza de queso de cabra y miel
+
+```text
+Professional food photography of pizza with goat cheese and honey, served on a round wooden pizza board, top-down 45-degree angle, soft natural light, plain light neutral background, centered, no text, no logos, no brand names, no hands, square format
+```
+
+### `pizza-roquefort.png` — Pizza roquefort
+
+```text
+Professional food photography of pizza with blue cheese, served on a round wooden pizza board, top-down 45-degree angle, soft natural light, plain light neutral background, centered, no text, no logos, no brand names, no hands, square format
+```
+
+### `pizza-sobrasada.png` — Pizza de sobrasada
+
+```text
+Professional food photography of pizza with sobrasada and mozzarella, served on a round wooden pizza board, top-down 45-degree angle, soft natural light, plain light neutral background, centered, no text, no logos, no brand names, no hands, square format
+```
+
+### `pizza-serrana.png` — Pizza serrana
+
+```text
+Professional food photography of pizza with Spanish cured ham and rocket, served on a round wooden pizza board, top-down 45-degree angle, soft natural light, plain light neutral background, centered, no text, no logos, no brand names, no hands, square format
+```
+
+### `pizza-iberica.png` — Pizza ibérica
+
+```text
+Professional food photography of pizza with Iberian cured ham and shaved Manchego cheese, served on a round wooden pizza board, top-down 45-degree angle, soft natural light, plain light neutral background, centered, no text, no logos, no brand names, no hands, square format
+```
+
+### `pizza-kebab.png` — Pizza kebab
+
+```text
+Professional food photography of pizza with doner kebab meat and white sauce, served on a round wooden pizza board, top-down 45-degree angle, soft natural light, plain light neutral background, centered, no text, no logos, no brand names, no hands, square format
+```
+
+### `pizza-bacon.png` — Pizza de bacon
+
+```text
+Professional food photography of pizza with bacon and mozzarella, served on a round wooden pizza board, top-down 45-degree angle, soft natural light, plain light neutral background, centered, no text, no logos, no brand names, no hands, square format
+```
+
+### `pizza-salchichas.png` — Pizza de salchichas
+
+```text
+Professional food photography of pizza with sliced frankfurter sausages, served on a round wooden pizza board, top-down 45-degree angle, soft natural light, plain light neutral background, centered, no text, no logos, no brand names, no hands, square format
+```
+
+### `pizza-huevo.png` — Pizza con huevo
+
+```text
+Professional food photography of pizza with ham and a baked egg in the center, served on a round wooden pizza board, top-down 45-degree angle, soft natural light, plain light neutral background, centered, no text, no logos, no brand names, no hands, square format
+```
+
+### `focaccia.png` — Focaccia
+
+```text
+Professional food photography of Italian focaccia with rosemary and olive oil, served on a round wooden pizza board, top-down 45-degree angle, soft natural light, plain light neutral background, centered, no text, no logos, no brand names, no hands, square format
+```
+
+### `pan-ajo-queso.png` — Pan de ajo con queso
+
+```text
+Professional food photography of garlic bread with melted mozzarella, served on a simple white plate, top-down 45-degree angle, soft natural light, plain light neutral background, centered, no text, no logos, no brand names, no hands, square format
+```
+
+### `pizza-porcion.png` — Porción de pizza
+
+```text
+Professional food photography of a single slice of pizza, served on white baking paper, top-down 45-degree angle, soft natural light, plain light neutral background, centered, no text, no logos, no brand names, no hands, square format
+```
+
+### `pizza-infantil.png` — Pizza infantil
+
+```text
+Professional food photography of children's pizza with a smiley face made of toppings, served on a round wooden pizza board, top-down 45-degree angle, soft natural light, plain light neutral background, centered, no text, no logos, no brand names, no hands, square format
 ```
 
 ## Arroces y paellas (9)
@@ -1634,7 +2132,7 @@ Professional food photography of Basque tuna and potato stew, served in a rustic
 Professional food photography of French onion soup with melted cheese crouton, served in a simple white bowl, top-down 45-degree angle, soft natural light, plain light neutral background, centered, no text, no logos, no brand names, no hands, square format
 ```
 
-## Menús (9)
+## Menús (12)
 
 ### `menu-del-dia.png` — Menú del día
 
@@ -1688,6 +2186,24 @@ Professional food photography of breakfast set with coffee, orange juice and toa
 
 ```text
 Professional food photography of shared group menu with several Spanish dishes in the middle of the table, served on simple white plates arranged on a light wooden table, top-down 45-degree angle, soft natural light, plain light neutral background, centered, no text, no logos, no brand names, no hands, square format
+```
+
+### `desayuno-continental.png` — Desayuno continental
+
+```text
+Professional food photography of continental breakfast with coffee, orange juice, croissant and bread, served on a simple white plate, top-down 45-degree angle, soft natural light, plain light neutral background, centered, no text, no logos, no brand names, no hands, square format
+```
+
+### `desayuno-espanol.png` — Desayuno español
+
+```text
+Professional food photography of Spanish breakfast with coffee, orange juice and toast with tomato and ham, served on a simple white plate, top-down 45-degree angle, soft natural light, plain light neutral background, centered, no text, no logos, no brand names, no hands, square format
+```
+
+### `desayuno-cafe-bollo.png` — Café con bollo
+
+```text
+Professional food photography of a cup of coffee with a croissant, served on a simple white plate, top-down 45-degree angle, soft natural light, plain light neutral background, centered, no text, no logos, no brand names, no hands, square format
 ```
 
 ## Mejorar calidad (43)

@@ -31,6 +31,11 @@ class ImageLibrarySourceTest extends TestCase
         parent::tearDown();
     }
 
+    private function csvCount(): int
+    {
+        return count(ImageLibrary::readCsv(base_path('docs/image-library-prompts.csv')));
+    }
+
     private function photo(string $path, int $w = 500, int $h = 500): void
     {
         $img = imagecreatetruecolor($w, $h);
@@ -125,7 +130,7 @@ class ImageLibrarySourceTest extends TestCase
         $out = "{$this->raw}/pendientes.md";
 
         $this->artisan('tpv:image-library:pendientes', ['--source' => $this->raw, '--output' => $out])
-            ->expectsOutputToContain('1 de 317 ids tienen foto; faltan 316 (1 solo con foto de marca); 0 con baja resolución')
+            ->expectsOutputToContain(sprintf('1 de %d ids tienen foto; faltan %d (1 solo con foto de marca); 0 con baja resolución', $this->csvCount(), $this->csvCount() - 1))
             ->assertSuccessful();
 
         $md = File::get($out);
@@ -150,7 +155,7 @@ class ImageLibrarySourceTest extends TestCase
         $out = "{$this->raw}/pendientes.md";
 
         $this->artisan('tpv:image-library:pendientes', ['--source' => $this->raw, '--output' => $out])
-            ->expectsOutputToContain('3 de 317 ids tienen foto; faltan 314 (0 solo con foto de marca); 2 con baja resolución')
+            ->expectsOutputToContain(sprintf('3 de %d ids tienen foto; faltan %d (0 solo con foto de marca); 2 con baja resolución', $this->csvCount(), $this->csvCount() - 3))
             ->assertSuccessful();
 
         $md = File::get($out);
