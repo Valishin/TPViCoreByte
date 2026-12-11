@@ -12,8 +12,10 @@ use RuntimeException;
 
 /**
  * Construye la biblioteca de imágenes (resources/image-library) a partir del CSV de
- * productos y de una carpeta con las fotos generadas (<id>.png/.jpg/.webp): las pasa a
- * WebP cuadrado de 400 px y escribe catalog.json. Ver docs/biblioteca-imagenes.md.
+ * productos y de una carpeta con las fotos (<id>.png/.jpg/.webp en su raíz): las encaja enteras
+ * en un WebP cuadrado de 400 px con fondo blanco y escribe catalog.json, con el tamaño de la
+ * foto de origen (source_px, su lado mayor). Por debajo de MIN_SOURCE_PX no se aceptan.
+ * Ver docs/biblioteca-imagenes.md.
  */
 #[Signature('tpv:image-library:build
     {--csv=docs/image-library-prompts.csv : Lista de productos (id, nombre, categoria, keywords, prompt_generacion)}
@@ -22,6 +24,9 @@ use RuntimeException;
 class ImageLibraryBuildCommand extends Command
 {
     private const SOURCE_EXTENSIONS = ['png', 'jpg', 'jpeg', 'webp'];
+
+    /** Lado mayor mínimo de la foto de origen; por debajo de ProductImage::SIZE, aviso de baja resolución. */
+    public const MIN_SOURCE_PX = 150;
 
     public function handle(ImageLibrary $library, ProductImage $images): int
     {
@@ -44,15 +49,26 @@ class ImageLibraryBuildCommand extends Command
             mkdir($library->imagesPath(), 0775, true);
         }
 
+        // Tamaño de origen de las imágenes que ya estaban (si esta vez no se reconvierten). Se lee
+        // el archivo, no $library->entries(): el servicio guardaría el catálogo viejo para check.
+        $old = is_file($library->catalogPath()) ? json_decode((string) file_get_contents($library->catalogPath()), true) : null;
+        $previous = array_filter(array_column($old['entries'] ?? [], 'source_px', 'id'), 'is_int');
+
         $entries = [];
         $converted = 0;
         $missing = [];
         foreach ($rows as $row) {
             $target = $library->imagesPath()."/{$row['id']}.webp";
             $original = $source !== null ? $this->sourceFile($source, $row['id']) : null;
-            if ($original !== null) {
+            $sourcePx = $previous[$row['id']] ?? null;
+            $size = $original !== null ? @getimagesize($original) : false;
+            if ($original !== null && ($size === false || max($size[0], $size[1]) < self::MIN_SOURCE_PX)) {
+                $this->error(sprintf('%s: la foto mide %s; hace falta al menos %d px de lado mayor. No se usa.',
+                    $row['id'], $size !== false ? "{$size[0]}×{$size[1]}" : '(no se puede leer)', self::MIN_SOURCE_PX));
+            } elseif ($original !== null) {
                 try {
-                    file_put_contents($target, $images->webp((string) file_get_contents($original)));
+                    file_put_contents($target, $images->libraryWebp((string) file_get_contents($original)));
+                    $sourcePx = max($size[0], $size[1]);
                     $converted++;
                 } catch (RuntimeException $e) {
                     $this->warn("{$row['id']}: {$e->getMessage()}");
@@ -71,7 +87,7 @@ class ImageLibraryBuildCommand extends Command
                 'name' => $row['name'],
                 'category' => $row['category'],
                 'keywords' => $row['keywords'],
-            ];
+            ] + ($sourcePx !== null ? ['source_px' => $sourcePx] : []);
         }
 
         file_put_contents($library->catalogPath(), json_encode(

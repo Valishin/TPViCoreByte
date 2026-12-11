@@ -31,13 +31,71 @@ class ImageLibrarySourceTest extends TestCase
         parent::tearDown();
     }
 
-    private function photo(string $path): void
+    private function photo(string $path, int $w = 500, int $h = 500): void
     {
-        $img = imagecreatetruecolor(500, 500);
+        $img = imagecreatetruecolor($w, $h);
         for ($i = 0; $i < 300; $i++) {
-            imagefilledellipse($img, random_int(0, 500), random_int(0, 500), 40, 40, imagecolorallocate($img, random_int(0, 255), random_int(0, 255), random_int(0, 255)));
+            imagefilledellipse($img, random_int(0, $w), random_int(0, $h), 40, 40, imagecolorallocate($img, random_int(0, 255), random_int(0, 255), random_int(0, 255)));
         }
         imagepng($img, $path);
+    }
+
+    /** Un «vaso» rojo de borde a borde (para ver si se recorta y dónde queda el blanco). */
+    private function glass(string $path, int $w, int $h): void
+    {
+        $img = imagecreatetruecolor($w, $h);
+        for ($x = 0; $x < $w; $x++) {
+            for ($y = 0; $y < $h; $y++) {   // rojos con ruido: una foto lisa pesaría menos de 1 KB
+                imagesetpixel($img, $x, $y, imagecolorallocate($img, random_int(170, 255), random_int(0, 50), random_int(0, 50)));
+            }
+        }
+        imagepng($img, $path);
+    }
+
+    private function rgb(\GdImage $img, int $x, int $y): array
+    {
+        $c = imagecolorat($img, $x, $y);
+
+        return [($c >> 16) & 255, ($c >> 8) & 255, $c & 255];
+    }
+
+    public function test_build_fits_small_vertical_photos_whole_in_a_white_400_square(): void
+    {
+        $this->glass("{$this->raw}/cana.png", 120, 240);      // vertical y pequeña: se amplía
+        $this->glass("{$this->raw}/cerveza.png", 100, 140);   // lado mayor < 150: no se usa
+        $this->photo("{$this->raw}/vino-tinto.png", 900, 600); // grande: se reduce y no avisa
+
+        $this->artisan('tpv:image-library:build', ['--source' => $this->raw])
+            ->expectsOutputToContain('cerveza: la foto mide 100×140; hace falta al menos 150 px de lado mayor')
+            ->expectsOutputToContain('Baja resolución (origen de menos de 400 px, ampliada): 1 imágenes: cana (240 px)')
+            ->assertSuccessful();
+
+        $catalog = json_decode(File::get("{$this->lib}/catalog.json"), true);
+        $this->assertSame(['cana' => 240, 'vino-tinto' => 900], array_column($catalog['entries'], 'source_px', 'id'));
+
+        $img = imagecreatefromwebp("{$this->lib}/images/cana.webp");
+        $this->assertSame([400, 400], [imagesx($img), imagesy($img)]);
+        // Entera y centrada: el rojo llega casi arriba y abajo (margen de 16 px) y los lados son blancos.
+        $red = fn (array $c) => $c[0] > 150 && $c[1] < 80 && $c[2] < 80;
+        $white = fn (array $c) => min($c) > 235;
+        $this->assertTrue($red($this->rgb($img, 200, 20)) && $red($this->rgb($img, 200, 380)));
+        $this->assertTrue($white($this->rgb($img, 200, 5)) && $white($this->rgb($img, 200, 395)));
+        $this->assertTrue($white($this->rgb($img, 60, 200)) && $white($this->rgb($img, 340, 200)));
+        $this->assertTrue($red($this->rgb($img, 130, 200)) && $red($this->rgb($img, 270, 200)));
+    }
+
+    public function test_check_rejects_a_catalog_source_under_150_px(): void
+    {
+        $this->photo("{$this->raw}/cana.png");
+        $this->artisan('tpv:image-library:build', ['--source' => $this->raw])->assertSuccessful();
+        $catalog = json_decode(File::get("{$this->lib}/catalog.json"), true);
+        $catalog['entries'][0]['source_px'] = 120;
+        File::put("{$this->lib}/catalog.json", json_encode($catalog));
+        $this->app->forgetInstance(ImageLibrary::class);
+
+        $this->artisan('tpv:image-library:check')
+            ->expectsOutputToContain('cana: la foto de origen mide 120 px (mínimo 150)')
+            ->assertFailed();
     }
 
     public function test_build_and_check_only_read_the_root_of_the_folders(): void
@@ -67,7 +125,7 @@ class ImageLibrarySourceTest extends TestCase
         $out = "{$this->raw}/pendientes.md";
 
         $this->artisan('tpv:image-library:pendientes', ['--source' => $this->raw, '--output' => $out])
-            ->expectsOutputToContain('1 de 305 ids tienen foto; faltan 304 (1 solo con foto de marca)')
+            ->expectsOutputToContain('1 de 317 ids tienen foto; faltan 316 (1 solo con foto de marca); 0 con baja resolución')
             ->assertSuccessful();
 
         $md = File::get($out);
@@ -81,5 +139,24 @@ class ImageLibrarySourceTest extends TestCase
         $this->assertGreaterThan(strpos($md, '## Pizzas'), strpos($md, '## Menús'));
         // Dentro de la categoría, el orden del CSV: el solo antes que el cortado.
         $this->assertLessThan(strpos($md, '`cafe-cortado.png`'), strpos($md, '`cafe-solo.png`'));
+        $this->assertStringContainsString("## Mejorar calidad (0)\n\nTodas las fotos miden 400 px o más.", $md);
+    }
+
+    public function test_pending_lists_low_resolution_photos_to_improve(): void
+    {
+        $this->glass("{$this->raw}/cana.png", 120, 240);
+        $this->glass("{$this->raw}/mojito.png", 160, 200);
+        $this->photo("{$this->raw}/cafe-solo.png");
+        $out = "{$this->raw}/pendientes.md";
+
+        $this->artisan('tpv:image-library:pendientes', ['--source' => $this->raw, '--output' => $out])
+            ->expectsOutputToContain('3 de 317 ids tienen foto; faltan 314 (0 solo con foto de marca); 2 con baja resolución')
+            ->assertSuccessful();
+
+        $md = File::get($out);
+        $section = substr($md, strpos($md, '## Mejorar calidad (2)'));
+        $this->assertStringContainsString("| `mojito.png` | Mojito | 200 px |\n| `cana.png` | Caña | 240 px |", $section);
+        $this->assertStringNotContainsString('cafe-solo', $section);
+        $this->assertStringContainsString("### `cana.png` — Caña\n\n```text\nProfessional", $section);
     }
 }

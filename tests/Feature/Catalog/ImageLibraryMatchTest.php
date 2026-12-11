@@ -36,6 +36,22 @@ class ImageLibraryMatchTest extends TestCase
             ['Cerveza Estrella 33 cl', 'cerveza'],
             ['Agua 50cl', 'agua-mineral'],
             ['Macarrons gratinats', 'macarrones'],
+            // Ids que se añadieron para fotos subidas a mano: «zumo» a secas sigue siendo el de naranja.
+            ['Zumo', 'zumo-naranja'],
+            ['Suc', 'zumo-naranja'],
+            ['Zumo de piña', 'zumo-pina'],
+            ['Suc de poma', 'zumo-manzana'],
+            ['Zumo envasado', 'zumo-envasado'],
+            ['Latte', 'latte-macchiato'],
+            ['Vaso de leche', 'vaso-leche'],
+            ['Leche manchada', 'leche-manchada'],
+            ['Poleo menta', 'infusion-menta'],
+            ['Batido', 'batido'],
+            ['Batido de fresa', 'batido-fresa'],
+            ['Frappé de chocolate', 'frappe-chocolate'],
+            ['Ginger ale', 'ginger-ale'],
+            ['Tequila sunrise', 'tequila-sunrise'],
+            ['Tequila', 'tequila'],
         ];
     }
 

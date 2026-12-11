@@ -35,6 +35,7 @@ class ImageLibraryCheckCommand extends Command
 
         $errors = [];
         $warnings = [];
+        $lowRes = [];
         $ids = [];
         $files = [];
         foreach ($entries as $entry) {
@@ -63,6 +64,11 @@ class ImageLibraryCheckCommand extends Command
             } elseif ($size[0] !== ProductImage::SIZE || $size[1] !== ProductImage::SIZE) {
                 $errors[] = "{$id}: mide {$size[0]}×{$size[1]} (debe ser ".ProductImage::SIZE.'×'.ProductImage::SIZE.').';
             }
+            if ($entry['source_px'] !== null && $entry['source_px'] < ImageLibraryBuildCommand::MIN_SOURCE_PX) {
+                $errors[] = "{$id}: la foto de origen mide {$entry['source_px']} px (mínimo ".ImageLibraryBuildCommand::MIN_SOURCE_PX.').';
+            } elseif ($entry['source_px'] !== null && $entry['source_px'] < ProductImage::SIZE) {
+                $lowRes[] = "{$id} ({$entry['source_px']} px)";
+            }
             if ($bytes > self::MAX_BYTES || $bytes < self::MIN_BYTES) {
                 $errors[] = sprintf('%s: pesa %.1f KB (entre %d y %d KB).', $id, $bytes / 1024, self::MIN_BYTES / 1024, self::MAX_BYTES / 1024);
             } elseif ($bytes > ProductImage::TARGET_BYTES) {
@@ -77,6 +83,10 @@ class ImageLibraryCheckCommand extends Command
             }
         }
 
+        if ($lowRes !== []) {
+            $warnings[] = sprintf('Baja resolución (origen de menos de %d px, ampliada): %d imágenes: %s.',
+                ProductImage::SIZE, count($lowRes), implode(', ', $lowRes));
+        }
         foreach ($warnings as $warning) {
             $this->warn($warning);
         }

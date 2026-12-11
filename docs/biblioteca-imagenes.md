@@ -61,8 +61,11 @@ Se propone sola a partir de 80 y entra en la asignación masiva a partir de 55.
 ./vendor/bin/sail artisan tpv:image-library:build --source=storage/image-library-raw
 ```
 
-   Convierte cada original a WebP de 400 px (recorte cuadrado centrado, ≤ 40 KB), escribe
-   `catalog.json` y al final pasa la validación. Sin `--source`, rehace solo el catálogo con las fotos
+   Encaja cada original entero (sin recortar) y centrado en un cuadrado blanco de 400 px con un
+   margen de 16 px, lo pasa a WebP (≤ 40 KB), escribe `catalog.json` y al final pasa la validación.
+   Las fotos más pequeñas se amplían con Lanczos (Imagick). El lado mayor del original queda en el
+   catálogo (`source_px`): por debajo de 150 px la foto no se usa, y por debajo de 400 px es de
+   baja resolución (aviso en check y en «Mejorar calidad» de la lista de pendientes). Sin `--source`, rehace solo el catálogo con las fotos
    que ya hay (por ejemplo, tras cambiar palabras clave).
 
 ```bash
@@ -70,7 +73,8 @@ Se propone sola a partir de 80 y entra en la asignación masiva a partir de 55.
 ```
 
    Avisa de ids repetidos, categorías desconocidas, archivos que faltan, imágenes sin entrada y
-   tamaños o pesos fuera de rango (400×400 y entre 1 y 60 KB; más de 40 KB es solo aviso).
+   tamaños o pesos fuera de rango (400×400 y entre 1 y 60 KB; más de 40 KB es solo aviso). Un
+   original de menos de 150 px es un error; de menos de 400 px, un aviso de baja resolución.
 4. Haz commit de `catalog.json` y de `images/`. Los originales no van en el repositorio.
 
 Para quitar una imagen, borra su fila del CSV y su `images/<id>.webp` y vuelve a construir. Los
@@ -137,4 +141,5 @@ Para ver lo que falta:
 
 Escribe `docs/image-library-pendientes.md`, con los ids sin foto por categoría (lo más pedido en un
 bar primero; dentro de cada categoría manda el orden del CSV), el nombre exacto del archivo y el
-prompt para copiar. Los que solo tienen una foto de marca en `_marcas/` salen marcados.
+prompt para copiar. Los que solo tienen una foto de marca en `_marcas/` salen marcados. Al final,
+«Mejorar calidad» lista las fotos que ya están pero cuyo original mide menos de 400 px.

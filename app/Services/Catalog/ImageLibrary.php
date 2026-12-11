@@ -104,6 +104,7 @@ class ImageLibrary
             'name' => (string) $e['name'],
             'category' => (string) $e['category'],
             'keywords' => array_values(array_map('strval', $e['keywords'] ?? [])),
+            'source_px' => isset($e['source_px']) ? (int) $e['source_px'] : null,
         ], $data['entries']));
     }
 

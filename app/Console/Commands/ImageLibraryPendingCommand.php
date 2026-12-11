@@ -3,6 +3,7 @@
 namespace App\Console\Commands;
 
 use App\Services\Catalog\ImageLibrary;
+use App\Services\Catalog\ProductImage;
 use Illuminate\Console\Attributes\Description;
 use Illuminate\Console\Attributes\Signature;
 use Illuminate\Console\Command;
@@ -43,10 +44,24 @@ class ImageLibraryPendingCommand extends Command
         $source = rtrim($this->path((string) $this->option('source')), '/');
 
         $withPhoto = [];
+        $lowRes = [];
+        $sourcePx = array_column($library->entries(), 'source_px', 'id');
         foreach ($rows as $row) {
+            $id = $row['id'];
+            $px = null;
             foreach (self::EXTENSIONS as $ext) {
-                if (is_file("{$source}/{$row['id']}.{$ext}") || is_file($library->imagesPath()."/{$row['id']}.webp")) {
-                    $withPhoto[$row['id']] = true;
+                if (is_file("{$source}/{$id}.{$ext}") && ($size = @getimagesize("{$source}/{$id}.{$ext}")) !== false) {
+                    $px = max($size[0], $size[1]);
+                    break;
+                }
+            }
+            if ($px === null && is_file($library->imagesPath()."/{$id}.webp")) {
+                $px = $sourcePx[$id] ?? ProductImage::SIZE;
+            }
+            if ($px !== null) {
+                $withPhoto[$id] = true;
+                if ($px < ProductImage::SIZE) {
+                    $lowRes[] = $row + ['px' => $px];
                 }
             }
         }
@@ -58,11 +73,12 @@ class ImageLibraryPendingCommand extends Command
         usort($pending, fn ($a, $b) => [$order[$a['category']] ?? 99, $position[$a['id']]] <=> [$order[$b['category']] ?? 99, $position[$b['id']]]);
 
         $output = $this->path((string) $this->option('output'));
-        file_put_contents($output, $this->markdown($pending, count($rows), count($withPhoto), $brands));
+        usort($lowRes, fn ($a, $b) => [$a['px'], $order[$a['category']] ?? 99, $position[$a['id']]] <=> [$b['px'], $order[$b['category']] ?? 99, $position[$b['id']]]);
+        file_put_contents($output, $this->markdown($pending, count($rows), count($withPhoto), $brands, $lowRes));
 
-        $this->info(sprintf('%d de %d ids tienen foto; faltan %d (%d solo con foto de marca). Escrito %s.',
+        $this->info(sprintf('%d de %d ids tienen foto; faltan %d (%d solo con foto de marca); %d con baja resolución. Escrito %s.',
             count($withPhoto), count($rows), count($pending),
-            count(array_filter($pending, fn ($r) => isset($brands[$r['id']]))), $this->option('output')));
+            count(array_filter($pending, fn ($r) => isset($brands[$r['id']]))), count($lowRes), $this->option('output')));
 
         return self::SUCCESS;
     }
@@ -92,7 +108,7 @@ class ImageLibraryPendingCommand extends Command
         return $found;
     }
 
-    private function markdown(array $pending, int $total, int $done, array $brands): string
+    private function markdown(array $pending, int $total, int $done, array $brands, array $lowRes): string
     {
         $out = [
             '# Biblioteca de imágenes: fotos pendientes',
@@ -127,6 +143,31 @@ class ImageLibraryPendingCommand extends Command
         if ($pending === []) {
             $out[] = '';
             $out[] = 'No falta ninguna.';
+        }
+
+        $out[] = '';
+        $out[] = '## Mejorar calidad ('.count($lowRes).')';
+        $out[] = '';
+        if ($lowRes === []) {
+            $out[] = 'Todas las fotos miden '.ProductImage::SIZE.' px o más.';
+        } else {
+            $out[] = 'Fotos que ya están en la biblioteca, pero cuyo original mide menos de '.ProductImage::SIZE
+                .' px de lado mayor (se amplían y pueden verse algo borrosas). Para sustituirlas, guarda una '
+                .'foto mejor con el mismo nombre. De la más pequeña a la más grande.';
+            $out[] = '';
+            $out[] = '| Archivo | Producto | Lado mayor |';
+            $out[] = '|---|---|---|';
+            foreach ($lowRes as $row) {
+                $out[] = "| `{$row['id']}.png` | {$row['name']} | {$row['px']} px |";
+            }
+            foreach ($lowRes as $row) {
+                $out[] = '';
+                $out[] = "### `{$row['id']}.png` — {$row['name']}";
+                $out[] = '';
+                $out[] = '```text';
+                $out[] = $row['prompt'];
+                $out[] = '```';
+            }
         }
 
         return implode("\n", $out)."\n";

@@ -21,6 +21,9 @@ class ProductImage
 
     public const SIZE = 400;
 
+    /** Margen blanco alrededor de las fotos de la biblioteca (encajadas, no recortadas). */
+    public const LIBRARY_MARGIN = 16;
+
     /** Peso al que se apunta; se baja la calidad hasta quedar por debajo (sin pasar de MIN_QUALITY). */
     public const TARGET_BYTES = 40 * 1024;
 
@@ -50,6 +53,53 @@ class ProductImage
         }
 
         return $this->encode($this->squareCrop($this->orient($image, $bytes)));
+    }
+
+    /**
+     * Foto de la biblioteca: la imagen entera encajada (sin recortar) y centrada en un cuadrado
+     * blanco de 400 px con un margen pequeño. Si es más pequeña se amplía con Lanczos (Imagick;
+     * sin Imagick, bicúbico de GD), sin pasar de 400.
+     */
+    public function libraryWebp(string $bytes, int $margin = self::LIBRARY_MARGIN): string
+    {
+        $image = @imagecreatefromstring($bytes);
+        if (! $image instanceof GdImage) {
+            throw new RuntimeException('El archivo no es una imagen válida (JPG, PNG o WebP).');
+        }
+        $w = imagesx($image);
+        $h = imagesy($image);
+        $box = self::SIZE - 2 * $margin;
+        $scale = $box / max($w, $h);
+        $tw = max(1, (int) round($w * $scale));
+        $th = max(1, (int) round($h * $scale));
+        $scaled = $this->resizeLanczos($bytes, $tw, $th);
+
+        $out = imagecreatetruecolor(self::SIZE, self::SIZE);
+        imagefill($out, 0, 0, imagecolorallocate($out, 255, 255, 255));
+        if ($scaled !== null) {
+            imagealphablending($out, true);
+            imagecopy($out, $scaled, intdiv(self::SIZE - $tw, 2), intdiv(self::SIZE - $th, 2), 0, 0, $tw, $th);
+        } else {
+            imagecopyresampled($out, $image, intdiv(self::SIZE - $tw, 2), intdiv(self::SIZE - $th, 2), 0, 0, $tw, $th, $w, $h);
+        }
+
+        return $this->encode($out);
+    }
+
+    /** Redimensiona con Lanczos (Imagick); null si no hay Imagick. */
+    private function resizeLanczos(string $bytes, int $width, int $height): ?GdImage
+    {
+        if (! class_exists(\Imagick::class)) {
+            return null;
+        }
+        $im = new \Imagick;
+        $im->readImageBlob($bytes);
+        $im->resizeImage($width, $height, \Imagick::FILTER_LANCZOS, 1);
+        $im->setImageFormat('png');
+        $gd = @imagecreatefromstring($im->getImageBlob());
+        $im->clear();
+
+        return $gd instanceof GdImage ? $gd : null;
     }
 
     /**
