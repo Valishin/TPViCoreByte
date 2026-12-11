@@ -12,8 +12,10 @@ use App\Models\ModifierGroup;
 use App\Models\Product;
 use App\Models\ProductVariant;
 use App\Models\VariantGroup;
+use App\Services\Catalog\ProductImage;
 use App\Support\Format;
 use Filament\Forms\Components\CheckboxList;
+use Filament\Forms\Components\FileUpload;
 use Filament\Forms\Components\Repeater;
 use Filament\Forms\Components\Repeater\TableColumn;
 use Filament\Forms\Components\Select;
@@ -30,6 +32,7 @@ use Filament\Schemas\Components\Utilities\Set;
 use Filament\Schemas\Schema;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Support\Str;
+use Livewire\Features\SupportFileUploads\TemporaryUploadedFile;
 
 class ProductForm
 {
@@ -60,6 +63,17 @@ class ProductForm
                 ToggleButtons::make('type')->label('Tipo')
                     ->options(ProductType::class)->default(ProductType::Simple)
                     ->inline()->required()->live()->columnSpan(2),
+            ]),
+            // Foto: se recorta cuadrada y se guarda en WebP de 400 px (ProductImage). Cambiarla o
+            // quitarla borra el archivo anterior al guardar.
+            Section::make('Foto')->columns(2)->schema([
+                FileUpload::make('image_path')->hiddenLabel()
+                    ->image()->disk('public')->directory(ProductImage::DIRECTORY)->visibility('public')
+                    ->acceptedFileTypes(['image/jpeg', 'image/png', 'image/webp'])->maxSize(10240)
+                    ->imagePreviewHeight('160')
+                    ->saveUploadedFileUsing(fn (TemporaryUploadedFile $file) => app(ProductImage::class)->store($file))
+                    ->helperText('Opcional. JPG, PNG o WebP de hasta 10 MB: se recorta cuadrada por el centro y se reduce a 400 px. '
+                        .'Se ve en la pantalla de pedido si en Ajustes del local → Pantalla de pedido hay un estilo con foto.'),
             ]),
             Section::make('Precio e IVA')->columns(3)->schema([
                 MoneyInput::make('price')

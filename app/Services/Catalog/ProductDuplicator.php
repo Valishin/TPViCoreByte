@@ -6,7 +6,7 @@ use App\Models\Product;
 use Illuminate\Support\Facades\DB;
 
 /**
- * Duplica un producto con sus variantes, grupos de modificadores (y los de la
+ * Duplica un producto (con una copia de su foto) con sus variantes, grupos de modificadores (y los de la
  * categoría que excluye) y grupos del menú. La copia se llama "… (copia)" y se crea NO activa, para revisarla
  * antes de que aparezca en el TPV.
  */
@@ -21,6 +21,7 @@ class ProductDuplicator
             $copy->name = $product->name.' (copia)';
             $copy->is_active = false;
             $copy->sort_order = $product->sort_order + 1;
+            $copy->image_path = app(ProductImage::class)->copy($product->image_path); // su propio archivo
             $copy->save();
 
             foreach ($product->variants as $variant) {

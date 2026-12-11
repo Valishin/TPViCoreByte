@@ -5,6 +5,7 @@ namespace App\Filament\Pages;
 use App\Enums\HalfAndHalfModifierPricing;
 use App\Enums\HalfAndHalfPricing;
 use App\Enums\OrderType;
+use App\Enums\ProductCardStyle;
 use App\Filament\Components\MoneyInput;
 use App\Filament\Components\VatRateSelect;
 use App\Filament\Resources\Categories\Schemas\CategoryForm;
@@ -27,6 +28,7 @@ use Filament\Schemas\Components\EmbeddedSchema;
 use Filament\Schemas\Components\Form;
 use Filament\Schemas\Components\Section;
 use Filament\Schemas\Components\Utilities\Get;
+use Filament\Schemas\Components\View;
 use Filament\Schemas\Schema;
 use Filament\Support\Icons\Heroicon;
 use Illuminate\Support\Facades\Mail;
@@ -146,6 +148,18 @@ class LocalSettings extends Page
                             HalfAndHalfModifierPricing::Half->value => 'Se cobran a mitad de precio',
                         ])->required(),
                 ]),
+                // Tarjetas de producto en la pantalla de pedido (con o sin foto).
+                Section::make('Pantalla de pedido')->columns(2)->columnSpanFull()
+                    ->description('Cómo se ven los productos al tomar nota. Las fotos se suben en la ficha de cada producto (Carta → Productos); '
+                        .'los productos sin foto salen con sus iniciales sobre el color de la categoría.')
+                    ->schema([
+                        Radio::make('product_card_style')->label('Visualización de productos')
+                            ->options(ProductCardStyle::class)->required()->live(),
+                        View::make('filament.pages.partials.product-card-styles')
+                            ->viewData(fn (Get $get) => ['selected' => self::cardStyle($get('product_card_style'))]),
+                        Toggle::make('product_images_mobile')->label('Mostrar imágenes en móviles')->inline(false)
+                            ->helperText('Desactivado, los móviles de los camareros ven «Solo texto» sea cual sea el estilo (cargan menos y caben más productos).'),
+                    ]),
                 Section::make('TPV')->columns(3)->columnSpanFull()
                     ->description('Bloqueo automático: vuelve a la pantalla de PIN sin perder la comanda en curso.')
                     ->schema([
@@ -251,5 +265,10 @@ class LocalSettings extends Page
         Setting::current()->update($this->form->getState());
 
         Notification::make()->success()->title('Ajustes guardados')->send();
+    }
+
+    private static function cardStyle(mixed $state): ProductCardStyle
+    {
+        return $state instanceof ProductCardStyle ? $state : (ProductCardStyle::tryFrom((string) $state) ?? ProductCardStyle::Text);
     }
 }

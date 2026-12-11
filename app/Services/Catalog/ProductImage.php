@@ -1,0 +1,129 @@
+<?php
+
+namespace App\Services\Catalog;
+
+use GdImage;
+use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Facades\Storage;
+use Illuminate\Support\Str;
+use RuntimeException;
+
+/**
+ * Foto de un producto. Al subirla se recorta cuadrada por el centro, se reduce a
+ * 400 × 400 (pantallas de alta densidad) y se guarda en WebP de unos 30-40 KB en el
+ * disco public (storage/app/public/productos, entra en las copias de seguridad).
+ * La original no se guarda. Todo con GD, que ya va en la imagen del equipo: sin
+ * internet ni servicios externos.
+ */
+class ProductImage
+{
+    public const DIRECTORY = 'productos';
+
+    public const SIZE = 400;
+
+    /** Peso al que se apunta; se baja la calidad hasta quedar por debajo (sin pasar de MIN_QUALITY). */
+    public const TARGET_BYTES = 40 * 1024;
+
+    private const QUALITIES = [80, 72, 64, 56, 50];
+
+    /** Procesa la imagen subida y devuelve su ruta en el disco public. */
+    public function store(UploadedFile|string $source): string
+    {
+        $path = $source instanceof UploadedFile ? $source->getRealPath() : $source;
+        $bytes = $path !== false ? @file_get_contents($path) : false;
+        if ($bytes === false || $bytes === '') {
+            throw new RuntimeException('No se ha podido leer la imagen.');
+        }
+
+        $image = @imagecreatefromstring($bytes);
+        if (! $image instanceof GdImage) {
+            throw new RuntimeException('El archivo no es una imagen válida (JPG, PNG o WebP).');
+        }
+
+        $image = $this->orient($image, $bytes);
+        $square = $this->squareCrop($image);
+        $webp = $this->encode($square);
+
+        $file = self::DIRECTORY.'/'.Str::uuid().'.webp';
+        Storage::disk('public')->put($file, $webp);
+
+        return $file;
+    }
+
+    /** Copia de la foto (para duplicar un producto: cada uno tiene su archivo). */
+    public function copy(?string $path): ?string
+    {
+        $disk = Storage::disk('public');
+        if (! $path || ! $disk->exists($path)) {
+            return null;
+        }
+        $copy = self::DIRECTORY.'/'.Str::uuid().'.webp';
+        $disk->copy($path, $copy);
+
+        return $copy;
+    }
+
+    public function delete(?string $path): void
+    {
+        // Solo dentro de la carpeta de productos: nunca otro archivo del disco.
+        if ($path && str_starts_with($path, self::DIRECTORY.'/') && ! str_contains($path, '..')) {
+            Storage::disk('public')->delete($path);
+        }
+    }
+
+    /** URL relativa: sirve igual en la caja (localhost) que en los móviles (IP del equipo). */
+    public static function url(?string $path): ?string
+    {
+        return $path ? '/storage/'.ltrim($path, '/') : null;
+    }
+
+    /** Las fotos de los móviles llevan la orientación en EXIF: se aplica antes de recortar. */
+    private function orient(GdImage $image, string $bytes): GdImage
+    {
+        if (! function_exists('exif_read_data') || ! str_starts_with($bytes, "\xFF\xD8")) {
+            return $image;
+        }
+        $exif = @exif_read_data('data://image/jpeg;base64,'.base64_encode($bytes));
+        $rotated = match ((int) ($exif['Orientation'] ?? 1)) {
+            3 => imagerotate($image, 180, 0),
+            6 => imagerotate($image, -90, 0),
+            8 => imagerotate($image, 90, 0),
+            default => $image,
+        };
+
+        return $rotated instanceof GdImage ? $rotated : $image;
+    }
+
+    private function squareCrop(GdImage $image): GdImage
+    {
+        $w = imagesx($image);
+        $h = imagesy($image);
+        $side = min($w, $h);
+        $size = min(self::SIZE, $side);
+
+        $out = imagecreatetruecolor($size, $size);
+        // Fondo blanco: los PNG con transparencia no salen negros.
+        imagefill($out, 0, 0, imagecolorallocate($out, 255, 255, 255));
+        imagecopyresampled($out, $image, 0, 0, intdiv($w - $side, 2), intdiv($h - $side, 2), $size, $size, $side, $side);
+
+        return $out;
+    }
+
+    private function encode(GdImage $image): string
+    {
+        $best = null;
+        foreach (self::QUALITIES as $quality) {
+            ob_start();
+            imagewebp($image, null, $quality);
+            $best = (string) ob_get_clean();
+            if (strlen($best) <= self::TARGET_BYTES) {
+                break;
+            }
+        }
+        if ($best === null || $best === '') {
+            throw new RuntimeException('No se ha podido convertir la imagen a WebP.');
+        }
+
+        return $best;
+    }
+}

@@ -5,6 +5,7 @@ namespace App\Models;
 use App\Enums\Allergen;
 use App\Enums\OrderType;
 use App\Enums\ProductType;
+use App\Services\Catalog\ProductImage;
 use Illuminate\Database\Eloquent\Attributes\Unguarded;
 use Illuminate\Database\Eloquent\Casts\AsEnumCollection;
 use Illuminate\Database\Eloquent\Collection;
@@ -37,6 +38,24 @@ class Product extends Model
             'is_active' => 'boolean',
             'is_available' => 'boolean',
         ];
+    }
+
+    protected static function booted(): void
+    {
+        // Foto cambiada o quitada: fuera el archivo anterior. Borrado definitivo: fuera la foto.
+        // Al enviarlo a la papelera se conserva (se puede restaurar).
+        static::updated(function (Product $product) {
+            if ($product->wasChanged('image_path')) {
+                app(ProductImage::class)->delete($product->getRawOriginal('image_path'));
+            }
+        });
+        static::forceDeleted(fn (Product $product) => app(ProductImage::class)->delete($product->image_path));
+    }
+
+    /** URL de la foto (relativa: vale en la caja y en los móviles por IP). */
+    public function imageUrl(): ?string
+    {
+        return ProductImage::url($this->image_path);
     }
 
     public function category(): BelongsTo

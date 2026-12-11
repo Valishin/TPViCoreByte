@@ -44,8 +44,9 @@ ENV APP_ENV=production \
     XDG_CONFIG_HOME=/config \
     XDG_DATA_HOME=/data
 
-# Extensiones PHP de la app (PostgreSQL, colas con pcntl, Filament, dompdf, logo del ticket).
-RUN install-php-extensions pdo_pgsql pcntl intl zip gd bcmath opcache sockets
+# Extensiones PHP de la app (PostgreSQL, colas con pcntl, Filament, dompdf, logo del ticket,
+# fotos de productos: gd con WebP y exif para girar las fotos hechas con el móvil).
+RUN install-php-extensions pdo_pgsql pcntl intl zip gd exif bcmath opcache sockets
 
 # Herramientas: cliente de PostgreSQL 18 (pg_dump de las copias), age (cifrado),
 # rclone (subida remota), openssh-client (huella del servidor SFTP), procps (healthcheck de los workers), curl.

@@ -2,6 +2,7 @@
 
 namespace App\Services\Pos;
 
+use App\Enums\ProductCardStyle;
 use App\Events\Pos\CatalogChanged;
 use App\Models\Category;
 use App\Models\ModifierGroup;
@@ -72,18 +73,26 @@ class CatalogService
             ->with(['modifiers' => fn ($q) => $q->where('is_active', true)->with('variantPrices')])
             ->get();
 
+        $settings = Setting::query()->first();
+
         return [
+            // Tarjetas de producto (/admin → Ajustes del local → Pantalla de pedido).
+            'display' => [
+                'card_style' => ($settings?->product_card_style ?? ProductCardStyle::Text)->value,
+                'images_mobile' => (bool) ($settings?->product_images_mobile ?? false),
+            ],
             'categories' => $categories->map(fn (Category $c) => [
                 'id' => $c->id, 'name' => $c->name, 'color' => $c->color,
                 'quick_notes' => $c->quick_notes ?? [],
             ])->values(),
             // Notas rápidas generales (todas las categorías); en el TPV van detrás de las de la categoría.
-            'quick_notes' => Setting::query()->first()?->quick_notes ?? [],
+            'quick_notes' => $settings?->quick_notes ?? [],
             'products' => $products->map(fn (Product $p) => [
                 'id' => $p->id,
                 'category_id' => $p->category_id,
                 'name' => $p->name,
                 'short_name' => $p->short_name,
+                'image' => $p->imageUrl(),
                 'type' => $p->type->value,
                 'price' => $p->price,
                 'available' => $p->is_available,
