@@ -4,6 +4,12 @@
 #   scripts/test-updater.sh
 set -u
 SRC="${SRC:-/src}"
+# Solo dentro del contenedor desechable de scripts/test-updater.sh: fuera, los scripts usarían el
+# docker de verdad (y pararían, por ejemplo, los contenedores de Sail).
+if [ ! -f /.dockerenv ] || [ ! -d "$SRC/tests/updater" ]; then
+    echo "Estas pruebas se lanzan con scripts/test-updater.sh (en un contenedor debian:13)." >&2
+    exit 2
+fi
 PASS=0; FAIL=0
 ok() { PASS=$((PASS + 1)); printf '  \033[32m✓\033[0m %s\n' "$1"; }
 ko() { FAIL=$((FAIL + 1)); printf '  \033[31m✗ %s\033[0m\n' "$1"; [ -n "${OUT:-}" ] && printf '%s\n' "$OUT" | tail -15 | sed 's/^/      /'; }
