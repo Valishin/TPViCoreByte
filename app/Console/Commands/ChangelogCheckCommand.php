@@ -24,6 +24,11 @@ class ChangelogCheckCommand extends Command
         }
         $version = ltrim((string) $this->argument('version'), 'v');
         if ($version !== '') {
+            if (in_array($version, array_column(Changelog::drafts(), 'version'), true)) {
+                $this->error("La {$version} es un borrador (sin fecha): revisa sus cambios y publícala con php artisan tpv:changelog:new {$version}");
+
+                return self::FAILURE;
+            }
             $entry = Changelog::find($version);
             if ($entry === null) {
                 $this->error("La {$version} no tiene entrada: php artisan tpv:changelog:new {$version}");
@@ -40,6 +45,9 @@ class ChangelogCheckCommand extends Command
 
                 return self::FAILURE;
             }
+        }
+        foreach (Changelog::drafts() as $draft) {
+            $this->line("Borrador sin publicar: {$draft['version']} (".count($draft['changes']).' cambios).');
         }
         $this->info('Registro de cambios correcto ('.count($entries).(count($entries) === 1 ? ' versión' : ' versiones').').');
 

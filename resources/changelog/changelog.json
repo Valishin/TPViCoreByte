@@ -1,14 +1,21 @@
 {
     "versions": [
         {
-            "version": "1.1.7",
-            "date": "2026-12-11",
+            "version": "1.1.8",
+            "date": null,
             "channel": "estable",
             "changes": [
                 {
                     "type": "nuevo",
                     "text": "Biblioteca de imágenes incluida: al crear un producto, la TPV te propone la foto adecuada automáticamente."
-                },
+                }
+            ]
+        },
+        {
+            "version": "1.1.7",
+            "date": "2026-12-11",
+            "channel": "estable",
+            "changes": [
                 {
                     "type": "nuevo",
                     "text": "Ahora puedes añadir fotos a los productos y elegir en la configuración cómo se ven en pantalla: solo texto, foto arriba, miniatura a la izquierda o foto de fondo. Los productos sin foto salen con sus iniciales sobre el color de la categoría."

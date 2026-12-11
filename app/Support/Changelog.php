@@ -28,13 +28,31 @@ final class Changelog
     }
 
     /**
-     * Entradas validadas, de la más nueva a la más antigua.
+     * Entradas publicadas (con fecha) y validadas, de la más nueva a la más antigua.
      *
      * @return list<array{version: string, date: string, channel: string, changes: list<array{type: string, text: string}>}>
      *
      * @throws InvalidArgumentException si el fichero no existe o no es válido
      */
     public static function entries(): array
+    {
+        return array_values(array_filter(self::all(), fn (array $e) => $e['date'] !== null));
+    }
+
+    /**
+     * Borradores: versiones preparadas sin fecha («date»: null) que aún no se publican. No salen
+     * en «Acerca de» ni en el aviso, y tpv:changelog:check / tpv-publicar no dejan etiquetarlas
+     * hasta ponerles fecha (tpv:changelog:new X.Y.Z).
+     *
+     * @return list<array{version: string, date: null, channel: string, changes: list<array{type: string, text: string}>}>
+     */
+    public static function drafts(): array
+    {
+        return array_values(array_filter(self::all(), fn (array $e) => $e['date'] === null));
+    }
+
+    /** Todas las entradas, borradores incluidos, de la más nueva a la más antigua. */
+    public static function all(): array
     {
         $path = self::path();
         if (! is_file($path)) {
@@ -52,7 +70,7 @@ final class Changelog
         if ($errors !== []) {
             throw new InvalidArgumentException("El registro de cambios tiene errores:\n- ".implode("\n- ", $errors));
         }
-        $entries = $data['versions'];
+        $entries = array_map(fn (array $e) => $e + ['date' => null], $data['versions']);
         usort($entries, fn ($a, $b) => version_compare($b['version'], $a['version']));
 
         self::$cache = [$key => $entries];
@@ -88,8 +106,8 @@ final class Changelog
                 $seen[$version] = true;
             }
             $date = $entry['date'] ?? null;
-            if (! is_string($date) || ! preg_match('/^\d{4}-\d{2}-\d{2}$/', $date) || ! checkdate((int) substr($date, 5, 2), (int) substr($date, 8, 2), (int) substr($date, 0, 4))) {
-                $errors[] = "{$where}: «date» tiene que ser una fecha AAAA-MM-DD.";
+            if ($date !== null && (! is_string($date) || ! preg_match('/^\d{4}-\d{2}-\d{2}$/', $date) || ! checkdate((int) substr($date, 5, 2), (int) substr($date, 8, 2), (int) substr($date, 0, 4)))) {
+                $errors[] = "{$where}: «date» tiene que ser una fecha AAAA-MM-DD (o null en un borrador).";
             }
             if (! in_array($entry['channel'] ?? null, self::CHANNELS, true)) {
                 $errors[] = "{$where}: «channel» tiene que ser ".implode(' o ', self::CHANNELS).'.';
@@ -182,11 +200,15 @@ final class Changelog
     }
 
     /**
-     * Añade la entrada vacía de una versión (arriba del todo) y guarda el fichero.
+     * Añade la entrada vacía de una versión (arriba del todo) y guarda el fichero. Con $date null
+     * queda como borrador. Si la versión ya es un borrador, le pone la fecha (se publica con lo que
+     * tenga) y devuelve sus cambios para revisarlos.
+     *
+     * @return list<array{type: string, text: string}>|null los cambios del borrador publicado
      *
      * @throws InvalidArgumentException si la versión no es válida, ya está o no es la más nueva
      */
-    public static function addEmpty(string $version, string $date, string $channel): void
+    public static function addEmpty(string $version, ?string $date, string $channel): ?array
     {
         if (! preg_match('/^\d+\.\d+\.\d+$/', $version)) {
             throw new InvalidArgumentException("Versión no válida: {$version} (X.Y.Z).");
@@ -194,15 +216,29 @@ final class Changelog
         if (! in_array($channel, self::CHANNELS, true)) {
             throw new InvalidArgumentException("Canal no válido: {$channel}.");
         }
-        $entries = is_file(self::path()) ? self::entries() : [];
-        if (self::exists($entries, $version)) {
-            throw new InvalidArgumentException("La {$version} ya tiene su entrada.");
+        $entries = is_file(self::path()) ? self::all() : [];
+        foreach ($entries as $i => $entry) {
+            if ($entry['version'] !== $version) {
+                continue;
+            }
+            if ($entry['date'] !== null || $date === null) {
+                throw new InvalidArgumentException("La {$version} ya tiene su entrada.");
+            }
+            $entries[$i]['date'] = $date;
+            $entries[$i]['channel'] = $channel;
+            self::write($entries);
+
+            return $entry['changes'];
         }
-        if ($entries !== [] && version_compare($version, $entries[0]['version'], '<')) {
-            throw new InvalidArgumentException("La {$version} es anterior a la última del registro ({$entries[0]['version']}).");
+        $newest = self::entries()[0]['version'] ?? null;
+        if ($newest !== null && version_compare($version, $newest, '<')) {
+            throw new InvalidArgumentException("La {$version} es anterior a la última del registro ({$newest}).");
         }
         array_unshift($entries, ['version' => $version, 'date' => $date, 'channel' => $channel, 'changes' => []]);
+        usort($entries, fn ($a, $b) => version_compare($b['version'], $a['version']));
         self::write($entries);
+
+        return null;
     }
 
     /** @param  list<array<string, mixed>>  $entries */
@@ -211,10 +247,5 @@ final class Changelog
         $json = json_encode(['versions' => $entries], JSON_PRETTY_PRINT | JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_THROW_ON_ERROR);
         file_put_contents(self::path(), $json."\n");
         self::$cache = [];
-    }
-
-    private static function exists(array $entries, string $version): bool
-    {
-        return in_array($version, array_column($entries, 'version'), true);
     }
 }

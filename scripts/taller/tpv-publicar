@@ -61,8 +61,8 @@ echo "  $TAG = commit $COMMIT"
 CHANGELOG="$SRC/resources/changelog/changelog.json"
 if [ -f "$CHANGELOG" ]; then
     command -v jq >/dev/null || die "Falta jq (sudo apt install jq)."
-    jq -e --arg v "$VERSION" '[.versions[] | select(.version == $v and (.changes | length) > 0)] | length == 1' "$CHANGELOG" >/dev/null 2>&1 \
-        || die "La $VERSION no tiene sus novedades en resources/changelog/changelog.json (o están vacías). En el Mac: php artisan tpv:changelog:new $VERSION, rellénala, commit y vuelve a etiquetar."
+    jq -e --arg v "$VERSION" '[.versions[] | select(.version == $v and .date != null and (.changes | length) > 0)] | length == 1' "$CHANGELOG" >/dev/null 2>&1 \
+        || die "La $VERSION no tiene sus novedades en resources/changelog/changelog.json (o están vacías o son un borrador sin fecha). En el Mac: php artisan tpv:changelog:new $VERSION, rellénala, commit y vuelve a etiquetar."
     echo "  novedades de la $VERSION: $(jq --arg v "$VERSION" '[.versions[] | select(.version == $v)][0].changes | length' "$CHANGELOG") cambios"
 fi
 

@@ -112,7 +112,7 @@ class ChangelogTest extends PosTestCase
         ]]);
         $this->assertSame([
             'Entrada 1 (1.2): «version» tiene que ser X.Y.Z.',
-            'Entrada 1 (1.2): «date» tiene que ser una fecha AAAA-MM-DD.',
+            'Entrada 1 (1.2): «date» tiene que ser una fecha AAAA-MM-DD (o null en un borrador).',
             'Entrada 1 (1.2): «channel» tiene que ser estable o beta.',
             'Entrada 1 (1.2), cambio 1: «type» tiene que ser nuevo, mejorado, corregido.',
             'Entrada 1 (1.2), cambio 2: falta el texto.',
@@ -146,5 +146,37 @@ class ChangelogTest extends PosTestCase
         $this->artisan('tpv:changelog:new', ['version' => '1.3'])->expectsOutputToContain('Versión no válida')->assertFailed();
         $this->artisan('tpv:changelog:new', ['version' => '1.3.0', '--beta' => true])->assertSuccessful();
         $this->assertSame('beta', Changelog::entries()[0]['channel']);
+    }
+
+    public function test_drafts_are_not_shown_nor_tagged_until_they_get_a_date(): void
+    {
+        $this->write([
+            ['version' => '1.2.0', 'date' => null, 'channel' => 'estable', 'changes' => [['type' => 'nuevo', 'text' => 'Biblioteca de imágenes']]],
+            self::entry('1.1.0', '2026-12-01', [['corregido', 'Uno']]),
+        ]);
+
+        // No sale en «Acerca de» ni en el aviso (ni siquiera en desarrollo).
+        $this->assertSame('1.1.0', Changelog::forInstalled('dev')['current']['version']);
+        $this->assertSame(['1.1.0'], array_column(Changelog::entries(), 'version'));
+        $this->assertSame(['1.2.0'], array_column(Changelog::drafts(), 'version'));
+        $this->artisan('tpv:changelog:check', ['version' => '1.2.0'])->expectsOutputToContain('es un borrador')->assertFailed();
+        $this->artisan('tpv:changelog:check')->expectsOutputToContain('Borrador sin publicar: 1.2.0')->assertSuccessful();
+
+        // Publicarlo enseña lo que lleva y pide confirmación.
+        $this->artisan('tpv:changelog:new', ['version' => '1.2.0', '--fecha' => '2027-01-09'])
+            ->expectsOutputToContain('Biblioteca de imágenes')
+            ->expectsConfirmation('¿Se publican todos en la 1.2.0 con fecha 2027-01-09?', 'no')
+            ->assertFailed();
+        $this->assertSame(['1.2.0'], array_column(Changelog::drafts(), 'version'));   // sigue siendo borrador
+        $this->artisan('tpv:changelog:new', ['version' => '1.2.0', '--fecha' => '2027-01-09'])
+            ->expectsConfirmation('¿Se publican todos en la 1.2.0 con fecha 2027-01-09?', 'yes')
+            ->assertSuccessful();
+        $this->assertSame('2027-01-09', Changelog::find('1.2.0')['date']);
+        $this->artisan('tpv:changelog:check', ['version' => '1.2.0'])->assertSuccessful();
+
+        // Y se crean con --borrador.
+        $this->artisan('tpv:changelog:new', ['version' => '1.3.0', '--borrador' => true])->expectsOutputToContain('Borrador 1.3.0')->assertSuccessful();
+        $this->assertSame(['1.3.0'], array_column(Changelog::drafts(), 'version'));
+        $this->assertSame('1.2.0', Changelog::forInstalled('dev')['current']['version']);
     }
 }
