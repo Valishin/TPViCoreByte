@@ -119,3 +119,22 @@ IMAGE_GEN_FAL_KEY=…
 
 Repite con `--provider=replicate` y `--provider=fal` (cada uno en su carpeta `prueba-…`) y compara.
 Cuando elijas, pon ese proveedor en `IMAGE_GEN_PROVIDER` y genera el resto sin `--output`.
+
+## Fotos subidas a mano y lo que falta
+
+En `storage/image-library-raw/` solo cuentan los archivos de la raíz llamados `<id>.png` (o `.jpg`,
+`.webp`). Las subcarpetas no se leen nunca, ni al construir ni al validar:
+
+- `_descartes/`: fotos repetidas que no se usan.
+- `_marcas/`: fotos con marca (Coca-Cola, Mahou…); no entran en la biblioteca.
+- `_sin_id/`: fotos sin id en el CSV.
+
+Para ver lo que falta:
+
+```bash
+./vendor/bin/sail artisan tpv:image-library:pendientes
+```
+
+Escribe `docs/image-library-pendientes.md`, con los ids sin foto por categoría (lo más pedido en un
+bar primero; dentro de cada categoría manda el orden del CSV), el nombre exacto del archivo y el
+prompt para copiar. Los que solo tienen una foto de marca en `_marcas/` salen marcados.

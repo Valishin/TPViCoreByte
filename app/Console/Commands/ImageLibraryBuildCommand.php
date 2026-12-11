@@ -90,6 +90,10 @@ class ImageLibraryBuildCommand extends Command
         return $this->call('tpv:image-library:check');
     }
 
+    /**
+     * El original de un id: solo <id>.png/.jpg/.webp en la raíz de --source. Las subcarpetas
+     * (_descartes, _marcas, _sin_id…) no se leen nunca.
+     */
     private function sourceFile(string $dir, string $id): ?string
     {
         foreach (self::SOURCE_EXTENSIONS as $ext) {

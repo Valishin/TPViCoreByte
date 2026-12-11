@@ -70,7 +70,8 @@ class ImageLibraryCheckCommand extends Command
             }
         }
 
-        foreach (glob($library->imagesPath().'/*') ?: [] as $file) {
+        // Solo los archivos de la raíz de images/: las subcarpetas no son de la biblioteca.
+        foreach (array_filter(glob($library->imagesPath().'/*') ?: [], 'is_file') as $file) {
             if (! isset($files[basename($file)])) {
                 $errors[] = 'Imagen sin entrada en el catálogo: images/'.basename($file).'.';
             }
