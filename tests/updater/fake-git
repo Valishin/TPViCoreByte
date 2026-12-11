@@ -12,7 +12,10 @@ case "$1" in
     log) echo 2026-12-01; exit 0 ;;
     worktree)
         case "$2" in
-            add) dest="${*: -2:1}"; mkdir -p "$dest"; cp -r /src/scripts /src/docker /src/install.sh /src/docker-compose.prod.yml "$dest/"; exit 0 ;;
+            add) dest="${*: -2:1}"; mkdir -p "$dest"; cp -r /src/scripts /src/docker /src/install.sh /src/docker-compose.prod.yml "$dest/"
+                # Registro de cambios de la etiqueta (FAKE_CHANGELOG); sin él, una etiqueta anterior al registro.
+                if [ -n "${FAKE_CHANGELOG:-}" ]; then mkdir -p "$dest/resources/changelog"; printf '%s' "$FAKE_CHANGELOG" > "$dest/resources/changelog/changelog.json"; fi
+                exit 0 ;;
             remove) rm -rf "${*: -1}"; exit 0 ;;
         esac
         exit 0 ;;

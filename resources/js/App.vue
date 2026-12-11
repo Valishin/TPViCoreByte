@@ -15,6 +15,7 @@
     <LanAddress v-if="ui.isPos" />
     <CashPrompt v-if="ui.isPos" />
     <PowerOffNotice />
+    <WhatsNewDialog v-if="showShell" />
 </template>
 
 <script setup>
@@ -31,6 +32,7 @@ import PrintAlerts from '@/components/PrintAlerts.vue';
 import VerifactuAlerts from '@/components/VerifactuAlerts.vue';
 import TimeAlerts from '@/components/TimeAlerts.vue';
 import UpdateBanner from '@/components/UpdateBanner.vue';
+import WhatsNewDialog from '@/components/WhatsNewDialog.vue';
 import ToastHost from '@/components/ToastHost.vue';
 import TopBar from '@/components/TopBar.vue';
 import { useInactivity } from '@/composables/useInactivity';

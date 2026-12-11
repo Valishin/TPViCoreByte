@@ -20,6 +20,7 @@ const click = (w, text) => w.findAll('button').find((b) => b.text().includes(tex
 
 it('enseña los datos, despliega los textos y carga las licencias solo al abrirlas', async () => {
     vi.spyOn(pos, 'about').mockResolvedValue(about);
+    vi.spyOn(pos, 'news').mockRejectedValue(new Error('sin novedades'));
     vi.spyOn(pos, 'licenses').mockResolvedValue({ html: '', packages: [{ type: 'JavaScript', name: 'vue', version: '3', license: 'MIT' }] });
     vi.spyOn(pos, 'license').mockResolvedValue('The MIT License');
     const w = mount(AboutView, { attachTo: document.body });

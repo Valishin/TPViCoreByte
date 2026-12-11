@@ -56,6 +56,16 @@ cleanup() { git -C "$REPO" worktree remove --force "$SRC" >/dev/null 2>&1 || rm 
 trap cleanup EXIT
 echo "  $TAG = commit $COMMIT"
 
+# Novedades para el cliente («Acerca de» y el aviso tras actualizar): la versión tiene que traer su
+# entrada con cambios (php artisan tpv:changelog:new X.Y.Z). Las etiquetas anteriores al registro no lo tienen.
+CHANGELOG="$SRC/resources/changelog/changelog.json"
+if [ -f "$CHANGELOG" ]; then
+    command -v jq >/dev/null || die "Falta jq (sudo apt install jq)."
+    jq -e --arg v "$VERSION" '[.versions[] | select(.version == $v and (.changes | length) > 0)] | length == 1' "$CHANGELOG" >/dev/null 2>&1 \
+        || die "La $VERSION no tiene sus novedades en resources/changelog/changelog.json (o están vacías). En el Mac: php artisan tpv:changelog:new $VERSION, rellénala, commit y vuelve a etiquetar."
+    echo "  novedades de la $VERSION: $(jq --arg v "$VERSION" '[.versions[] | select(.version == $v)][0].changes | length' "$CHANGELOG") cambios"
+fi
+
 step "Pruebas (todas)"
 # Nombre de proyecto de compose (y de su red y volúmenes): solo minúsculas, cifras, «-» y «_»,
 # así que sin los puntos de la versión (1.1.0 → tpv-tests-1-1-0).

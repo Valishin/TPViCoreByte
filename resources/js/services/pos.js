@@ -110,6 +110,7 @@ const pos = {
     verifactuStatus: () => api.get('/verifactu/status').then((r) => r.data.notices),
     licenseStatus: () => api.get('/licencia').then((r) => r.data.notices),
     about: () => api.get('/about').then((r) => r.data),
+    news: () => api.get('/about/novedades').then((r) => r.data),
     licenses: () => api.get('/about/licencias').then((r) => r.data),
     license: (type, name) => api.get('/about/licencia', { params: { type, name } }).then((r) => r.data.text),
     printers: () => api.get('/printers').then((r) => r.data.data),

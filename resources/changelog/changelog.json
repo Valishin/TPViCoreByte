@@ -1,0 +1,39 @@
+{
+    "versions": [
+        {
+            "version": "1.1.6",
+            "date": "2026-12-10",
+            "channel": "estable",
+            "changes": [
+                {
+                    "type": "nuevo",
+                    "text": "Grupos de modificadores por categoría: un grupo (por ejemplo «Extras de pizza» o «Punto de la carne») se puede asignar a toda una categoría y lo tienen todos sus productos, también los que añadas o pases a ella más adelante."
+                },
+                {
+                    "type": "nuevo",
+                    "text": "En la ficha de un producto puedes quitarle un grupo que le llega de su categoría con «No aplicar en este producto»."
+                },
+                {
+                    "type": "nuevo",
+                    "text": "Desde la ficha de un grupo de modificadores ves en qué categorías y productos se aplica, y con «Aplicar a categorías…» lo añades a varias de golpe."
+                },
+                {
+                    "type": "mejorado",
+                    "text": "Los grupos de modificadores propios de un producto se ordenan arrastrando. En caja salen primero los de la categoría y después los del producto, sin repetirse."
+                },
+                {
+                    "type": "mejorado",
+                    "text": "En el móvil, los botones para cobrar quedan fijos abajo y siempre a mano."
+                },
+                {
+                    "type": "corregido",
+                    "text": "Al cobrar por separado («Por productos») en pantallas cuadradas o pequeñas, el botón «Cobrar a este cliente» ya no queda fuera de la pantalla."
+                },
+                {
+                    "type": "corregido",
+                    "text": "En «Nuevo pedido» para llevar o a domicilio, los botones «Guardar cliente» y «Crear y añadir productos» se ven siempre, también en pantallas pequeñas."
+                }
+            ]
+        }
+    ]
+}

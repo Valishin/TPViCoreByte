@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Pos;
 
 use App\Http\Controllers\Controller;
 use App\Support\AboutInfo;
+use App\Support\Changelog;
 use App\Support\LegalText;
 use App\Support\SystemDeclaration;
 use App\Support\ThirdPartyLicenses;
@@ -17,6 +18,12 @@ class AboutController extends Controller
     public function show(): JsonResponse
     {
         return response()->json(AboutInfo::data());
+    }
+
+    /** Novedades de la versión instalada y de las anteriores (resources/changelog/changelog.json, sin internet). */
+    public function news(): JsonResponse
+    {
+        return response()->json(Changelog::forInstalled());
     }
 
     /** PDF de la declaración responsable: la de la versión instalada o una anterior de este equipo. */

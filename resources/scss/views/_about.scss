@@ -18,6 +18,71 @@
         }
     }
 
+    &__subtitle {
+        margin: $space-6 0 $space-3;
+        font-size: $font-size-base;
+    }
+
+    &__muted {
+        color: $color-text-muted;
+    }
+
+    &__news {
+        margin-bottom: $space-8;
+        padding-bottom: $space-6;
+        border-bottom: 2px solid $color-border;
+    }
+
+    // Versión instalada, fecha y canal: en fila en caja, en columna en el móvil.
+    &__installed {
+        display: flex;
+        flex-wrap: wrap;
+        gap: $space-3;
+        margin: 0;
+
+        dt {
+            color: $color-text-muted;
+            font-size: $font-size-sm;
+            font-weight: $font-weight-bold;
+        }
+
+        dd {
+            margin: $space-1 0 0;
+            font-size: $font-size-lg;
+            font-weight: $font-weight-bold;
+        }
+    }
+
+    &__installed-item {
+        flex: 1 1 10rem;
+        padding: $space-3 $space-4;
+        border: 2px solid $color-border;
+        border-radius: $radius-md;
+        background: $color-surface;
+    }
+
+    &__version {
+        font-size: $font-size-xl;
+    }
+
+    &__channel {
+        display: inline-block;
+        padding: 0 $space-3;
+        border-radius: $radius-pill;
+        background: $color-surface-3;
+        font-size: $font-size-base;
+
+        &--beta {
+            background: $color-warning;
+            color: #000;
+        }
+    }
+
+    &__versions {
+        display: grid;
+        gap: $space-3;
+    }
+
     &__facts {
         display: grid;
         grid-template-columns: 11rem 1fr;

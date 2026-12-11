@@ -3,6 +3,7 @@
 namespace App\Filament\Pages;
 
 use App\Support\AboutInfo;
+use App\Support\Changelog;
 use App\Support\LegalText;
 use App\Support\SystemDeclaration;
 use App\Support\ThirdPartyLicenses;
@@ -10,6 +11,7 @@ use BackedEnum;
 use Filament\Actions\Action;
 use Filament\Pages\Page;
 use Filament\Support\Icons\Heroicon;
+use InvalidArgumentException;
 use Symfony\Component\HttpFoundation\StreamedResponse;
 use UnitEnum;
 
@@ -55,6 +57,12 @@ class About extends Page
     /** @return array<string, mixed> */
     public function getViewData(): array
     {
-        return AboutInfo::data() + ['licenses' => ThirdPartyLicenses::all(), 'licenses_html' => LegalText::html('licencias-terceros')];
+        try {
+            $news = Changelog::forInstalled();
+        } catch (InvalidArgumentException) {
+            $news = null;   // un registro de cambios roto no impide ver el resto (tpv-publicar no lo deja pasar)
+        }
+
+        return AboutInfo::data() + ['news' => $news, 'licenses' => ThirdPartyLicenses::all(), 'licenses_html' => LegalText::html('licencias-terceros')];
     }
 }

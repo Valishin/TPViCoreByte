@@ -5,6 +5,40 @@
             <div class="v-order__where">Acerca de</div>
         </header>
         <section v-if="data" class="v-about__body">
+            <!-- Novedades: la versión instalada arriba, lo que trae desplegado y las anteriores plegadas -->
+            <section v-if="news" class="v-about__news" aria-labelledby="novedades">
+                <h2 id="novedades" class="v-about__title">Novedades</h2>
+                <dl class="v-about__installed">
+                    <div class="v-about__installed-item">
+                        <dt>Versión instalada</dt>
+                        <dd class="v-about__version">{{ news.installed.version }}</dd>
+                    </div>
+                    <div v-if="news.installed.date" class="v-about__installed-item">
+                        <dt>Fecha</dt>
+                        <dd>{{ news.installed.date }}</dd>
+                    </div>
+                    <div v-if="news.installed.channel" class="v-about__installed-item">
+                        <dt>Canal</dt>
+                        <dd><span :class="['v-about__channel', `v-about__channel--${news.installed.channel}`]">{{ channel(news.installed.channel) }}</span></dd>
+                    </div>
+                </dl>
+                <template v-if="news.current">
+                    <h3 class="v-about__subtitle">
+                        {{ news.installed.development ? `Lo último: versión ${news.current.version}` : `Qué trae la versión ${news.current.version}` }}
+                    </h3>
+                    <ChangelogEntry :entry="news.current" />
+                </template>
+                <p v-else class="v-about__muted">Esta versión no tiene notas de novedades.</p>
+                <template v-if="news.previous.length">
+                    <h3 class="v-about__subtitle">Versiones anteriores</h3>
+                    <div class="v-about__versions">
+                        <AboutSection v-for="old in news.previous" :key="old.version" :title="`Versión ${old.version} · ${old.date}${old.channel === 'beta' ? ' · beta' : ''}`">
+                            <ChangelogEntry :entry="old" />
+                        </AboutSection>
+                    </div>
+                </template>
+            </section>
+
             <h2 class="v-about__title">Producto</h2>
             <dl class="v-about__facts">
                 <dt>Programa</dt><dd>{{ data.product.name }} ({{ data.product.id }})</dd>
@@ -70,6 +104,7 @@
 import { onMounted, ref, shallowRef } from 'vue';
 import { useRouter } from 'vue-router';
 import AboutSection from '@/components/AboutSection.vue';
+import ChangelogEntry from '@/components/ChangelogEntry.vue';
 import PdfViewer from '@/components/PdfViewer.vue';
 import SupportContact from '@/components/SupportContact.vue';
 import TpvButton from '@/components/TpvButton.vue';
@@ -77,12 +112,14 @@ import pos from '@/services/pos';
 
 const router = useRouter();
 const data = ref(null);
+const news = shallowRef(null);
 const pdf = ref(null);
 const licenses = shallowRef(null);
 const shown = shallowRef(null);
 const licenseText = ref('');
 
 const day = (iso) => iso.split('-').reverse().join('/');
+const channel = (c) => ({ estable: 'Estable', beta: 'Beta', desarrollo: 'En desarrollo' })[c] ?? c;
 
 async function loadLicenses() {
     licenses.value = await pos.licenses();
@@ -99,6 +136,9 @@ async function showLicense(p) {
 }
 
 onMounted(async () => {
-    data.value = await pos.about();
+    // Las novedades salen del fichero de la propia versión (sin internet); si fallan, el resto se ve igual.
+    const [about, changelog] = await Promise.all([pos.about(), pos.news().catch(() => null)]);
+    news.value = changelog;
+    data.value = about;
 });
 </script>

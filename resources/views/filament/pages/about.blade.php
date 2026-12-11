@@ -10,9 +10,43 @@
         .tpv-about table { width: 100%; text-align: left; font-size: .875rem; }
         .tpv-about :is(th, td) { padding: .4rem .75rem .4rem 0; border-bottom: 1px solid rgba(127, 127, 127, .25); overflow-wrap: anywhere; }
         .tpv-about a { text-decoration: underline; }
+        .tpv-changelog { display: grid; gap: 1rem; }
+        .tpv-changelog ul { list-style: disc; padding-left: 1.5rem; display: grid; gap: .35rem; line-height: 1.5; }
+        .tpv-changelog__tag { display: inline-block; margin-bottom: .4rem; padding: .1rem .7rem; border-radius: 999px; font-weight: 700; font-size: .875rem; }
+        .tpv-changelog__tag--nuevo { background: rgb(22 163 74); color: #fff; }
+        .tpv-changelog__tag--mejorado { background: rgb(37 99 235); color: #fff; }
+        .tpv-changelog__tag--corregido { background: rgb(245 158 11); color: #000; }
+        .tpv-about__version { border-top: 1px solid rgba(127, 127, 127, .25); padding: .6rem 0; }
+        .tpv-about__version summary { cursor: pointer; font-weight: 600; min-height: 2.5rem; display: flex; align-items: center; }
+        .tpv-about__version[open] summary { margin-bottom: .75rem; }
         @media (max-width: 640px) { .tpv-about dl { grid-template-columns: 1fr; gap: .15rem; } .tpv-about dd { margin-bottom: .6rem; } }
     </style>
     <div class="tpv-about" style="display:grid;gap:1.5rem">
+        @if ($news)
+            <x-filament::section heading="Novedades">
+                <dl>
+                    <dt>Versión instalada</dt><dd>{{ $news['installed']['version'] }}</dd>
+                    @if ($news['installed']['date'])<dt>Fecha</dt><dd>{{ $news['installed']['date'] }}</dd>@endif
+                    @if ($news['installed']['channel'])<dt>Canal</dt><dd>{{ ['estable' => 'Estable', 'beta' => 'Beta', 'desarrollo' => 'En desarrollo'][$news['installed']['channel']] ?? $news['installed']['channel'] }}</dd>@endif
+                </dl>
+                @if ($news['current'])
+                    <h3 style="font-weight:700;margin:1.25rem 0 .75rem">{{ $news['installed']['development'] ? 'Lo último: versión '.$news['current']['version'] : 'Qué trae la versión '.$news['current']['version'] }}</h3>
+                    @include('filament.pages.partials.changelog-entry', ['entry' => $news['current']])
+                @else
+                    <p style="margin-top:1rem">Esta versión no tiene notas de novedades.</p>
+                @endif
+                @if ($news['previous'])
+                    <h3 style="font-weight:700;margin:1.5rem 0 .5rem">Versiones anteriores</h3>
+                    @foreach ($news['previous'] as $old)
+                        <details class="tpv-about__version">
+                            <summary>Versión {{ $old['version'] }} · {{ $old['date'] }}{{ $old['channel'] === 'beta' ? ' · beta' : '' }}</summary>
+                            @include('filament.pages.partials.changelog-entry', ['entry' => $old])
+                        </details>
+                    @endforeach
+                @endif
+            </x-filament::section>
+        @endif
+
         <x-filament::section heading="Producto">
             <dl>
                 <dt>Programa</dt><dd>{{ $product['name'] }} ({{ $product['id'] }})</dd>

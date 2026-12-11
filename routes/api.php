@@ -46,6 +46,7 @@ Route::middleware(['auth:sanctum', 'pos.staff:any'])->group(function () {
     // «Acerca de»: producto, fabricante, declaración responsable, textos legales y licencias.
     Route::get('/about', [AboutController::class, 'show'])->name('pos.about');
     Route::get('/about/declaracion/{version?}', [AboutController::class, 'declaration'])->where('version', '\d+\.\d+\.\d+')->name('pos.about.declaration');
+    Route::get('/about/novedades', [AboutController::class, 'news'])->name('pos.about.news');
     Route::get('/about/licencias', [AboutController::class, 'licenses'])->name('pos.about.licenses');
     Route::get('/about/licencia', [AboutController::class, 'license'])->name('pos.about.license');
 });

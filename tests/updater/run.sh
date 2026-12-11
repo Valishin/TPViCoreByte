@@ -483,6 +483,12 @@ FAKE_TESTS_RC=1 publicar v1.1.0
 check "si las pruebas fallan, no publica" '[ "$CODE" != 0 ] && grep -q "Las pruebas fallan" <<<"$OUT" && [ ! -d /tmp/pub/releases/1.1.0 ]'
 publicar v1.2.0
 check "etiqueta que no existe: para y dice cómo crearla" '[ "$CODE" != 0 ] && grep -q "La etiqueta v1.2.0 no existe" <<<"$OUT"'
+FAKE_CHANGELOG='{"versions":[{"version":"1.0.0","date":"2026-11-01","channel":"estable","changes":[{"type":"nuevo","text":"x"}]}]}' publicar v1.1.0 --sin-instalar
+check "sin las novedades de la versión en el registro de cambios: no publica" '[ "$CODE" != 0 ] && grep -q "no tiene sus novedades" <<<"$OUT" && [ ! -d /tmp/pub/releases/1.1.0 ] && [ ! -s /tmp/fakepub/proyectos ]'
+FAKE_CHANGELOG='{"versions":[{"version":"1.1.0","date":"2026-12-01","channel":"estable","changes":[]}]}' publicar v1.1.0 --sin-instalar
+check "con la entrada vacía: tampoco" '[ "$CODE" != 0 ] && grep -q "no tiene sus novedades" <<<"$OUT"'
+FAKE_CHANGELOG='{"versions":[{"version":"1.1.0","date":"2026-12-01","channel":"estable","changes":[{"type":"corregido","text":"x"},{"type":"nuevo","text":"y"}]}]}' publicar v1.1.0 --sin-instalar
+check "con sus novedades: publica y dice cuántas" '[ "$CODE" = 0 ] && grep -q "novedades de la 1.1.0: 2 cambios" <<<"$OUT" && [ -f /tmp/pub/releases/1.1.0/SHA256SUMS ]'
 
 echo "▸ tpv-red: IP local real (no Docker, no Tailscale, la de la ruta por defecto)"
 RED="$SRC/scripts/host/tpv-red"

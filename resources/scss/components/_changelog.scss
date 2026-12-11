@@ -1,0 +1,50 @@
+@use '../tokens' as *;
+
+// Cambios de una versión (ChangelogEntry.vue): «Acerca de» y el aviso de novedades.
+.c-changelog {
+    display: grid;
+    gap: $space-4;
+
+    &__type {
+        margin: 0 0 $space-2;
+        font-size: $font-size-base;
+    }
+
+    // Etiqueta del tipo: texto + icono (no solo color), con contraste alto en los dos temas.
+    &__tag {
+        display: inline-flex;
+        align-items: center;
+        gap: $space-2;
+        padding: $space-1 $space-3;
+        border-radius: $radius-pill;
+        font-weight: $font-weight-bold;
+
+        &--nuevo {
+            background: $color-success;
+            color: $color-on-strong;
+        }
+
+        &--mejorado {
+            background: $color-info;
+            color: $color-on-strong;
+        }
+
+        &--corregido {
+            background: $color-warning;
+            color: #000;
+        }
+    }
+
+    &__list {
+        display: grid;
+        gap: $space-2;
+        margin: 0;
+        padding-left: $space-6;
+        line-height: 1.5;
+    }
+
+    &__empty {
+        margin: 0;
+        color: $color-text-muted;
+    }
+}

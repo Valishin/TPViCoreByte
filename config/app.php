@@ -65,6 +65,10 @@ return [
     'commit' => env('APP_COMMIT'),
     'release_date' => env('APP_DATE') ?: null,   // fecha del commit publicado (AAAA-MM-DD)
 
+    // Novedades de cada versión para el cliente («Acerca de» y el aviso tras actualizar).
+    // Va dentro de la imagen; tpv-publicar no publica una versión sin su entrada.
+    'changelog' => resource_path('changelog/changelog.json'),
+
     /*
     |--------------------------------------------------------------------------
     | Application Timezone
